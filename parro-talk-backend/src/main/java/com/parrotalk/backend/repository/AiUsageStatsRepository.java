@@ -19,7 +19,7 @@ public interface AiUsageStatsRepository extends org.springframework.data.reposit
 
     String FILTER = """
             e.created_at >= :from AND e.created_at < :to
-            AND (CAST(:userId AS text) IS NULL OR CAST(e.user_id AS text) = CAST(:userId AS text))
+            AND (CAST(:userId AS text) IS NULL OR e.user_id = CAST(:userId AS uuid))
             AND (:systemOnly = false OR e.user_id IS NULL)
             AND (CAST(:model AS text) IS NULL OR e.model = CAST(:model AS text))
             AND (CAST(:provider AS text) IS NULL OR e.provider = CAST(:provider AS text))

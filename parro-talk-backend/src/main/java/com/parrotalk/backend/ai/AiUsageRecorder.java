@@ -43,7 +43,7 @@ public class AiUsageRecorder {
     @Autowired
     public AiUsageRecorder(
             AiUsageEventRepository repository,
-            @Value("${app.ai-usage.queue-capacity:10000}") int queueCapacity) {
+            @Value("${application.ai-usage.queue-capacity:10000}") int queueCapacity) {
         this.repository = repository;
         this.queue = new ArrayBlockingQueue<>(Math.max(1, queueCapacity));
     }
@@ -85,7 +85,7 @@ public class AiUsageRecorder {
         }
     }
 
-    @Scheduled(fixedDelayString = "${app.ai-usage.flush-interval-ms:5000}")
+    @Scheduled(fixedDelayString = "${application.ai-usage.flush-interval-ms:5000}")
     public void flush() {
         try {
             List<AiUsageEvent> batch = new ArrayList<>(BATCH_SIZE);

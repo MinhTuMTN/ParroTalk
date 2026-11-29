@@ -3,10 +3,13 @@ package com.parrotalk.backend.entity;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.springframework.data.domain.Persistable;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -24,7 +27,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class AiUsageEvent {
+public class AiUsageEvent implements Persistable<UUID> {
 
     @Id
     @Column(name = "id", nullable = false, updatable = false)
@@ -53,4 +56,14 @@ public class AiUsageEvent {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    /**
+     * Events are append-only with a pre-assigned UUID; always report "new" so Spring Data
+     * uses {@code persist} instead of {@code merge} (which would SELECT each row first).
+     */
+    @Override
+    @Transient
+    public boolean isNew() {
+        return true;
+    }
 }

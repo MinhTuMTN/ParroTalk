@@ -21,7 +21,7 @@ public class AiUsageCleanupScheduler {
 
     private final AiUsageEventRepository repository;
 
-    @Value("${app.ai-usage.retention-days:30}")
+    @Value("${application.ai-usage.retention-days:30}")
     private int retentionDays = 30;
 
     @Scheduled(cron = "0 30 3 * * *")
