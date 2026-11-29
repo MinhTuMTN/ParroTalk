@@ -1,12 +1,19 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import logging
 import re
-import urllib.parse
+import threading
 from typing import Any
-import httpx
+import urllib.parse
 
-from app.config import HTTP_TIMEOUT_SECONDS, MW_DICTIONARY_API_KEY, MW_THESAURUS_API_KEY
+from app.config import (
+    HTTP_TIMEOUT_SECONDS,
+    MW_DICTIONARY_API_KEY,
+    MW_RETRY_ATTEMPTS,
+    MW_THESAURUS_API_KEY,
+)
+from app.http_client import get_pooled_client, get_with_retries
 from app.models import (
     CrawledIdiomOrPhrasalVerb,
     CrawledPronunciation,
@@ -22,6 +29,16 @@ MW_COLLEGIATE_URL = "https://www.dictionaryapi.com/api/v3/references/collegiate/
 MW_AUDIO_BASE = "https://media.merriam-webster.com/audio/prons/en/us/mp3"
 
 _MW_TAG_RE = re.compile(r"\{[^}]+\}")
+_MW_EXEC_LOCK = threading.Lock()
+_MW_EXECUTOR: ThreadPoolExecutor | None = None
+
+
+def _get_mw_executor() -> ThreadPoolExecutor:
+    global _MW_EXECUTOR
+    with _MW_EXEC_LOCK:
+        if _MW_EXECUTOR is None:
+            _MW_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="mw-http")
+        return _MW_EXECUTOR
 
 
 def clean_mw_markup(text: str) -> str:
@@ -64,14 +81,63 @@ def _extract_dt_def_and_example(dt_list: list[Any]) -> tuple[str, str]:
     return definition, example
 
 
+def _entry_matches_target(entry: dict[str, Any], target_norm: str) -> bool:
+    """Return True if a Merriam-Webster entry matches the target headword (filtering compound entries)."""
+    if not target_norm:
+        return True
+    meta = entry.get("meta") or {}
+    meta_id = str(meta.get("id", "")).split(":", 1)[0].strip().lower()
+    if meta_id == target_norm:
+        return True
+    hwi = entry.get("hwi") or {}
+    hw = str(hwi.get("hw", "")).replace("*", "").strip().lower()
+    if hw == target_norm:
+        return True
+    # Allow stem matches for single-word entries (e.g. inflected search -> base headword),
+    # while excluding multi-word or hyphenated compounds such as "run-in" or "dry run".
+    if meta_id and " " not in meta_id and "-" not in meta_id and meta_id[:3] == target_norm[:3]:
+        stems = [str(s).replace("*", "").strip().lower() for s in (meta.get("stems") or [])]
+        if target_norm in stems:
+            return True
+    return False
+
+
+def _select_matching_entries(data: list[Any], target_word: str) -> list[dict[str, Any]]:
+    dict_entries = [entry for entry in data if isinstance(entry, dict)]
+    if not dict_entries:
+        return []
+    target_norm = target_word.strip().lower()
+    matched = [entry for entry in dict_entries if _entry_matches_target(entry, target_norm)]
+    return matched if matched else dict_entries
+
+
+def _extract_wd_list(
+    sublists: Any,
+    exclude_lower: set[str] | None = None,
+    limit: int = 12,
+) -> list[str]:
+    """Extract up to `limit` unique words from MW thesaurus word-object sublists."""
+    items: list[str] = []
+    seen_lower: set[str] = set(exclude_lower) if exclude_lower else set()
+    for sublist in sublists or []:
+        for w_obj in sublist or []:
+            if isinstance(w_obj, dict) and w_obj.get("wd"):
+                w = str(w_obj["wd"]).strip()
+                w_lower = w.lower()
+                if w and w_lower not in seen_lower:
+                    items.append(w)
+                    seen_lower.add(w_lower)
+                    if len(items) >= limit:
+                        return items
+    return items
+
+
 def parse_mw_thesaurus_json(data: list[Any], target_word: str) -> list[MwSenseSynAntGroup]:
     if not isinstance(data, list):
         return []
 
     groups: list[MwSenseSynAntGroup] = []
-    for entry in data:
-        if not isinstance(entry, dict):
-            continue
+    for entry in _select_matching_entries(data, target_word):
         pos = str(entry.get("fl", "")).strip().lower()
         for def_block in entry.get("def", []) or []:
             if not isinstance(def_block, dict):
@@ -85,42 +151,24 @@ def parse_mw_thesaurus_json(data: list[Any], target_word: str) -> list[MwSenseSy
                         continue
                     sense_def, sense_ex = _extract_dt_def_and_example(sense_obj.get("dt", []))
 
-                    syns: list[str] = []
-                    for syn_sublist in sense_obj.get("syn_list", []) or []:
-                        for w_obj in syn_sublist or []:
-                            if isinstance(w_obj, dict) and w_obj.get("wd"):
-                                w = str(w_obj["wd"]).strip()
-                                if w and w not in syns:
-                                    syns.append(w)
-                    for sim_sublist in sense_obj.get("sim_list", []) or []:
-                        for w_obj in sim_sublist or []:
-                            if isinstance(w_obj, dict) and w_obj.get("wd"):
-                                w = str(w_obj["wd"]).strip()
-                                if w and w not in syns:
-                                    syns.append(w)
+                    syns = _extract_wd_list(sense_obj.get("syn_list"))
+                    related = _extract_wd_list(
+                        sense_obj.get("sim_list"),
+                        exclude_lower={s.lower() for s in syns},
+                    )
+                    ants = _extract_wd_list(
+                        [*(sense_obj.get("opp_list") or []), *(sense_obj.get("ant_list") or [])]
+                    )
 
-                    ants: list[str] = []
-                    for opp_sublist in sense_obj.get("opp_list", []) or []:
-                        for w_obj in opp_sublist or []:
-                            if isinstance(w_obj, dict) and w_obj.get("wd"):
-                                w = str(w_obj["wd"]).strip()
-                                if w and w not in ants:
-                                    ants.append(w)
-                    for ant_sublist in sense_obj.get("ant_list", []) or []:
-                        for w_obj in ant_sublist or []:
-                            if isinstance(w_obj, dict) and w_obj.get("wd"):
-                                w = str(w_obj["wd"]).strip()
-                                if w and w not in ants:
-                                    ants.append(w)
-
-                    if sense_def or syns or ants:
+                    if sense_def or syns or related or ants:
                         groups.append(
                             MwSenseSynAntGroup(
                                 part_of_speech=pos,
                                 sense_definition=sense_def,
                                 example_en=sense_ex,
-                                synonyms=syns[:12],
-                                antonyms=ants[:12],
+                                synonyms=syns,
+                                antonyms=ants,
+                                related_words=related,
                             )
                         )
     return groups
@@ -130,17 +178,18 @@ def parse_mw_dictionary_json(data: list[Any], target_word: str) -> MwDictionaryD
     if not isinstance(data, list) or not data:
         return None
 
+    matched_entries = _select_matching_entries(data, target_word)
+    if not matched_entries:
+        return None
+
     word_forms: list[str] = []
+    word_form_pos: dict[str, str] = {}
     pronunciations: list[CrawledPronunciation] = []
     senses: list[CrawledSense] = []
     idioms: list[CrawledIdiomOrPhrasalVerb] = []
     phrasal_verbs: list[CrawledIdiomOrPhrasalVerb] = []
 
-    found_valid_entry = False
-    for entry in data:
-        if not isinstance(entry, dict):
-            continue
-        found_valid_entry = True
+    for entry in matched_entries:
         pos = str(entry.get("fl", "")).strip().lower()
 
         meta = entry.get("meta") or {}
@@ -152,8 +201,11 @@ def parse_mw_dictionary_json(data: list[Any], target_word: str) -> MwDictionaryD
         for uro in entry.get("uros", []) or []:
             if isinstance(uro, dict) and uro.get("ure"):
                 ure_word = str(uro["ure"]).replace("*", "").strip()
+                ure_pos = str(uro.get("fl", "")).strip().lower()
                 if ure_word and ure_word not in word_forms:
                     word_forms.append(ure_word)
+                if ure_word and ure_pos:
+                    word_form_pos.setdefault(ure_word.lower(), ure_pos)
 
         hwi = entry.get("hwi") or {}
         for pr in hwi.get("prs", []) or []:
@@ -220,17 +272,59 @@ def parse_mw_dictionary_json(data: list[Any], target_word: str) -> MwDictionaryD
                 else:
                     idioms.append(item_obj)
 
-    if not found_valid_entry:
-        return None
-
     return MwDictionaryData(
         word=target_word.strip(),
         word_forms=word_forms,
+        word_form_pos=word_form_pos,
         pronunciations=pronunciations,
         senses=senses,
         idioms=idioms,
         phrasal_verbs=phrasal_verbs,
     )
+
+
+def _fetch_thesaurus(encoded: str, word: str, t_key: str) -> list[MwSenseSynAntGroup]:
+    client = get_pooled_client(HTTP_TIMEOUT_SECONDS)
+    try:
+        resp = get_with_retries(
+            client,
+            f"{MW_THESAURUS_URL}/{encoded}",
+            params={"key": t_key},
+            retries=MW_RETRY_ATTEMPTS,
+            backoff_base=0.3,
+        )
+        if resp.status_code == 200:
+            text_content = resp.text.strip()
+            if text_content.startswith("[") or text_content.startswith("{"):
+                return parse_mw_thesaurus_json(resp.json(), word)
+            logger.warning("MW Thesaurus returned non-JSON response for '%s': %s", word, text_content[:150])
+        else:
+            logger.warning("MW Thesaurus HTTP %s for '%s'", resp.status_code, word)
+    except Exception as exc:
+        logger.warning("MW Thesaurus fetch failed for '%s': %s", word, exc)
+    return []
+
+
+def _fetch_dictionary(encoded: str, word: str, d_key: str) -> MwDictionaryData | None:
+    client = get_pooled_client(HTTP_TIMEOUT_SECONDS)
+    try:
+        resp = get_with_retries(
+            client,
+            f"{MW_COLLEGIATE_URL}/{encoded}",
+            params={"key": d_key},
+            retries=MW_RETRY_ATTEMPTS,
+            backoff_base=0.3,
+        )
+        if resp.status_code == 200:
+            text_content = resp.text.strip()
+            if text_content.startswith("[") or text_content.startswith("{"):
+                return parse_mw_dictionary_json(resp.json(), word)
+            logger.warning("MW Dictionary returned non-JSON response for '%s': %s", word, text_content[:150])
+        else:
+            logger.warning("MW Dictionary HTTP %s for '%s'", resp.status_code, word)
+    except Exception as exc:
+        logger.warning("MW Dictionary fetch failed for '%s': %s", word, exc)
+    return None
 
 
 def fetch_merriam_webster_data(
@@ -242,37 +336,12 @@ def fetch_merriam_webster_data(
     d_key = (dictionary_key if dictionary_key is not None else MW_DICTIONARY_API_KEY).strip()
     encoded = urllib.parse.quote(word.strip().lower(), safe="")
 
-    thes_groups: list[MwSenseSynAntGroup] = []
-    dict_data: MwDictionaryData | None = None
+    if t_key and d_key:
+        executor = _get_mw_executor()
+        thes_future = executor.submit(_fetch_thesaurus, encoded, word, t_key)
+        dict_future = executor.submit(_fetch_dictionary, encoded, word, d_key)
+        return thes_future.result(), dict_future.result()
 
-    with httpx.Client(timeout=HTTP_TIMEOUT_SECONDS) as client:
-        if t_key:
-            try:
-                resp = client.get(f"{MW_THESAURUS_URL}/{encoded}", params={"key": t_key})
-                if resp.status_code == 200:
-                    text_content = resp.text.strip()
-                    if text_content.startswith("[") or text_content.startswith("{"):
-                        thes_groups = parse_mw_thesaurus_json(resp.json(), word)
-                    else:
-                        logger.warning("MW Thesaurus returned non-JSON response for '%s': %s", word, text_content[:150])
-                else:
-                    logger.warning("MW Thesaurus HTTP %s for '%s'", resp.status_code, word)
-            except Exception as exc:
-                logger.warning("MW Thesaurus fetch failed for '%s': %s", word, exc)
-
-        if d_key:
-            try:
-                resp = client.get(f"{MW_COLLEGIATE_URL}/{encoded}", params={"key": d_key})
-                if resp.status_code == 200:
-                    text_content = resp.text.strip()
-                    if text_content.startswith("[") or text_content.startswith("{"):
-                        dict_data = parse_mw_dictionary_json(resp.json(), word)
-                    else:
-                        logger.warning("MW Dictionary returned non-JSON response for '%s': %s", word, text_content[:150])
-                else:
-                    logger.warning("MW Dictionary HTTP %s for '%s'", resp.status_code, word)
-            except Exception as exc:
-                logger.warning("MW Dictionary fetch failed for '%s': %s", word, exc)
-
+    thes_groups = _fetch_thesaurus(encoded, word, t_key) if t_key else []
+    dict_data = _fetch_dictionary(encoded, word, d_key) if d_key else None
     return thes_groups, dict_data
-

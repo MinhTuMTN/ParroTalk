@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import logging
+import re
+import time
 import urllib.parse
 from bs4 import BeautifulSoup, Tag
 import httpx
 
 from app.config import HTTP_TIMEOUT_SECONDS
+from app.http_client import get_pooled_client, get_with_retries
 from app.models import (
     CrawledIdiomOrPhrasalVerb,
     CrawledPronunciation,
@@ -27,10 +30,21 @@ DEFAULT_HEADERS = {
 }
 
 
+_SPACE_BEFORE_PUNCT_RE = re.compile(r"\s+([,.;:?!\)\]])")
+_SPACE_AFTER_OPEN_RE = re.compile(r"([(\[])\s+")
+
+
+def _normalize_spacing(text: str) -> str:
+    """Collapse runs of whitespace and strip spaces adjacent to punctuation/brackets."""
+    collapsed = " ".join(text.split())
+    collapsed = _SPACE_BEFORE_PUNCT_RE.sub(r"\1", collapsed)
+    return _SPACE_AFTER_OPEN_RE.sub(r"\1", collapsed)
+
+
 def _clean_text(node: Tag | None) -> str:
     if node is None:
         return ""
-    return " ".join(node.get_text(" ", strip=True).split())
+    return _normalize_spacing(node.get_text(" ", strip=True))
 
 
 def parse_oxford_html(html: str, fallback_word: str) -> OxfordEntryData | None:
@@ -76,8 +90,14 @@ def parse_oxford_html(html: str, fallback_word: str) -> OxfordEntryData | None:
             if sym_node:
                 cefr = _clean_text(sym_node).upper()
 
-        example_node = s_node.select_one("ul.examples li span.x, ul.examples span.x, li span.x")
-        example_en = _clean_text(example_node)
+        examples_en: list[str] = []
+        for ex_node in s_node.select("span.x"):
+            ex_text = _clean_text(ex_node)
+            if ex_text and ex_text not in examples_en:
+                examples_en.append(ex_text)
+                if len(examples_en) >= 3:
+                    break
+        example_en = examples_en[0] if examples_en else ""
 
         synonyms: list[str] = []
         for syn_node in s_node.select("div.xrefs[xt='syn'] span.xh, div.xrefs[xt='syn'] a"):
@@ -106,6 +126,7 @@ def parse_oxford_html(html: str, fallback_word: str) -> OxfordEntryData | None:
                 cefr_level=cefr if cefr in {"A1", "A2", "B1", "B2", "C1", "C2"} else "",
                 definition_en=definition_en,
                 example_en=example_en,
+                examples_en=examples_en,
                 synonyms=synonyms,
                 antonyms=antonyms,
                 collocations=collocations[:8],
@@ -168,63 +189,66 @@ _USER_AGENTS = [
 
 
 def _get_with_retries(client: httpx.Client, url: str, retries: int = 2) -> httpx.Response:
-    last_exc: Exception | None = None
-    for attempt in range(retries + 1):
-        headers = {"User-Agent": _USER_AGENTS[attempt % len(_USER_AGENTS)]}
-        try:
-            resp = client.get(url, headers=headers)
-            if resp.status_code in (429, 500, 502, 503, 504) and attempt < retries:
-                continue
-            return resp
-        except httpx.TimeoutException as exc:
-            last_exc = exc
-            if attempt >= retries:
-                raise
-    if last_exc:
-        raise last_exc
-    raise RuntimeError("Unexpected retry exit")
+    return get_with_retries(
+        client,
+        url,
+        user_agents=_USER_AGENTS,
+        retries=retries,
+        backoff_base=0.5,
+        sleep_fn=time.sleep,
+    )
 
 
 def fetch_oxford_word(word: str) -> OxfordEntryData | None:
     slug = urllib.parse.quote(word.strip().lower().replace(" ", "-"), safe="")
     merged: OxfordEntryData | None = None
+    client = get_pooled_client(HTTP_TIMEOUT_SECONDS, headers=DEFAULT_HEADERS, follow_redirects=True)
+    existing_defs: set[str] = set()
+    existing_idioms: set[str] = set()
+    existing_pvs: set[str] = set()
 
-    with httpx.Client(timeout=HTTP_TIMEOUT_SECONDS, headers=DEFAULT_HEADERS, follow_redirects=True) as client:
-        for idx in range(1, 4):
-            suffix = f"_{idx}" if idx > 1 else "_1"
-            url = f"{OXFORD_BASE_URL}/{slug}{suffix}"
-            try:
-                resp = _get_with_retries(client, url)
-                if resp.status_code == 404 and idx == 1:
-                    resp = _get_with_retries(client, f"{OXFORD_BASE_URL}/{slug}")
-                if resp.status_code != 200:
-                    break
-                parsed = parse_oxford_html(resp.text, word)
-                if parsed is None:
-                    break
-                if merged is None:
-                    merged = parsed
-                else:
-                    if not merged.pronunciations and parsed.pronunciations:
-                        merged.pronunciations = parsed.pronunciations
-                    existing_defs = {s.definition_en for s in merged.senses}
-                    for s in parsed.senses:
-                        if s.definition_en not in existing_defs:
-                            merged.senses.append(s)
-                            existing_defs.add(s.definition_en)
-                    existing_idioms = {i.phrase for i in merged.idioms}
-                    for idm in parsed.idioms:
-                        if idm.phrase not in existing_idioms:
-                            merged.idioms.append(idm)
-                            existing_idioms.add(idm.phrase)
-                    existing_pvs = {p.phrase for p in merged.phrasal_verbs}
-                    for pv in parsed.phrasal_verbs:
-                        if pv.phrase not in existing_pvs:
-                            merged.phrasal_verbs.append(pv)
-                            existing_pvs.add(pv.phrase)
-            except Exception as exc:
-                logger.warning("Oxford fetch error for '%s' (%s): %s", word, url, exc)
+    for idx in range(1, 4):
+        url = f"{OXFORD_BASE_URL}/{slug}_{idx}"
+        used_bare_fallback = False
+        try:
+            resp = _get_with_retries(client, url)
+            if resp.status_code == 404 and idx == 1:
+                used_bare_fallback = True
+                resp = _get_with_retries(client, f"{OXFORD_BASE_URL}/{slug}")
+            if resp.status_code != 200:
                 break
+            parsed = parse_oxford_html(resp.text, word)
+            if parsed is None:
+                break
+            if merged is None:
+                merged = parsed
+                existing_defs = {_normalize_spacing(s.definition_en).lower() for s in merged.senses}
+                existing_idioms = {i.phrase.strip().lower() for i in merged.idioms}
+                existing_pvs = {p.phrase.strip().lower() for p in merged.phrasal_verbs}
+            else:
+                if not merged.pronunciations and parsed.pronunciations:
+                    merged.pronunciations = parsed.pronunciations
+                for s in parsed.senses:
+                    def_key = _normalize_spacing(s.definition_en).lower()
+                    if def_key not in existing_defs:
+                        merged.senses.append(s)
+                        existing_defs.add(def_key)
+                for idm in parsed.idioms:
+                    phrase_key = idm.phrase.strip().lower()
+                    if phrase_key not in existing_idioms:
+                        merged.idioms.append(idm)
+                        existing_idioms.add(phrase_key)
+                for pv in parsed.phrasal_verbs:
+                    pv_key = pv.phrase.strip().lower()
+                    if pv_key not in existing_pvs:
+                        merged.phrasal_verbs.append(pv)
+                        existing_pvs.add(pv_key)
+            # Single-entry bare slug has no numbered _2/_3 siblings
+            if used_bare_fallback:
+                break
+        except Exception as exc:
+            logger.warning("Oxford fetch error for '%s' (%s): %s", word, url, exc)
+            break
 
     return merged
 

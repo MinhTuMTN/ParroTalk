@@ -415,3 +415,343 @@ def test_merge_crawl_results_with_enriched_oxford_produces_required_json_format(
     assert payload["idioms"][0]["exampleVi"] == "họ đã vực dậy"
 
 
+def test_oxford_get_with_retries_backoff_on_status_and_request_errors():
+    from unittest.mock import MagicMock, patch
+    import httpx
+    from app.oxford_scraper import _get_with_retries
+
+    # 1. Retries on 429 and 503 with exponential/linear backoff, then succeeds
+    resp_429 = MagicMock(status_code=429)
+    resp_503 = MagicMock(status_code=503)
+    resp_200 = MagicMock(status_code=200)
+    client = MagicMock()
+    client.get.side_effect = [resp_429, resp_503, resp_200]
+
+    with patch("app.oxford_scraper.time.sleep") as mock_sleep:
+        result = _get_with_retries(client, "https://example.com/word", retries=2)
+
+    assert result is resp_200
+    assert client.get.call_count == 3
+    assert [c.args[0] for c in mock_sleep.call_args_list] == [0.5, 1.0]
+
+    # 2. Exhausting retries on >= 500 returns last response without sleeping on final attempt
+    resp_500 = MagicMock(status_code=500)
+    client.reset_mock()
+    client.get.side_effect = [resp_500, resp_500, resp_500]
+    with patch("app.oxford_scraper.time.sleep") as mock_sleep:
+        result = _get_with_retries(client, "https://example.com/word", retries=2)
+    assert result is resp_500
+    assert client.get.call_count == 3
+    assert [c.args[0] for c in mock_sleep.call_args_list] == [0.5, 1.0]
+
+    # 3. Retries on TimeoutException and RequestError, then succeeds
+    req = httpx.Request("GET", "https://example.com/word")
+    client.reset_mock()
+    client.get.side_effect = [
+        httpx.TimeoutException("timed out", request=req),
+        httpx.RequestError("connection reset", request=req),
+        resp_200,
+    ]
+    with patch("app.oxford_scraper.time.sleep") as mock_sleep:
+        result = _get_with_retries(client, "https://example.com/word", retries=2)
+    assert result is resp_200
+    assert client.get.call_count == 3
+    assert [c.args[0] for c in mock_sleep.call_args_list] == [0.5, 1.0]
+
+    # 4. Raises RequestError once retries are exhausted
+    client.reset_mock()
+    client.get.side_effect = httpx.RequestError("network down", request=req)
+    with patch("app.oxford_scraper.time.sleep") as mock_sleep:
+        with pytest.raises(httpx.RequestError):
+            _get_with_retries(client, "https://example.com/word", retries=2)
+    assert client.get.call_count == 3
+    assert [c.args[0] for c in mock_sleep.call_args_list] == [0.5, 1.0]
+
+
+def test_parse_oxford_html_collects_up_to_three_distinct_examples_and_serializes():
+    from app.models import CrawledSense
+
+    html = """
+    <html><body><div class="entry">
+      <h1 class="headword">adapt</h1>
+      <span class="pos">verb</span>
+      <ol class="senses_multiple">
+        <li class="sense" cefr="b2">
+          <span class="def">to change your behaviour to deal with a new situation</span>
+          <ul class="examples">
+            <li><span class="x">   </span></li>
+            <li><span class="x">It took time to adapt to the new system.</span></li>
+            <li><span class="x">It took time to adapt to the new system.</span></li>
+            <li><span class="x">Animals adapt to their environment.</span></li>
+            <li><span class="x">She adapted quickly to college life.</span></li>
+            <li><span class="x">This fourth distinct example should be ignored.</span></li>
+          </ul>
+        </li>
+      </ol>
+    </div></body></html>
+    """
+    parsed = parse_oxford_html(html, "adapt")
+    assert parsed is not None
+    assert len(parsed.senses) == 1
+    sense = parsed.senses[0]
+    expected_examples = [
+        "It took time to adapt to the new system.",
+        "Animals adapt to their environment.",
+        "She adapted quickly to college life.",
+    ]
+    assert sense.examples_en == expected_examples
+    assert sense.example_en == expected_examples[0]
+
+    sense_dict = sense.to_dict()
+    assert sense_dict["exampleEn"] == expected_examples[0]
+    assert sense_dict["examplesEn"] == expected_examples
+
+    # Backward-compatible fallback when only example_en is populated
+    legacy_sense = CrawledSense(definition_en="def", example_en="Single example.")
+    assert legacy_sense.to_dict()["exampleEn"] == "Single example."
+    assert legacy_sense.to_dict()["examplesEn"] == ["Single example."]
+
+    empty_sense = CrawledSense(definition_en="def")
+    assert empty_sense.to_dict()["examplesEn"] == []
+
+
+def test_merge_crawl_results_merges_word_forms_preserving_datamuse_pos_without_duplicates():
+    from app.models import MwDictionaryData, WordForm
+
+    oxford_res = parse_oxford_html(SAMPLE_OXFORD_HTML, "resilient")
+    oxford_res.word_forms = [
+        WordForm(word="resilience", part_of_speech="noun"),
+        WordForm(word="resiliently", part_of_speech="adverb"),
+    ]
+    mw_dict = MwDictionaryData(
+        word="resilient",
+        word_forms=["Resilience", "resilient", "resiliency", "RESILIENTLY"],
+    )
+
+    merged = merge_crawl_results("resilient", oxford_res, [], mw_dict)
+    payload_dict = merged.payload.to_dict()
+
+    assert payload_dict["wordForms"] == [
+        {"word": "resilience", "partOfSpeech": "noun"},
+        {"word": "resiliently", "partOfSpeech": "adverb"},
+        {"word": "resilient", "partOfSpeech": ""},
+        {"word": "resiliency", "partOfSpeech": ""},
+    ]
+
+    # When MW/first list has empty POS and second list has non-empty POS (dict/WordForm), prefer non-empty POS
+    oxford_res.word_forms = [
+        "resilience",
+        {"word": "resilient", "partOfSpeech": ""},
+    ]
+    mw_dict.word_forms = [
+        WordForm(word="Resilience", part_of_speech="noun"),
+        {"word": "Resilient", "partOfSpeech": "adjective"},
+    ]
+    merged_pos = merge_crawl_results("resilient", oxford_res, [], mw_dict)
+    assert merged_pos.payload.to_dict()["wordForms"] == [
+        {"word": "Resilience", "partOfSpeech": "noun"},
+        {"word": "Resilient", "partOfSpeech": "adjective"},
+    ]
+
+
+def test_fetch_oxford_word_stops_after_bare_slug_fallback():
+    from unittest.mock import MagicMock, patch
+    from app.oxford_scraper import fetch_oxford_word
+
+    resp_404 = MagicMock(status_code=404, text="")
+    resp_200 = MagicMock(status_code=200, text=SAMPLE_OXFORD_HTML)
+    requested_urls: list[str] = []
+
+    def fake_retry(client, url, retries=2):
+        requested_urls.append(url)
+        if url.endswith("_1"):
+            return resp_404
+        return resp_200
+
+    with patch("app.oxford_scraper._get_with_retries", side_effect=fake_retry):
+        parsed = fetch_oxford_word("resilient")
+
+    assert parsed is not None
+    assert len(requested_urls) == 2
+    assert requested_urls[0].endswith("/resilient_1")
+    assert requested_urls[1].endswith("/resilient")
+
+
+def test_parse_mw_filters_unrelated_compound_entries_and_preserves_uro_pos():
+    raw_entries = [
+        {
+            "meta": {"id": "run-in", "stems": ["run-in", "run-ins"]},
+            "fl": "noun",
+            "hwi": {"hw": "run-in"},
+            "def": [{"sseq": [[["sense", {"dt": [["text", "an argument or fight"]]}]]]}],
+        },
+        {
+            "meta": {"id": "run:1", "stems": ["run", "running", "ran"]},
+            "fl": "verb",
+            "hwi": {"hw": "run"},
+            "uros": [{"ure": "run*ner", "fl": "noun"}],
+            "def": [{"sseq": [[["sense", {"dt": [["text", "to go faster than a walk"]]}]]]}],
+        },
+    ]
+
+    mw_dict = parse_mw_dictionary_json(raw_entries, "run")
+    assert mw_dict is not None
+    assert len(mw_dict.senses) == 1
+    assert "faster than a walk" in mw_dict.senses[0].definition_en
+    assert mw_dict.word_form_pos.get("runner") == "noun"
+
+    merged = merge_crawl_results("run", None, [], mw_dict)
+    wf_by_word = {item["word"].lower(): item["partOfSpeech"] for item in merged.payload.to_dict()["wordForms"]}
+    assert wf_by_word["runner"] == "noun"
+
+
+def test_datamuse_fetch_word_forms_filters_unrelated_prefix_collisions():
+    from unittest.mock import MagicMock, patch
+    from app.datamuse_client import DatamuseClient
+
+    client = DatamuseClient()
+    mock_resp = MagicMock(status_code=200)
+    mock_resp.json.return_value = [
+        {"word": "tab", "tags": ["n"]},
+        {"word": "tablet", "tags": ["n"]},
+        {"word": "taboo", "tags": ["n"]},
+        {"word": "tabulate", "tags": ["v"]},
+        {"word": "table", "tags": ["n"]},
+        {"word": "tables", "tags": ["n"]},
+    ]
+
+    with patch("httpx.Client.get", return_value=mock_resp):
+        forms = client.fetch_word_forms("table")
+
+    words = [item["word"] for item in forms]
+    assert words == ["table", "tables"]
+
+
+def test_merge_crawl_results_returns_not_found_when_mw_has_only_word_forms():
+    from app.models import MwDictionaryData
+
+    mw_dict = MwDictionaryData(word="xyz", word_forms=["xyzs"])
+    result = merge_crawl_results("xyz", None, [], mw_dict)
+    assert result.status == "NOT_FOUND"
+    assert result.data_source == "NOT_FOUND"
+
+
+def test_crawl_service_runs_oxford_and_mw_concurrently_and_skips_datamuse_when_mw_has_word_forms():
+    from unittest.mock import MagicMock, patch
+    from app.models import CrawledSense, MwDictionaryData
+
+    mock_datamuse = MagicMock()
+    service = CrawlService(datamuse_client=mock_datamuse)
+    oxford_res = parse_oxford_html(SAMPLE_OXFORD_HTML, "resilient")
+    mw_dict = MwDictionaryData(
+        word="resilient",
+        word_forms=["resilient", "resiliently"],
+        senses=[CrawledSense(part_of_speech="adjective", definition_en="tending to recover")],
+    )
+
+    with (
+        patch("app.crawler_service.fetch_oxford_word", return_value=oxford_res),
+        patch("app.crawler_service.fetch_merriam_webster_data", return_value=([], mw_dict)),
+    ):
+        result = service.crawl_word("resilient")
+
+    assert result.status == "SUCCESS"
+    assert result.data_source == "OXFORD_MW_HYBRID"
+    assert "resiliently" in result.payload.word_forms
+    mock_datamuse.fetch_word_forms.assert_not_called()
+
+
+def test_crawl_endpoint_rejects_del_control_char(monkeypatch):
+    monkeypatch.setenv("DISABLE_RABBITMQ_WORKER", "true")
+    with TestClient(app) as client:
+        resp = client.post("/api/v1/crawl", json={"word": "bad\x7fword"})
+        assert resp.status_code == 400
+
+
+def test_oxford_clean_text_removes_spaces_before_punctuation():
+    html = """
+    <html><body><div class="entry">
+      <h1 class="headword">pupil</h1>
+      <span class="pos">noun</span>
+      <ol class="senses_multiple">
+        <li class="sense">
+          <span class="def">a person<span>,</span> especially a child at school<span>,</span> who is being taught</span>
+        </li>
+        <li class="sense">
+          <span class="def">a person <span>(</span>usually a child<span>)</span> <span>[</span>in school<span>]</span> <span>;</span> see also student<span>?</span> yes<span>!</span></span>
+        </li>
+      </ol>
+    </div></body></html>
+    """
+    parsed = parse_oxford_html(html, "pupil")
+    assert parsed is not None
+    assert parsed.senses[0].definition_en == "a person, especially a child at school, who is being taught"
+    assert parsed.senses[1].definition_en == "a person (usually a child) [in school]; see also student? yes!"
+
+
+def test_fetch_oxford_word_deduplicates_normalized_definitions():
+    from unittest.mock import MagicMock, patch
+    from app.models import CrawledSense, OxfordEntryData
+    from app.oxford_scraper import fetch_oxford_word
+
+    entry1 = OxfordEntryData(
+        word="pupil",
+        senses=[CrawledSense(definition_en="A person , especially a child .")],
+    )
+    entry2 = OxfordEntryData(
+        word="pupil",
+        senses=[
+            CrawledSense(definition_en="a person,   especially a child."),
+            CrawledSense(definition_en="the dark circular opening in the middle of the eye"),
+        ],
+    )
+
+    resp_200 = MagicMock(status_code=200, text="<html></html>")
+    resp_404 = MagicMock(status_code=404, text="")
+
+    with (
+        patch("app.oxford_scraper._get_with_retries", side_effect=[resp_200, resp_200, resp_404]),
+        patch("app.oxford_scraper.parse_oxford_html", side_effect=[entry1, entry2]),
+    ):
+        merged = fetch_oxford_word("pupil")
+
+    assert merged is not None
+    assert len(merged.senses) == 2
+    assert merged.senses[1].definition_en == "the dark circular opening in the middle of the eye"
+
+
+def test_mw_thesaurus_separates_sim_list_into_related_words():
+    raw = [
+        {
+            "meta": {"id": "pupil", "stems": ["pupil"]},
+            "fl": "noun",
+            "def": [
+                {
+                    "sseq": [
+                        [
+                            [
+                                "sense",
+                                {
+                                    "dt": [["text", "one who attends a school"]],
+                                    "syn_list": [[{"wd": "student"}, {"wd": "learner"}]],
+                                    "sim_list": [[{"wd": "disciple"}, {"wd": "student"}, {"wd": "Student"}, {"wd": "apprentice"}]],
+                                    "opp_list": [[{"wd": "teacher"}]],
+                                },
+                            ]
+                        ]
+                    ]
+                }
+            ],
+        }
+    ]
+    groups = parse_mw_thesaurus_json(raw, "pupil")
+    assert len(groups) == 1
+    assert groups[0].synonyms == ["student", "learner"]
+    assert groups[0].related_words == ["disciple", "apprentice"]
+    assert groups[0].antonyms == ["teacher"]
+    assert groups[0].to_dict()["relatedWords"] == ["disciple", "apprentice"]
+
+
+
+
+

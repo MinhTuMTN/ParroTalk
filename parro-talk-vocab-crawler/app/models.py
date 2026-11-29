@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 from typing import Any
 
 
@@ -37,6 +37,7 @@ class CrawledSense:
     definition_en: str = ""
     definition_vi: str = ""
     example_en: str = ""
+    examples_en: list[str] = field(default_factory=list)
     example_vi: str = ""
     synonyms: list[str] = field(default_factory=list)
     antonyms: list[str] = field(default_factory=list)
@@ -51,6 +52,7 @@ class CrawledSense:
             "definitionEn": self.definition_en,
             "definitionVi": self.definition_vi,
             "exampleEn": self.example_en,
+            "examplesEn": self.examples_en if self.examples_en else ([self.example_en] if self.example_en else []),
             "exampleVi": self.example_vi,
             "synonyms": self.synonyms,
             "antonyms": self.antonyms,
@@ -87,6 +89,7 @@ class MwSenseSynAntGroup:
     example_en: str = ""
     synonyms: list[str] = field(default_factory=list)
     antonyms: list[str] = field(default_factory=list)
+    related_words: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -95,6 +98,7 @@ class MwSenseSynAntGroup:
             "exampleEn": self.example_en,
             "synonyms": self.synonyms,
             "antonyms": self.antonyms,
+            "relatedWords": self.related_words,
         }
 
 
@@ -112,6 +116,7 @@ class OxfordEntryData:
 class MwDictionaryData:
     word: str
     word_forms: list[str] = field(default_factory=list)
+    word_form_pos: dict[str, str] = field(default_factory=dict)
     pronunciations: list[CrawledPronunciation] = field(default_factory=list)
     senses: list[CrawledSense] = field(default_factory=list)
     idioms: list[CrawledIdiomOrPhrasalVerb] = field(default_factory=list)
@@ -123,6 +128,7 @@ class MergedCrawlPayload:
     word: str
     pronunciations: list[CrawledPronunciation] = field(default_factory=list)
     word_forms: list[Any] = field(default_factory=list)
+    word_form_pos: dict[str, str] = field(default_factory=dict)
     senses: list[CrawledSense] = field(default_factory=list)
     mw_sense_syn_ant_groups: list[MwSenseSynAntGroup] = field(default_factory=list)
     idioms: list[CrawledIdiomOrPhrasalVerb] = field(default_factory=list)
@@ -132,11 +138,21 @@ class MergedCrawlPayload:
         serialized_word_forms = []
         for wf in self.word_forms:
             if isinstance(wf, dict):
-                serialized_word_forms.append(wf)
+                item = dict(wf)
+                w_key = str(item.get("word", "")).strip().lower()
+                if not (item.get("partOfSpeech") or item.get("part_of_speech")) and w_key in self.word_form_pos:
+                    item["partOfSpeech"] = self.word_form_pos[w_key]
+                serialized_word_forms.append(item)
             elif hasattr(wf, "to_dict"):
-                serialized_word_forms.append(wf.to_dict())
+                item = wf.to_dict()
+                w_key = str(item.get("word", "")).strip().lower()
+                if not item.get("partOfSpeech") and w_key in self.word_form_pos:
+                    item["partOfSpeech"] = self.word_form_pos[w_key]
+                serialized_word_forms.append(item)
             elif isinstance(wf, str):
-                serialized_word_forms.append({"word": wf, "partOfSpeech": ""})
+                serialized_word_forms.append(
+                    {"word": wf, "partOfSpeech": self.word_form_pos.get(wf.strip().lower(), "")}
+                )
             else:
                 serialized_word_forms.append(wf)
 
