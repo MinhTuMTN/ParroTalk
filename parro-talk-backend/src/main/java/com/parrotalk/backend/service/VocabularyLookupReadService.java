@@ -19,13 +19,16 @@ import com.parrotalk.backend.repository.VocabularyListItemRepository;
 import com.parrotalk.backend.repository.VocabularyListRepository;
 import com.parrotalk.backend.repository.VocabularyRepository;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
@@ -190,10 +193,32 @@ public class VocabularyLookupReadService {
                         .build())
                 .toList();
 
-        // Filter to canonical senses; fall back to all senses if every sense is marked duplicate
+        // Resolve user's existing list memberships for this vocabulary
+        List<VocabularyListItem> memberships = itemRepository.findByListOwnerIdAndVocabularyId(user.getId(), vocab.getId());
+        List<ExistingListMembershipDto> existingInLists = memberships.stream()
+                .filter(it -> it.getVocabularyList() != null)
+                .map(it -> ExistingListMembershipDto.builder()
+                        .listId(it.getVocabularyList().getId())
+                        .listTitle(it.getVocabularyList().getTitle())
+                        .itemId(it.getId())
+                        .selectedSenseIds(it.getSelectedSenseIds())
+                        .selectedIdiomIds(it.getSelectedIdiomIds())
+                        .selectedPhrasalVerbIds(it.getSelectedPhrasalVerbIds())
+                        .userNote(it.getUserNote())
+                        .build())
+                .toList();
+
+        Set<UUID> userSelectedSenseIds = existingInLists.stream()
+                .map(ExistingListMembershipDto::selectedSenseIds)
+                .filter(Objects::nonNull)
+                .flatMap(Collection::stream)
+                .collect(Collectors.toSet());
+
+        // Filter to canonical senses (plus duplicates already selected by the user); fall back to all senses if every sense is marked duplicate
         List<VocabularySense> allSenses = vocab.getSenses();
         List<VocabularySense> canonicalSenses = allSenses.stream()
-                .filter(s -> s.getDuplicateOfSenseId() == null)
+                .filter(s -> s.getDuplicateOfSenseId() == null
+                        || userSelectedSenseIds.contains(s.getId()))
                 .toList();
         List<VocabularySense> effectiveSenses = canonicalSenses.isEmpty() ? allSenses : canonicalSenses;
 
@@ -282,21 +307,6 @@ public class VocabularyLookupReadService {
                         .exampleEn(pv.getExample())
                         .exampleVn(pv.getExampleVn())
                         .dataSource(pv.getDataSource() != null ? pv.getDataSource().name() : DEFAULT_DATA_SOURCE)
-                        .build())
-                .toList();
-
-        // Resolve user's existing list memberships for this vocabulary
-        List<VocabularyListItem> memberships = itemRepository.findByListOwnerIdAndVocabularyId(user.getId(), vocab.getId());
-        List<ExistingListMembershipDto> existingInLists = memberships.stream()
-                .filter(it -> it.getVocabularyList() != null)
-                .map(it -> ExistingListMembershipDto.builder()
-                        .listId(it.getVocabularyList().getId())
-                        .listTitle(it.getVocabularyList().getTitle())
-                        .itemId(it.getId())
-                        .selectedSenseIds(it.getSelectedSenseIds())
-                        .selectedIdiomIds(it.getSelectedIdiomIds())
-                        .selectedPhrasalVerbIds(it.getSelectedPhrasalVerbIds())
-                        .userNote(it.getUserNote())
                         .build())
                 .toList();
 

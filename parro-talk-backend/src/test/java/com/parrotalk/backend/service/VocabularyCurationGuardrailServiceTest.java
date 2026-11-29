@@ -31,6 +31,8 @@ class VocabularyCurationGuardrailServiceTest {
         assertThat(service.cleanDisplayText(null)).isNull();
         assertThat(service.cleanDisplayText("  ( example )  with   spaces ; ok ?  "))
                 .isEqualTo("(example) with spaces; ok?");
+        assertThat(service.cleanDisplayText("a term [ formal ] ( UK )"))
+                .isEqualTo("a term [formal] (UK)");
     }
 
     @Test
@@ -129,6 +131,42 @@ class VocabularyCurationGuardrailServiceTest {
         assertThat(sanitized.collocations()).isNull();
         assertThat(service.sanitizeRelations("pupil", null))
                 .isEqualTo(new SanitizedRelations(null, null, null, null));
+    }
+
+    @Test
+    void sanitizeRelations_DropsThreeWayContradictionAndCollapsesCollocationWhitespace() {
+        CuratedSenseItem item = CuratedSenseItem.builder()
+                .synonyms(List.of(new WordMeaningItem("rival", "đối thủ"), new WordMeaningItem("student", "học sinh")))
+                .antonyms(List.of(new WordMeaningItem("rival", "đối thủ")))
+                .relatedWords(List.of(new WordMeaningItem("rival", "đối thủ"), new WordMeaningItem("peer", "bạn đồng trang lứa")))
+                .collocations(List.of(
+                        new CollocationItem("school  pupil", "học sinh"),
+                        new CollocationItem("school pupil", "trùng lặp")
+                ))
+                .build();
+
+        SanitizedRelations sanitized = service.sanitizeRelations("pupil", item);
+
+        assertThat(sanitized.synonyms()).containsExactly(new WordMeaningItem("student", "học sinh"));
+        assertThat(sanitized.antonyms()).isEmpty();
+        assertThat(sanitized.relatedWords()).containsExactly(new WordMeaningItem("peer", "bạn đồng trang lứa"));
+        assertThat(sanitized.collocations()).containsExactly(new CollocationItem("school pupil", "học sinh"));
+    }
+
+    @Test
+    void detectExactDuplicateHints_MatchesExactNormalizedUkUsOnly_IgnoresParaphrases() {
+        List<PromptSenseInput> senses = List.of(
+                sense(0, "noun", "A2", "the small black round area in the centre of the eye"),
+                sense(1, "noun", null, "the small black round area in the center of the eye"),
+                sense(2, "noun", null, "a child or young person who is being taught at school"),
+                sense(3, "noun", null, "a person , especially a child at school , who is being taught")
+        );
+
+        Map<Integer, Integer> exactDups = service.detectExactDuplicateHints(senses);
+
+        assertThat(exactDups).containsEntry(1, 0);
+        assertThat(exactDups).doesNotContainKey(2);
+        assertThat(exactDups).doesNotContainKey(3);
     }
 
     private static PromptSenseInput sense(int index, String pos, String cefrLevel, String definitionEn) {

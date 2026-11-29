@@ -64,7 +64,7 @@ public record VocabularyLookupResponse(
     ) {}
 
     /**
-     * Synonym or antonym word and Vietnamese meaning.
+     * Synonym, antonym, or related word and Vietnamese meaning.
      *
      * @author MinhTuMTN
      */

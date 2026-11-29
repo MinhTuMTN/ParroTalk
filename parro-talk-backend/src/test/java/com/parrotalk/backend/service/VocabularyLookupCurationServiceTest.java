@@ -565,4 +565,152 @@ class VocabularyLookupCurationServiceTest {
         assertThat(s0.getDuplicateOfSenseId()).isNull();
         assertThat(s1.getDuplicateOfSenseId()).isEqualTo(s0Id);
     }
+
+    @Test
+    void curateExistingVocabulary_BreaksSixNodeCycleSafely() {
+        UUID vocabId = UUID.randomUUID();
+        when(topicRepository.findAll()).thenReturn(List.of());
+
+        Vocabulary vocab = Vocabulary.builder()
+                .id(vocabId)
+                .word("set")
+                .normalizedWord("set")
+                .isAiCurated(false)
+                .build();
+
+        List<UUID> senseIds = new java.util.ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            UUID id = UUID.randomUUID();
+            senseIds.add(id);
+            vocab.getSenses().add(VocabularySense.builder()
+                    .id(id)
+                    .vocabulary(vocab)
+                    .partOfSpeech("noun")
+                    .definitionEn("distinct definition " + i)
+                    .build());
+        }
+
+        when(vocabularyRepository.findByIdWithGraph(vocabId)).thenReturn(Optional.of(vocab));
+        when(vocabularyRepository.save(any(Vocabulary.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        VocabCurationAiResponse aiResponse = VocabCurationAiResponse.builder()
+                .commonMeaningVn("bộ")
+                .senses(List.of(
+                        CuratedSenseItem.builder().index(0).duplicateOfIndex(1).recommended(false).priorityOrder(100).build(),
+                        CuratedSenseItem.builder().index(1).duplicateOfIndex(2).recommended(false).priorityOrder(100).build(),
+                        CuratedSenseItem.builder().index(2).duplicateOfIndex(3).recommended(false).priorityOrder(100).build(),
+                        CuratedSenseItem.builder().index(3).duplicateOfIndex(4).recommended(false).priorityOrder(100).build(),
+                        CuratedSenseItem.builder().index(4).duplicateOfIndex(5).recommended(false).priorityOrder(100).build(),
+                        CuratedSenseItem.builder().index(5).duplicateOfIndex(0).recommended(false).priorityOrder(100).build(),
+                        CuratedSenseItem.builder().index(6).recommended(true).priorityOrder(1).definitionVn("tập hợp").build()
+                ))
+                .build();
+
+        when(aiCoreClient.callAndValidateWithMetadata(
+                anyList(), anyString(), anyString(), eq(VocabCurationAiResponse.class), any(Function.class)))
+                .thenReturn(new AiCallResult<>(aiResponse, "gemini-vocab:gemini-3.1-flash-lite"));
+
+        service.curateExistingVocabulary(vocabId);
+
+        assertThat(vocab.getSenses().get(0).getDuplicateOfSenseId()).isNull();
+        for (int i = 1; i <= 5; i++) {
+            assertThat(vocab.getSenses().get(i).getDuplicateOfSenseId()).isEqualTo(senseIds.get(0));
+        }
+        assertThat(vocab.getSenses().get(6).getDuplicateOfSenseId()).isNull();
+    }
+
+    @Test
+    void curateExistingVocabulary_AppliesExactDuplicateFallbackWhenAiOmitsDuplicateOfIndex() {
+        UUID vocabId = UUID.randomUUID();
+        UUID s0Id = UUID.randomUUID();
+        UUID s1Id = UUID.randomUUID();
+        when(topicRepository.findAll()).thenReturn(List.of());
+
+        Vocabulary vocab = Vocabulary.builder()
+                .id(vocabId)
+                .word("pupil")
+                .normalizedWord("pupil")
+                .isAiCurated(false)
+                .build();
+
+        VocabularySense s0 = VocabularySense.builder()
+                .id(s0Id).vocabulary(vocab).partOfSpeech("noun").cefrLevel("B2")
+                .definitionEn("the circular black area in the centre of an eye")
+                .build();
+        VocabularySense s1 = VocabularySense.builder()
+                .id(s1Id).vocabulary(vocab).partOfSpeech("noun")
+                .definitionEn("the circular black area in the center of an eye")
+                .build();
+        vocab.getSenses().addAll(List.of(s0, s1));
+
+        when(vocabularyRepository.findByIdWithGraph(vocabId)).thenReturn(Optional.of(vocab));
+        when(vocabularyRepository.save(any(Vocabulary.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        VocabCurationAiResponse aiResponse = VocabCurationAiResponse.builder()
+                .commonMeaningVn("đồng tử")
+                .senses(List.of(
+                        CuratedSenseItem.builder().index(0).recommended(true).priorityOrder(1).definitionVn("đồng tử").build(),
+                        CuratedSenseItem.builder().index(1).recommended(false).priorityOrder(100).definitionVn("đồng tử").build()
+                ))
+                .build();
+
+        when(aiCoreClient.callAndValidateWithMetadata(
+                anyList(), anyString(), anyString(), eq(VocabCurationAiResponse.class), any(Function.class)))
+                .thenReturn(new AiCallResult<>(aiResponse, "groq:openai/gpt-oss-120b"));
+
+        service.curateExistingVocabulary(vocabId);
+
+        assertThat(s0.getDuplicateOfSenseId()).isNull();
+        assertThat(s1.getDuplicateOfSenseId()).isEqualTo(s0Id);
+    }
+
+    @Test
+    void curateAndPersistCrawledWord_FlushesBrandNewVocabBeforeSettingDuplicateOfSenseId() {
+        when(topicRepository.findAll()).thenReturn(List.of());
+        when(vocabularyRepository.findByNormalizedWord("pupil")).thenReturn(Optional.empty());
+        when(vocabularyRepository.saveAndFlush(any(Vocabulary.class))).thenAnswer(inv -> {
+            Vocabulary v = inv.getArgument(0);
+            if (v.getId() == null) {
+                v.setId(UUID.randomUUID());
+            }
+            for (VocabularySense sense : v.getSenses()) {
+                if (sense.getId() == null) {
+                    sense.setId(UUID.randomUUID());
+                }
+            }
+            return v;
+        });
+        when(vocabularyRepository.save(any(Vocabulary.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        JsonNode payload = objectMapper.valueToTree(Map.of(
+                "word", "pupil",
+                "senses", List.of(
+                        Map.of("partOfSpeech", "noun", "definitionEn", "a child at school"),
+                        Map.of("partOfSpeech", "noun", "definitionEn", "a school child")
+                )
+        ));
+        CrawlResponse crawlResponse = new CrawlResponse("pupil", "SUCCESS", "OXFORD_CRAWLER", null, payload);
+
+        VocabCurationAiResponse aiResponse = VocabCurationAiResponse.builder()
+                .commonMeaningVn("học sinh")
+                .senses(List.of(
+                        CuratedSenseItem.builder().index(0).recommended(true).priorityOrder(1).definitionVn("học sinh").build(),
+                        CuratedSenseItem.builder().index(1).duplicateOfIndex(0).recommended(false).priorityOrder(100).definitionVn("học sinh").build()
+                ))
+                .build();
+
+        when(aiCoreClient.callAndValidateWithMetadata(
+                anyList(), anyString(), anyString(), eq(VocabCurationAiResponse.class), any(Function.class)))
+                .thenReturn(new AiCallResult<>(aiResponse, "gemini-vocab:gemini-3.1-flash-lite"));
+
+        service.curateAndPersistCrawledWord("pupil", crawlResponse);
+
+        verify(vocabularyRepository).saveAndFlush(any(Vocabulary.class));
+        ArgumentCaptor<Vocabulary> captor = ArgumentCaptor.forClass(Vocabulary.class);
+        verify(vocabularyRepository).save(captor.capture());
+        Vocabulary saved = captor.getValue();
+        UUID canonicalId = saved.getSenses().get(0).getId();
+        assertThat(canonicalId).isNotNull();
+        assertThat(saved.getSenses().get(1).getDuplicateOfSenseId()).isEqualTo(canonicalId);
+    }
 }

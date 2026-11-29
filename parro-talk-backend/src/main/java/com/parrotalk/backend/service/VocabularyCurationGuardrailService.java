@@ -33,8 +33,8 @@ public class VocabularyCurationGuardrailService {
     private static final int MAX_COLLOCATION_WORDS = 6;
 
     private static final Pattern MULTIPLE_WHITESPACE = Pattern.compile("\\s+");
-    private static final Pattern SPACE_BEFORE_PUNCTUATION = Pattern.compile("\\s+([,.;:?!\\)])");
-    private static final Pattern SPACE_AFTER_OPEN_PAREN = Pattern.compile("\\(\\s+");
+    private static final Pattern SPACE_BEFORE_PUNCTUATION = Pattern.compile("\\s+([,.;:?!\\)\\]])");
+    private static final Pattern SPACE_AFTER_OPEN_BRACKET = Pattern.compile("([\\(\\[])\\s+");
     private static final Pattern NON_ALNUM_OR_SPACE = Pattern.compile("[^\\p{L}\\p{N}\\s]");
 
     private static final Map<String, String> UK_TO_US_SPELLING = Map.ofEntries(
@@ -89,7 +89,7 @@ public class VocabularyCurationGuardrailService {
         }
         String collapsed = MULTIPLE_WHITESPACE.matcher(text).replaceAll(" ").trim();
         collapsed = SPACE_BEFORE_PUNCTUATION.matcher(collapsed).replaceAll("$1");
-        collapsed = SPACE_AFTER_OPEN_PAREN.matcher(collapsed).replaceAll("(");
+        collapsed = SPACE_AFTER_OPEN_BRACKET.matcher(collapsed).replaceAll("$1");
         return MULTIPLE_WHITESPACE.matcher(collapsed).replaceAll(" ").trim();
     }
 
@@ -101,6 +101,21 @@ public class VocabularyCurationGuardrailService {
      * @return map of {@code duplicateIndex -> canonicalIndex} with root-resolved canonical indices
      */
     public Map<Integer, Integer> detectDuplicateHints(@Nullable List<PromptSenseInput> senses) {
+        return detectDuplicates(senses, false);
+    }
+
+    /**
+     * Detects exact normalized duplicate senses deterministically (same POS and identical
+     * normalized definition after UK-to-US spelling and punctuation normalization).
+     *
+     * @param senses candidate senses ordered for prompt inclusion
+     * @return map of {@code duplicateIndex -> canonicalIndex} with root-resolved canonical indices
+     */
+    public Map<Integer, Integer> detectExactDuplicateHints(@Nullable List<PromptSenseInput> senses) {
+        return detectDuplicates(senses, true);
+    }
+
+    private Map<Integer, Integer> detectDuplicates(@Nullable List<PromptSenseInput> senses, boolean exactOnly) {
         if (senses == null || senses.isEmpty()) {
             return Map.of();
         }
@@ -126,7 +141,7 @@ public class VocabularyCurationGuardrailService {
                 if (right.normalizedDefinition().isEmpty() || !left.pos().equals(right.pos())) {
                     continue;
                 }
-                if (isDuplicateDefinition(left, right)) {
+                if (isDuplicateDefinition(left, right, exactOnly)) {
                     unionWithCanonicalRoot(parent, senses, i, j);
                 }
             }
@@ -161,10 +176,11 @@ public class VocabularyCurationGuardrailService {
         List<WordMeaningItem> antonyms = sanitizeWordList(item.getAntonyms(), normalizedHeadword);
         List<WordMeaningItem> relatedWords = sanitizeWordList(item.getRelatedWords(), normalizedHeadword);
 
+        Set<String> contradictions = new HashSet<>();
         if (synonyms != null && antonyms != null) {
             Set<String> synKeys = extractLowercaseWords(synonyms);
             Set<String> antKeys = extractLowercaseWords(antonyms);
-            Set<String> contradictions = new HashSet<>(synKeys);
+            contradictions.addAll(synKeys);
             contradictions.retainAll(antKeys);
             if (!contradictions.isEmpty()) {
                 synonyms = removeWords(synonyms, contradictions);
@@ -173,15 +189,15 @@ public class VocabularyCurationGuardrailService {
         }
 
         if (relatedWords != null) {
-            Set<String> synOrAnt = new HashSet<>();
+            Set<String> excludedFromRelated = new HashSet<>(contradictions);
             if (synonyms != null) {
-                synOrAnt.addAll(extractLowercaseWords(synonyms));
+                excludedFromRelated.addAll(extractLowercaseWords(synonyms));
             }
             if (antonyms != null) {
-                synOrAnt.addAll(extractLowercaseWords(antonyms));
+                excludedFromRelated.addAll(extractLowercaseWords(antonyms));
             }
-            if (!synOrAnt.isEmpty()) {
-                relatedWords = removeWords(relatedWords, synOrAnt);
+            if (!excludedFromRelated.isEmpty()) {
+                relatedWords = removeWords(relatedWords, excludedFromRelated);
             }
         }
 
@@ -215,9 +231,12 @@ public class VocabularyCurationGuardrailService {
         return new NormalizedSense(pos, String.join(" ", normalizedTokens), contentTokens);
     }
 
-    private static boolean isDuplicateDefinition(NormalizedSense left, NormalizedSense right) {
+    private static boolean isDuplicateDefinition(NormalizedSense left, NormalizedSense right, boolean exactOnly) {
         if (left.normalizedDefinition().equals(right.normalizedDefinition())) {
             return true;
+        }
+        if (exactOnly) {
+            return false;
         }
         Set<String> leftTokens = left.contentTokens();
         Set<String> rightTokens = right.contentTokens();
@@ -283,7 +302,7 @@ public class VocabularyCurationGuardrailService {
             if (entry == null || StringUtils.isBlank(entry.getWord())) {
                 continue;
             }
-            String word = entry.getWord().trim();
+            String word = MULTIPLE_WHITESPACE.matcher(entry.getWord().trim()).replaceAll(" ");
             String key = word.toLowerCase(Locale.ROOT);
             if ((!normalizedHeadword.isEmpty() && key.equals(normalizedHeadword)) || !seenKeys.add(key)) {
                 continue;
@@ -311,12 +330,12 @@ public class VocabularyCurationGuardrailService {
             if (entry == null || StringUtils.isBlank(entry.getPhrase())) {
                 continue;
             }
-            String phrase = entry.getPhrase().trim();
+            String phrase = MULTIPLE_WHITESPACE.matcher(entry.getPhrase().trim()).replaceAll(" ");
             String key = phrase.toLowerCase(Locale.ROOT);
             if (!normalizedHeadword.isEmpty() && key.equals(normalizedHeadword)) {
                 continue;
             }
-            int wordCount = MULTIPLE_WHITESPACE.split(phrase).length;
+            int wordCount = phrase.split(" ").length;
             if (wordCount < MIN_COLLOCATION_WORDS || wordCount > MAX_COLLOCATION_WORDS) {
                 continue;
             }

@@ -13,16 +13,18 @@ function resolveCollocationText(item: LookupCollocationItem | string): {
   meaningVn?: string;
 } {
   if (typeof item === "string") {
-    return { label: item };
+    return { label: item.trim() };
   }
+  const rawLabel =
+    item.phrase ??
+    item.collocation ??
+    item.collocationWord ??
+    item.text ??
+    "";
+  const trimmedMeaning = (item.meaningVn ?? item.collocationVn)?.trim();
   return {
-    label:
-      item.phrase ??
-      item.collocation ??
-      item.collocationWord ??
-      item.text ??
-      "",
-    meaningVn: item.meaningVn ?? item.collocationVn,
+    label: rawLabel.trim(),
+    meaningVn: trimmedMeaning ? trimmedMeaning : undefined,
   };
 }
 
@@ -31,16 +33,18 @@ function resolveRelatedWordText(item: LookupRelatedWordItem | string): {
   meaningVn?: string;
 } {
   if (typeof item === "string") {
-    return { label: item };
+    return { label: item.trim() };
   }
+  const rawLabel =
+    item.word ??
+    item.synonymWord ??
+    item.antonymWord ??
+    item.text ??
+    "";
+  const trimmedMeaning = item.meaningVn?.trim();
   return {
-    label:
-      item.word ??
-      item.synonymWord ??
-      item.antonymWord ??
-      item.text ??
-      "",
-    meaningVn: item.meaningVn,
+    label: rawLabel.trim(),
+    meaningVn: trimmedMeaning ? trimmedMeaning : undefined,
   };
 }
 

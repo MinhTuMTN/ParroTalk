@@ -527,4 +527,54 @@ class VocabularyLookupServiceTest {
                 .extracting(LookupSenseDto::id)
                 .containsExactly(sense1Id, sense2Id);
     }
+
+    @Test
+    void lookup_KeepsHiddenDuplicateSenseVisibleWhenUserAlreadySelectedIt() {
+        UUID vocabId = UUID.randomUUID();
+        UUID canonicalId = UUID.randomUUID();
+        UUID userSelectedDupId = UUID.randomUUID();
+        UUID unselectedDupId = UUID.randomUUID();
+        User user = User.builder().id(UUID.randomUUID()).email("u@test.com").build();
+        VocabularyList list = VocabularyList.builder().id(UUID.randomUUID()).owner(user).title("Saved").build();
+
+        Vocabulary vocab = Vocabulary.builder()
+                .id(vocabId)
+                .word("pupil")
+                .normalizedWord("pupil")
+                .isAiCurated(true)
+                .dataSource(VocabularyDataSource.IMPORT_JSON)
+                .build();
+
+        VocabularySense canonical = VocabularySense.builder()
+                .id(canonicalId).vocabulary(vocab).partOfSpeech("noun")
+                .definitionEn("school child").isRecommended(true).priorityOrder(1).build();
+        VocabularySense selectedDup = VocabularySense.builder()
+                .id(userSelectedDupId).vocabulary(vocab).partOfSpeech("noun")
+                .definitionEn("child taught at school").isRecommended(false).priorityOrder(100)
+                .duplicateOfSenseId(canonicalId).build();
+        VocabularySense unselectedDup = VocabularySense.builder()
+                .id(unselectedDupId).vocabulary(vocab).partOfSpeech("noun")
+                .definitionEn("eye opening").isRecommended(false).priorityOrder(100)
+                .duplicateOfSenseId(canonicalId).build();
+        vocab.getSenses().addAll(List.of(canonical, selectedDup, unselectedDup));
+
+        VocabularyListItem membership = VocabularyListItem.builder()
+                .id(UUID.randomUUID())
+                .vocabularyList(list)
+                .vocabulary(vocab)
+                .rawWord("pupil")
+                .normalizedWord("pupil")
+                .build();
+        membership.setSelectedSenseIds(List.of(userSelectedDupId));
+
+        when(vocabularyRepository.findByNormalizedWord("pupil")).thenReturn(Optional.of(vocab));
+        when(vocabularyRepository.findByIdWithGraph(vocabId)).thenReturn(Optional.of(vocab));
+        when(itemRepository.findByListOwnerIdAndVocabularyId(user.getId(), vocabId)).thenReturn(List.of(membership));
+
+        VocabularyLookupResponse response = service.lookup("pupil", null, user, null);
+
+        assertThat(response.senses())
+                .extracting(LookupSenseDto::id)
+                .containsExactly(canonicalId, userSelectedDupId);
+    }
 }

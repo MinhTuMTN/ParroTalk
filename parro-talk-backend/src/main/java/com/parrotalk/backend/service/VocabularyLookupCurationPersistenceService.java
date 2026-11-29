@@ -80,6 +80,9 @@ public class VocabularyLookupCurationPersistenceService {
     /** Maximum character length for {@code commonMeaningVn} */
     private static final int MAX_COMMON_MEANING_LENGTH = 500;
 
+    /** Maximum character length for collocation, synonym, and antonym Vietnamese meanings */
+    private static final int MAX_RELATION_MEANING_LENGTH = 255;
+
     /** Allowed CEFR proficiency levels */
     private static final Set<String> VALID_CEFR = Set.of("A1", "A2", "B1", "B2", "C1", "C2");
 
@@ -350,7 +353,8 @@ public class VocabularyLookupCurationPersistenceService {
         }
         syncWordForms(vocab, crawledWordForms, ai.getWordForms() != null ? ai.getWordForms() : List.of());
 
-        applyCuratedSensesInPlace(vocab, ai.getSenses(), allowedTopicsByLowerName);
+        Map<Integer, Integer> resolvedDuplicates = applyCuratedSensesInPlace(
+                vocab, ai.getSenses(), allowedTopicsByLowerName);
         applyCuratedIdiomsInPlace(vocab, ai.getIdioms());
         applyCuratedPhrasalVerbsInPlace(vocab, ai.getPhrasalVerbs());
 
@@ -358,6 +362,20 @@ public class VocabularyLookupCurationPersistenceService {
         vocab.setCuratedAt(LocalDateTime.now());
         vocab.setCuratedByModel(providerModel);
         vocab.setCurationVersion((vocab.getCurationVersion() != null ? vocab.getCurationVersion() : 0) + 1);
+
+        // Assign duplicateOfSenseId links last (flushing brand-new vocab once so canonical UUIDs exist)
+        if (!resolvedDuplicates.isEmpty()) {
+            List<VocabularySense> senses = vocab.getSenses();
+            boolean needsFlushForIds = resolvedDuplicates.values().stream()
+                    .anyMatch(canonIdx -> senses.get(canonIdx).getId() == null);
+            if (needsFlushForIds) {
+                vocabularyRepository.saveAndFlush(vocab);
+            }
+            for (Map.Entry<Integer, Integer> entry : resolvedDuplicates.entrySet()) {
+                UUID canonicalId = senses.get(entry.getValue()).getId();
+                senses.get(entry.getKey()).setDuplicateOfSenseId(canonicalId);
+            }
+        }
     }
 
     /**
@@ -367,7 +385,7 @@ public class VocabularyLookupCurationPersistenceService {
      * @param aiSenses                 curated sense items returned by AI
      * @param allowedTopicsByLowerName map of lowercase topic name to {@link Topic} entity
      */
-    private void applyCuratedSensesInPlace(
+    private Map<Integer, Integer> applyCuratedSensesInPlace(
             Vocabulary vocab,
             List<CuratedSenseItem> aiSenses,
             Map<String, Topic> allowedTopicsByLowerName) {
@@ -404,7 +422,7 @@ public class VocabularyLookupCurationPersistenceService {
                 syncSenseLexicalRelations(sense, item);
                 vocab.getSenses().add(sense);
             }
-            return;
+            return Map.of();
         }
 
         // Align AI senses to existing sense indices
@@ -420,9 +438,19 @@ public class VocabularyLookupCurationPersistenceService {
             }
         }
 
+        // Conservative exact-duplicate fallback hints if AI omitted duplicateOfIndex
+        List<PromptSenseInput> cappedInputs = new ArrayList<>(cappedCount);
+        for (int i = 0; i < cappedCount; i++) {
+            VocabularySense s = existingSenses.get(i);
+            cappedInputs.add(new PromptSenseInput(
+                    i, s.getPartOfSpeech(), s.getCefrLevel(), s.getDefinitionEn(),
+                    null, null, List.of(), List.of(), List.of(), List.of(), null));
+        }
+        Map<Integer, Integer> exactDupHints = guardrailService.detectExactDuplicateHints(cappedInputs);
+
         // Resolve transitive duplicate chains safely (preventing self-links, cycles, and hiding all senses)
         Map<Integer, Integer> resolvedDuplicates = resolveDuplicateTargets(
-                matchedByIndex, cappedCount, existingSenses.size());
+                matchedByIndex, exactDupHints, cappedCount, existingSenses.size());
 
         // Enforce max 4 recommended non-duplicate senses ordered by priorityOrder
         List<Map.Entry<Integer, CuratedSenseItem>> recommendedEntries = matchedByIndex.entrySet().stream()
@@ -498,40 +526,38 @@ public class VocabularyLookupCurationPersistenceService {
             syncSenseLexicalRelations(sense, curated);
         }
 
-        // Assign duplicateOfSenseId links (flushing brand-new vocab senses first so canonical UUIDs exist)
-        if (!resolvedDuplicates.isEmpty()) {
-            boolean needsFlushForIds = resolvedDuplicates.values().stream()
-                    .anyMatch(canonIdx -> existingSenses.get(canonIdx).getId() == null);
-            if (needsFlushForIds) {
-                vocabularyRepository.saveAndFlush(vocab);
-            }
-            for (Map.Entry<Integer, Integer> entry : resolvedDuplicates.entrySet()) {
-                UUID canonicalId = existingSenses.get(entry.getValue()).getId();
-                existingSenses.get(entry.getKey()).setDuplicateOfSenseId(canonicalId);
-            }
-        }
+        return resolvedDuplicates;
     }
 
     /**
-     * Resolves {@code duplicateOfIndex} references into root canonical indices while safely breaking
-     * self-links, transitive chains (bounded to depth 5), cycles (keeping the lowest cycle index canonical),
-     * and guarding against hiding every sense.
+     * Resolves {@code duplicateOfIndex} references (with conservative exact-duplicate fallback for
+     * unrecommended senses) into root canonical indices while safely breaking self-links, transitive
+     * chains up to {@code cappedCount}, cycles (keeping the lowest cycle index canonical), and guarding
+     * against hiding every sense.
      *
      * @param matchedByIndex  curated sense items keyed by existing sense index
+     * @param exactDupHints   conservative exact normalized duplicate hints
      * @param cappedCount     number of senses exposed to AI
      * @param totalSenseCount total number of existing senses on the vocabulary
      * @return map of {@code duplicateIndex -> canonicalRootIndex}
      */
     private Map<Integer, Integer> resolveDuplicateTargets(
             Map<Integer, CuratedSenseItem> matchedByIndex,
+            Map<Integer, Integer> exactDupHints,
             int cappedCount,
             int totalSenseCount) {
         Map<Integer, Integer> rawParent = new LinkedHashMap<>();
-        for (Map.Entry<Integer, CuratedSenseItem> entry : matchedByIndex.entrySet()) {
-            int idx = entry.getKey();
-            Integer dupIdx = entry.getValue().getDuplicateOfIndex();
+        for (int idx = 0; idx < cappedCount; idx++) {
+            CuratedSenseItem item = matchedByIndex.get(idx);
+            Integer dupIdx = item != null ? item.getDuplicateOfIndex() : null;
             if (dupIdx != null && dupIdx >= 0 && dupIdx < cappedCount && dupIdx != idx) {
                 rawParent.put(idx, dupIdx);
+            } else if ((item == null || !Boolean.TRUE.equals(item.getRecommended()))
+                    && exactDupHints.containsKey(idx)) {
+                int exactCanon = exactDupHints.get(idx);
+                if (exactCanon >= 0 && exactCanon < cappedCount && exactCanon != idx) {
+                    rawParent.put(idx, exactCanon);
+                }
             }
         }
         if (rawParent.isEmpty()) {
@@ -546,7 +572,7 @@ public class VocabularyLookupCurationPersistenceService {
             int depth = 0;
             Integer target = null;
 
-            while (depth < 5 && rawParent.containsKey(curr)) {
+            while (depth < cappedCount && rawParent.containsKey(curr)) {
                 int next = rawParent.get(curr);
                 int cycleStart = path.indexOf(next);
                 if (cycleStart >= 0) {
@@ -614,7 +640,7 @@ public class VocabularyLookupCurationPersistenceService {
     }
 
     /**
-     * Synchronizes collocations, synonyms, and antonyms onto a sense while preserving existing child rows.
+     * Synchronizes collocations, synonyms, antonyms, and related words onto a sense while preserving existing child rows.
      *
      * @param sense   target vocabulary sense entity
      * @param curated AI-curated sense item
@@ -647,14 +673,14 @@ public class VocabularyLookupCurationPersistenceService {
                 if (entity != null) {
                     entity.setCollocationWord(phrase);
                     if (StringUtils.isNotBlank(item.getMeaningVn())) {
-                        entity.setCollocationVn(item.getMeaningVn().trim());
+                        entity.setCollocationVn(StringUtils.left(item.getMeaningVn().trim(), MAX_RELATION_MEANING_LENGTH));
                     }
                     updated.add(entity);
                 } else {
                     updated.add(SenseCollocation.builder()
                             .sense(sense)
                             .collocationWord(phrase)
-                            .collocationVn(StringUtils.trimToNull(item.getMeaningVn()))
+                            .collocationVn(StringUtils.left(StringUtils.trimToNull(item.getMeaningVn()), MAX_RELATION_MEANING_LENGTH))
                             .build());
                 }
             }
@@ -685,14 +711,14 @@ public class VocabularyLookupCurationPersistenceService {
                 if (entity != null) {
                     entity.setSynonymWord(w);
                     if (StringUtils.isNotBlank(item.getMeaningVn())) {
-                        entity.setSynonymVn(item.getMeaningVn().trim());
+                        entity.setSynonymVn(StringUtils.left(item.getMeaningVn().trim(), MAX_RELATION_MEANING_LENGTH));
                     }
                     updated.add(entity);
                 } else {
                     updated.add(SenseSynonym.builder()
                             .sense(sense)
                             .synonymWord(w)
-                            .synonymVn(StringUtils.trimToNull(item.getMeaningVn()))
+                            .synonymVn(StringUtils.left(StringUtils.trimToNull(item.getMeaningVn()), MAX_RELATION_MEANING_LENGTH))
                             .build());
                 }
             }
@@ -723,14 +749,14 @@ public class VocabularyLookupCurationPersistenceService {
                 if (entity != null) {
                     entity.setAntonymWord(w);
                     if (StringUtils.isNotBlank(item.getMeaningVn())) {
-                        entity.setAntonymVn(item.getMeaningVn().trim());
+                        entity.setAntonymVn(StringUtils.left(item.getMeaningVn().trim(), MAX_RELATION_MEANING_LENGTH));
                     }
                     updated.add(entity);
                 } else {
                     updated.add(SenseAntonym.builder()
                             .sense(sense)
                             .antonymWord(w)
-                            .antonymVn(StringUtils.trimToNull(item.getMeaningVn()))
+                            .antonymVn(StringUtils.left(StringUtils.trimToNull(item.getMeaningVn()), MAX_RELATION_MEANING_LENGTH))
                             .build());
                 }
             }
