@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Lightbulb } from "lucide-react";
 import { tokenizeWithWordIndex } from "@/lib/tokenizer";
 import type {
   BlankAnswerItem,
@@ -744,9 +744,9 @@ export default function FillInBlanksDictation({
                     title="Reveal hint (Alt+H)"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => revealBlankHint(tok.wordIndex)}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 z-10 w-5 h-5 rounded-md inline-flex items-center justify-center text-[11px] font-extrabold text-ink-400 dark:text-slate-400 hover:text-honey-600 dark:hover:text-amber-300 hover:bg-honey-50 dark:hover:bg-amber-950/60 focus-visible:outline-2 focus-visible:outline-brand-500 transition-colors cursor-pointer"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 z-10 w-5 h-5 rounded-md inline-flex items-center justify-center text-ink-400 dark:text-slate-400 hover:text-honey-600 dark:hover:text-amber-300 hover:bg-honey-50 dark:hover:bg-amber-950/60 focus-visible:outline-2 focus-visible:outline-brand-500 transition-colors cursor-pointer"
                   >
-                    ?
+                    <Lightbulb size={13} strokeWidth={2.2} aria-hidden="true" />
                   </button>
                 )}
               </span>
