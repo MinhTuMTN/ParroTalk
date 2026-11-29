@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, FolderPlus, Plus, Sparkles, Users } from "lucide-react";
+import { ArrowRight, FolderPlus, LogIn, Plus, Sparkles, Users } from "lucide-react";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import type { VocabularyListSummaryResponse } from "../../types/customList";
 import {
   createCustomVocabularyList,
@@ -17,11 +18,18 @@ interface Props {
 }
 
 export function CustomListsSection({ className = "" }: Props) {
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [lists, setLists] = useState<VocabularyListSummaryResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
+    if (!isAuthenticated) {
+      setLists([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
       const data = await fetchCustomVocabularyLists();
       // Combine my lists and shared with me, latest first
@@ -36,11 +44,12 @@ export function CustomListsSection({ className = "" }: Props) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [isAuthenticated]);
 
   useEffect(() => {
+    if (authLoading) return;
     loadData();
-  }, []);
+  }, [authLoading, loadData]);
 
   const handleCreate = async (payload: {
     title: string;
@@ -56,22 +65,32 @@ export function CustomListsSection({ className = "" }: Props) {
       <SectionHeader
         title="Bộ từ vựng của tôi"
         right={
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setCreateOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700"
-            >
-              <Plus className="h-3.5 w-3.5" /> Tạo danh sách
-            </button>
+          isAuthenticated ? (
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setCreateOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700"
+              >
+                <Plus className="h-3.5 w-3.5" /> Tạo danh sách
+              </button>
+              <Link
+                href="/vocabulary/lists"
+                className="group inline-flex items-center gap-1 font-semibold text-brand-600 hover:text-brand-700"
+              >
+                Xem tất cả
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </div>
+          ) : (
             <Link
-              href="/vocabulary/lists"
+              href="/login"
               className="group inline-flex items-center gap-1 font-semibold text-brand-600 hover:text-brand-700"
             >
-              Xem tất cả
+              Đăng nhập
               <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
-          </div>
+          )
         }
       />
 
@@ -84,6 +103,24 @@ export function CustomListsSection({ className = "" }: Props) {
                 className="h-36 animate-pulse rounded-2xl border border-ink-200/70 bg-white"
               />
             ))}
+          </div>
+        ) : !isAuthenticated ? (
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-ink-200 bg-white p-8 text-center sm:p-10">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+              <FolderPlus className="h-6 w-6" />
+            </div>
+            <h3 className="mt-3 text-sm font-bold text-ink-900 sm:text-base">
+              Lưu bộ từ vựng cá nhân của riêng bạn
+            </h3>
+            <p className="mt-1 max-w-md text-xs text-ink-500 sm:text-sm">
+              Đăng nhập để tạo danh sách từ vựng, chọn nghĩa CEFR phù hợp và luyện tập trắc nghiệm AI.
+            </p>
+            <Link
+              href="/login"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700"
+            >
+              <LogIn className="h-4 w-4" /> Đăng nhập để bắt đầu
+            </Link>
           </div>
         ) : lists.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-ink-200 bg-white p-8 text-center sm:p-10">

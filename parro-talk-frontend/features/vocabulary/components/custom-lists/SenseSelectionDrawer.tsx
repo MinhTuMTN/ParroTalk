@@ -1,12 +1,78 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Sparkles, Volume2, X } from "lucide-react";
-import type { VocabularyListItemResponse } from "../../types/customList";
+import { Check, Lightbulb, Sparkles, Volume2, X } from "lucide-react";
+import { BACKEND_URL } from "@/lib/axios";
+import type {
+  SenseExampleItemDto,
+  SenseItemDto,
+  SenseRelatedWordItemDto,
+  VocabularyListItemResponse,
+} from "../../types/customList";
 import {
   formatDataSourceBadge,
   getDefaultSelectedSenseIds,
+  playPronunciationWithFallback,
+  resolveItemDisplayWord,
+  resolvePronunciations,
 } from "./customListUtils";
+
+function resolveSenseExamples(sense: SenseItemDto): { en: string; vn?: string }[] {
+  const candidates: SenseExampleItemDto[] = [];
+  if (sense.exampleEn?.trim()) {
+    candidates.push({
+      en: sense.exampleEn.trim(),
+      vn: sense.exampleVn?.trim() || undefined,
+    });
+  }
+  for (const ex of sense.examples ?? []) {
+    if (ex?.en?.trim()) {
+      candidates.push({ en: ex.en.trim(), vn: ex.vn?.trim() || undefined });
+    }
+  }
+  (sense.examplesEn ?? []).forEach((en, idx) => {
+    if (en?.trim()) {
+      candidates.push({
+        en: en.trim(),
+        vn: sense.examplesVn?.[idx]?.trim() || undefined,
+      });
+    }
+  });
+
+  const seen = new Set<string>();
+  const deduped: { en: string; vn?: string }[] = [];
+  for (const ex of candidates) {
+    const en = ex.en?.trim();
+    if (!en) continue;
+    const key = en.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push({ en, vn: ex.vn?.trim() || undefined });
+  }
+  return deduped;
+}
+
+function resolveRelatedWords(
+  items?: SenseRelatedWordItemDto[],
+  fallback?: string[]
+): { label: string; meaningVn?: string }[] {
+  if (items && items.length > 0) {
+    return items
+      .map((item) => ({
+        label:
+          item.word ??
+          item.synonymWord ??
+          item.antonymWord ??
+          item.text ??
+          "",
+        meaningVn: item.meaningVn,
+      }))
+      .filter((x) => Boolean(x.label));
+  }
+  return (fallback ?? [])
+    .filter((x) => Boolean(x?.trim()))
+    .map((label) => ({ label }));
+}
 
 export function SenseSelectionDrawer({
   item,
@@ -46,7 +112,12 @@ export function SenseSelectionDrawer({
     setSelectedSenseIds(item?.selectedSenseIds ?? []);
     setSelectedIdiomIds(item?.selectedIdiomIds ?? []);
     setSelectedPhrasalVerbIds(item?.selectedPhrasalVerbIds ?? []);
-  }, [item?.id]);
+  }, [
+    item?.id,
+    item?.selectedSenseIds,
+    item?.selectedIdiomIds,
+    item?.selectedPhrasalVerbIds,
+  ]);
 
   if (!item) return null;
 
@@ -87,11 +158,12 @@ export function SenseSelectionDrawer({
     }
   };
 
-  const playAudio = (url?: string) => {
-    if (!url) return;
-    const audio = new Audio(url);
-    audio.play().catch(() => {});
-  };
+  const displayWord = resolveItemDisplayWord(item);
+  const { uk, us } = resolvePronunciations(item);
+  const totalSelectedCount =
+    selectedSenseIds.length +
+    selectedIdiomIds.length +
+    selectedPhrasalVerbIds.length;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-ink-900/40 backdrop-blur-xs">
@@ -101,7 +173,7 @@ export function SenseSelectionDrawer({
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-xl font-extrabold text-ink-900">
-                {item.word || item.rawInputWord}
+                {displayWord}
               </h2>
               {item.dataSource && (
                 <span className="rounded-full bg-ocean-50 px-2.5 py-0.5 text-[11px] font-semibold text-ocean-700 border border-ocean-200">
@@ -110,22 +182,38 @@ export function SenseSelectionDrawer({
               )}
             </div>
             <div className="mt-1 flex items-center gap-4 text-xs text-ink-500">
-              {item.phoneticUk && (
+              {(uk.ipa || uk.audioUrl) && (
                 <button
                   type="button"
-                  onClick={() => playAudio(item.audioUkUrl)}
+                  onClick={() =>
+                    playPronunciationWithFallback(
+                      uk.audioUrl,
+                      displayWord,
+                      "UK",
+                      BACKEND_URL
+                    )
+                  }
                   className="inline-flex items-center gap-1 hover:text-brand-600"
                 >
-                  <Volume2 className="h-3.5 w-3.5" /> UK {item.phoneticUk}
+                  <Volume2 className="h-3.5 w-3.5" /> UK{" "}
+                  {uk.ipa ? uk.ipa : ""}
                 </button>
               )}
-              {item.phoneticUs && (
+              {(us.ipa || us.audioUrl) && (
                 <button
                   type="button"
-                  onClick={() => playAudio(item.audioUsUrl)}
+                  onClick={() =>
+                    playPronunciationWithFallback(
+                      us.audioUrl,
+                      displayWord,
+                      "US",
+                      BACKEND_URL
+                    )
+                  }
                   className="inline-flex items-center gap-1 hover:text-brand-600"
                 >
-                  <Volume2 className="h-3.5 w-3.5" /> US {item.phoneticUs}
+                  <Volume2 className="h-3.5 w-3.5" /> US{" "}
+                  {us.ipa ? us.ipa : ""}
                 </button>
               )}
             </div>
@@ -178,6 +266,15 @@ export function SenseSelectionDrawer({
             <div className="mt-3 space-y-3">
               {item.availableSenses.map((sense) => {
                 const checked = selectedSenseIds.includes(sense.id);
+                const examples = resolveSenseExamples(sense);
+                const synonyms = resolveRelatedWords(
+                  sense.synonymItems,
+                  sense.synonyms
+                );
+                const antonyms = resolveRelatedWords(
+                  sense.antonymItems,
+                  sense.antonyms
+                );
                 return (
                   <div
                     key={sense.id}
@@ -248,33 +345,104 @@ export function SenseSelectionDrawer({
                       </p>
                     )}
 
-                    {(sense.exampleEn || (sense.examplesEn && sense.examplesEn.length > 0)) && (
-                      <div className="mt-2 border-l-2 border-ink-200 pl-2.5 text-xs italic text-ink-600">
-                        <p>&ldquo;{sense.exampleEn || sense.examplesEn?.[0]}&rdquo;</p>
-                        {sense.exampleVn && (
-                          <p className="mt-0.5 not-italic text-ink-500">{sense.exampleVn}</p>
-                        )}
+                    {sense.usageContextVn && (
+                      <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-honey-100 bg-honey-50/75 px-2.5 py-1.5 text-xs text-ink-800">
+                        <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-honey-600" />
+                        <div>
+                          <span className="font-bold text-honey-600">
+                            Hoàn cảnh sử dụng:{" "}
+                          </span>
+                          <span>{sense.usageContextVn}</span>
+                        </div>
                       </div>
                     )}
 
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      {sense.synonyms?.slice(0, 5).map((syn) => (
-                        <span
-                          key={syn}
-                          className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700"
-                        >
-                          ≈ {syn}
+                    {examples.length > 0 && (
+                      <div className="mt-2 space-y-1.5 border-l-2 border-ink-200 pl-2.5 text-xs">
+                        {examples.map((ex, idx) => (
+                          <div key={idx}>
+                            <p className="italic text-ink-700">
+                              &ldquo;{ex.en}&rdquo;
+                            </p>
+                            {ex.vn && (
+                              <p className="mt-0.5 text-ink-500">{ex.vn}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {((sense.collocationItems && sense.collocationItems.length > 0) ||
+                      (sense.collocations && sense.collocations.length > 0)) && (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wide text-ink-500">
+                          Collocations:
                         </span>
-                      ))}
-                      {sense.antonyms?.slice(0, 4).map((ant) => (
-                        <span
-                          key={ant}
-                          className="rounded-md bg-coral-50 px-2 py-0.5 text-[11px] text-coral-700"
-                        >
-                          ≠ {ant}
-                        </span>
-                      ))}
-                    </div>
+                        {sense.collocationItems && sense.collocationItems.length > 0
+                          ? sense.collocationItems.slice(0, 6).map((col, idx) => {
+                              const label =
+                                col.phrase ||
+                                col.collocation ||
+                                col.collocationWord ||
+                                col.text ||
+                                "";
+                              const meaning = col.meaningVn || col.collocationVn;
+                              if (!label) return null;
+                              return (
+                                <span
+                                  key={`${label}-${idx}`}
+                                  className="rounded-md border border-ocean-100 bg-ocean-50 px-2 py-0.5 text-[11px] text-ocean-700"
+                                >
+                                  <span className="font-semibold">{label}</span>
+                                  {meaning && (
+                                    <span className="ml-1 text-ocean-600/80">
+                                      ({meaning})
+                                    </span>
+                                  )}
+                                </span>
+                              );
+                            })
+                          : sense.collocations?.slice(0, 6).map((col, idx) => (
+                              <span
+                                key={`${col}-${idx}`}
+                                className="rounded-md border border-ocean-100 bg-ocean-50 px-2 py-0.5 text-[11px] font-medium text-ocean-700"
+                              >
+                                {col}
+                              </span>
+                            ))}
+                      </div>
+                    )}
+
+                    {(synonyms.length > 0 || antonyms.length > 0) && (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {synonyms.slice(0, 5).map((syn, idx) => (
+                          <span
+                            key={`${syn.label}-${idx}`}
+                            className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700"
+                          >
+                            <span>≈ {syn.label}</span>
+                            {syn.meaningVn && (
+                              <span className="text-emerald-600/80">
+                                ({syn.meaningVn})
+                              </span>
+                            )}
+                          </span>
+                        ))}
+                        {antonyms.slice(0, 4).map((ant, idx) => (
+                          <span
+                            key={`${ant.label}-${idx}`}
+                            className="inline-flex items-center gap-1 rounded-md bg-coral-50 px-2 py-0.5 text-[11px] text-coral-700"
+                          >
+                            <span>≠ {ant.label}</span>
+                            {ant.meaningVn && (
+                              <span className="text-coral-600/80">
+                                ({ant.meaningVn})
+                              </span>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -315,6 +483,12 @@ export function SenseSelectionDrawer({
                       {(idm.definitionVn || idm.meaningVn) && (
                         <div className="text-xs text-brand-700">
                           → {idm.definitionVn || idm.meaningVn}
+                        </div>
+                      )}
+                      {idm.usageContextVn && (
+                        <div className="mt-1.5 rounded-lg border border-honey-100 bg-honey-50/75 px-2.5 py-1 text-[11px] text-ink-800">
+                          <span className="font-bold text-honey-600">Hoàn cảnh sử dụng: </span>
+                          {idm.usageContextVn}
                         </div>
                       )}
                     </div>
@@ -361,6 +535,12 @@ export function SenseSelectionDrawer({
                           → {pv.definitionVn || pv.meaningVn}
                         </div>
                       )}
+                      {pv.usageContextVn && (
+                        <div className="mt-1.5 rounded-lg border border-honey-100 bg-honey-50/75 px-2.5 py-1 text-[11px] text-ink-800">
+                          <span className="font-bold text-honey-600">Hoàn cảnh sử dụng: </span>
+                          {pv.usageContextVn}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -381,11 +561,11 @@ export function SenseSelectionDrawer({
           {isOwner && (
             <button
               type="button"
-              disabled={saving || selectedSenseIds.length === 0}
+              disabled={saving || totalSelectedCount === 0}
               onClick={handleSave}
               className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
-              {saving ? "Đang lưu..." : "Lưu lựa chọn nét nghĩa"}
+              {saving ? "Đang lưu..." : "Lưu lựa chọn"}
             </button>
           )}
         </div>

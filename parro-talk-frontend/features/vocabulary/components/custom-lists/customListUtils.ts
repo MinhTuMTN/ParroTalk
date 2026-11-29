@@ -103,3 +103,87 @@ export function resolveItemDisplayWord(
   return item.word || item.normalizedWord || item.rawWord || item.rawInputWord || "";
 }
 
+export interface PronunciationSourceItem {
+  pronunciations?: { accent?: string; ipa?: string; audioUrl?: string }[];
+  phoneticUk?: string;
+  phoneticUs?: string;
+  audioUkUrl?: string;
+  audioUsUrl?: string;
+}
+
+export interface ResolvedPronunciation {
+  ipa?: string;
+  audioUrl?: string;
+}
+
+export function resolvePronunciations(
+  source?: PronunciationSourceItem | null
+): { uk: ResolvedPronunciation; us: ResolvedPronunciation } {
+  const list = source?.pronunciations ?? [];
+  const findByAccent = (target: "UK" | "US") =>
+    list.find((p) => p.accent?.trim().toUpperCase() === target);
+
+  const ukItem = findByAccent("UK");
+  const usItem = findByAccent("US");
+
+  return {
+    uk: {
+      ipa: ukItem?.ipa || source?.phoneticUk || undefined,
+      audioUrl: ukItem?.audioUrl || source?.audioUkUrl || undefined,
+    },
+    us: {
+      ipa: usItem?.ipa || source?.phoneticUs || undefined,
+      audioUrl: usItem?.audioUrl || source?.audioUsUrl || undefined,
+    },
+  };
+}
+
+export function resolveAudioUrlWithBackend(
+  url: string | undefined,
+  backendUrl: string
+): string | null {
+  if (!url) return null;
+  if (url.startsWith("http://") || url.startsWith("https://")) {
+    return url;
+  }
+  const normalizedBase = backendUrl.replace(/\/+$/, "");
+  const normalizedPath = url.startsWith("/") ? url : `/${url}`;
+  return `${normalizedBase}${normalizedPath}`;
+}
+
+export function buildTtsFallbackUrl(
+  word: string,
+  accent: "UK" | "US",
+  backendUrl: string
+): string {
+  const normalizedBase = backendUrl.replace(/\/+$/, "");
+  return `${normalizedBase}/api/writing/tts?text=${encodeURIComponent(word)}&accent=${accent}`;
+}
+
+export function playPronunciationWithFallback(
+  rawUrl: string | undefined,
+  wordText: string,
+  accent: "UK" | "US",
+  backendUrl: string
+): void {
+  const cleanWord = wordText.trim();
+  const primaryUrl = resolveAudioUrlWithBackend(rawUrl, backendUrl);
+  const fallbackUrl = cleanWord
+    ? buildTtsFallbackUrl(cleanWord, accent, backendUrl)
+    : null;
+
+  const targetUrl = primaryUrl ?? fallbackUrl;
+  if (!targetUrl) return;
+
+  let fallbackTriggered = false;
+  const triggerFallback = () => {
+    if (fallbackTriggered || !fallbackUrl || targetUrl === fallbackUrl) return;
+    fallbackTriggered = true;
+    new Audio(fallbackUrl).play().catch(() => {});
+  };
+
+  const audio = new Audio(targetUrl);
+  audio.onerror = triggerFallback;
+  audio.play().catch(triggerFallback);
+}
+
