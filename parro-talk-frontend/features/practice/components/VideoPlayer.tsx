@@ -1,6 +1,7 @@
 "use client";
 
 import Switch from "@/components/ui/Switch";
+import { toSeekSafeMediaUrl } from "@/features/practice/utils/mediaUrl";
 import { useUserSettings } from "@/features/settings/hooks/useUserSettings";
 import { Pause, Play, Zap } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -104,6 +105,12 @@ export default function VideoPlayer({
   const playerRef = useRef<ReactPlayer | HTMLVideoElement | null>(null);
   const [progressPercent, setProgressPercent] = useState(0);
   const isYoutube = src?.includes('youtube.com') || src?.includes('youtu.be');
+  const preferredSrc = isYoutube ? src : toSeekSafeMediaUrl(src);
+  const [failedTransformedSrc, setFailedTransformedSrc] = useState<string | null>(null);
+  const effectiveSrc =
+    preferredSrc && preferredSrc !== src && failedTransformedSrc === preferredSrc
+      ? src
+      : preferredSrc;
 
   const isYoutubeReadyRef = useRef(false);
   const lastAutoReplayAtRef = useRef(0);
@@ -540,12 +547,17 @@ export default function VideoPlayer({
           ) : (
             <video
               ref={playerRef as React.RefObject<HTMLVideoElement | null>}
-              src={src}
+              src={effectiveSrc}
               className="w-full h-full object-cover opacity-90 transition-opacity"
               playsInline
               onLoadedMetadata={handleLoadedMetadata}
               onPlay={handleVideoPlay}
               onEnded={handleVideoEnded}
+              onError={() => {
+                if (effectiveSrc && src && effectiveSrc !== src) {
+                  setFailedTransformedSrc(effectiveSrc);
+                }
+              }}
             />
           )
         ) : (
