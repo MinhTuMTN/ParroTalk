@@ -113,6 +113,9 @@ app:
       enabled: ${TTS_PREWARM_ENABLED:true}
       max-clips: ${TTS_PREWARM_MAX_CLIPS:40}
       mode: ${TTS_PREWARM_MODE:rabbitmq}
+  vocab-crawler:
+    base-url: ${VOCAB_CRAWLER_URL:http://127.0.0.1:8002}
+    timeout-seconds: ${VOCAB_CRAWLER_TIMEOUT_SECONDS:15}
 
 application:
   auth:
@@ -168,9 +171,19 @@ application:
         api-keys: ${GROQ_API_KEYS:}
         base-url: https://api.groq.com/openai/v1
         exhaust-models-per-key: false
+        max-tokens: 8192
         model:
           - openai/gpt-oss-120b
           - qwen/qwen3.8-27b
+  vocab-lookup:
+    provider-order: ${VOCAB_LOOKUP_PROVIDER_ORDER:gemini-vocab,gemini,groq}
+    rate-limit:
+      max-per-minute: ${VOCAB_LOOKUP_MAX_PER_MINUTE:5}
+      max-per-hour: ${VOCAB_LOOKUP_MAX_PER_HOUR:60}
+    groq:
+      min-interval-ms: ${VOCAB_LOOKUP_GROQ_MIN_INTERVAL_MS:3000}
+      max-rpm: ${VOCAB_LOOKUP_GROQ_MAX_RPM:12}
+      max-wait-ms: ${VOCAB_LOOKUP_GROQ_MAX_WAIT_MS:8000}
   cloudflare:
     enabled: ${CLOUDFLARE_EMBEDDING_ENABLED:true}
     account-id: ${CLOUDFLARE_ACCOUNT_ID:}
