@@ -3,12 +3,12 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
-import re
 import threading
 import time
 import pika
 
 from app.config import (
+    CRAWL_JOB_TIMEOUT_SECONDS,
     RABBITMQ_HOST,
     RABBITMQ_PASS,
     RABBITMQ_PORT,
@@ -19,15 +19,30 @@ from app.config import (
 )
 from app.crawler_service import CrawlService
 from app.models import CrawlJobResult, MergedCrawlPayload
+from app.validation import is_valid_word
 
 logger = logging.getLogger(__name__)
 crawl_service = CrawlService()
-_crawl_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="vocab-crawl-exec")
-_INVALID_WORD_RE = re.compile(r"[/\\\x00-\x1f\x7f]")
+_EXEC_LOCK = threading.Lock()
+_crawl_executor: ThreadPoolExecutor | None = None
 
 
-def _is_valid_word(word: str) -> bool:
-    return bool(word) and len(word) <= 100 and not _INVALID_WORD_RE.search(word)
+def _get_crawl_executor() -> ThreadPoolExecutor:
+    global _crawl_executor
+    with _EXEC_LOCK:
+        if _crawl_executor is None:
+            _crawl_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="vocab-crawl-exec")
+        return _crawl_executor
+
+
+def shutdown_worker() -> None:
+    """Shut down the worker crawl executor cleanly so a subsequent run recreates it lazily."""
+    global _crawl_executor
+    with _EXEC_LOCK:
+        executor = _crawl_executor
+        _crawl_executor = None
+    if executor is not None:
+        executor.shutdown(wait=False)
 
 
 def _publish_result(ch, out_payload: dict) -> None:
@@ -77,7 +92,7 @@ def process_crawl_message(ch, method, properties, body: bytes) -> None:
         user_id = msg.get("userId")
         word = str(msg.get("word", "")).strip()
 
-        if not _is_valid_word(word):
+        if not is_valid_word(word):
             logger.error("Invalid crawl message (word='%s'): %s", word, msg)
             _publish_failed_result(ch, job_id, list_id, list_item_id, user_id, word, "Invalid or blank word")
             if getattr(ch, "is_open", True):
@@ -85,9 +100,13 @@ def process_crawl_message(ch, method, properties, body: bytes) -> None:
             return
 
         logger.info("Crawling vocabulary '%s' for listItemId=%s", word, list_item_id)
-        future = _crawl_executor.submit(crawl_service.crawl_word, word)
+        future = _get_crawl_executor().submit(crawl_service.crawl_word, word)
         conn = getattr(ch, "connection", None)
+        deadline = time.monotonic() + max(1.0, CRAWL_JOB_TIMEOUT_SECONDS)
         while not future.done():
+            if time.monotonic() > deadline:
+                future.cancel()
+                raise TimeoutError(f"Crawl timed out after {CRAWL_JOB_TIMEOUT_SECONDS}s for word '{word}'")
             if conn is not None and hasattr(conn, "process_data_events"):
                 conn.process_data_events(time_limit=1)
             else:
@@ -161,4 +180,3 @@ def launch_worker_daemon() -> threading.Thread:
     thread = threading.Thread(target=start_rabbitmq_worker_loop, daemon=True, name="vocab-crawl-worker")
     thread.start()
     return thread
-

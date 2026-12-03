@@ -18,6 +18,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.time.Clock;
 import java.util.concurrent.Executor;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
@@ -114,5 +115,15 @@ public class AppConfig implements WebMvcConfigurer {
         executor.setThreadNamePrefix("app-task-");
         executor.initialize();
         return executor;
+    }
+
+    /**
+     * System UTC clock bean for deterministic time-based components and testing.
+     *
+     * @return system UTC {@link Clock}
+     */
+    @Bean
+    public Clock clock() {
+        return Clock.systemUTC();
     }
 }

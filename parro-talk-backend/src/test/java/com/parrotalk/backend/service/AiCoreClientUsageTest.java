@@ -38,7 +38,7 @@ class AiCoreClientUsageTest {
         provider = mock(ChatModelProvider.class);
         chatClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
         recorder = mock(AiUsageRecorder.class);
-        client = new AiCoreClient(provider, null, recorder);
+        client = new AiCoreClient(provider, null, null, recorder);
         when(provider.current()).thenReturn(new ChatModelNode(chatClient, "m-1", "k***"));
         when(provider.size()).thenReturn(1);
     }

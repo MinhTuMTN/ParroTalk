@@ -20,9 +20,9 @@ from app.transcription import transcribe_chunked_audio
 
 def _extract_transcription_text_and_words(transcription_result):
     result_dict = to_dict(transcription_result)
-    full_text = result_dict.get("text", "")
+    raw_text = result_dict.get("text", "")
     words = result_dict.get("words", []) or []
-    return full_text, [
+    words_data = [
         {
             "word": word.get("word", ""),
             "start": word.get("start", 0.0),
@@ -30,6 +30,10 @@ def _extract_transcription_text_and_words(transcription_result):
         }
         for word in words
     ]
+    reconstructed_text = " ".join(
+        word["word"].strip() for word in words_data if str(word.get("word", "")).strip()
+    )
+    return reconstructed_text or raw_text, words_data
 
 
 def _prepare_audio(ch, lesson_id: str, file_url: str) -> tuple[str, str, str]:

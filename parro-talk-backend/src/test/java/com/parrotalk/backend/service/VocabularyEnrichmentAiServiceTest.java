@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -11,6 +12,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.parrotalk.backend.constant.UserNotificationType;
 import com.parrotalk.backend.constant.VocabularyCrawlStatus;
 import com.parrotalk.backend.constant.VocabularyDataSource;
+import com.parrotalk.backend.dto.enrichment.AiEnrichedPhraseItem;
+import com.parrotalk.backend.dto.enrichment.AiEnrichedSenseItem;
+import com.parrotalk.backend.dto.enrichment.AiEnrichmentResponse;
+import com.parrotalk.backend.entity.Topic;
 import com.parrotalk.backend.entity.User;
 import com.parrotalk.backend.entity.Vocabulary;
 import com.parrotalk.backend.entity.VocabularyList;
@@ -18,7 +23,6 @@ import com.parrotalk.backend.entity.VocabularyListItem;
 import com.parrotalk.backend.entity.VocabularySense;
 import com.parrotalk.backend.repository.TopicRepository;
 import com.parrotalk.backend.repository.VocabularyListItemRepository;
-import com.parrotalk.backend.repository.VocabularyListRepository;
 import com.parrotalk.backend.repository.VocabularyRepository;
 import java.util.List;
 import java.util.Map;
@@ -48,24 +52,25 @@ class VocabularyEnrichmentAiServiceTest {
     private VocabularyListItemRepository listItemRepository;
 
     @Mock
-    private VocabularyListRepository listRepository;
-
-    @Mock
     private UserNotificationService userNotificationService;
 
     private ObjectMapper objectMapper;
+    private VocabularyEnrichmentPersistenceService persistenceService;
     private VocabularyEnrichmentAiService service;
 
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        service = new VocabularyEnrichmentAiService(
-                aiCoreClient,
+        persistenceService = new VocabularyEnrichmentPersistenceService(
                 vocabularyRepository,
                 topicRepository,
                 listItemRepository,
-                listRepository,
                 userNotificationService,
+                objectMapper
+        );
+        service = new VocabularyEnrichmentAiService(
+                aiCoreClient,
+                persistenceService,
                 objectMapper
         );
     }
@@ -89,10 +94,10 @@ class VocabularyEnrichmentAiServiceTest {
         when(listItemRepository.findById(itemId)).thenReturn(Optional.of(listItem));
         when(vocabularyRepository.findByNormalizedWordIn(List.of("resilient"))).thenReturn(List.of());
 
-        VocabularyEnrichmentAiService.AiEnrichmentResponse aiResp = VocabularyEnrichmentAiService.AiEnrichmentResponse.builder()
+        AiEnrichmentResponse aiResp = AiEnrichmentResponse.builder()
                 .commonMeaningVn("kiên cường, đàn hồi")
                 .senses(List.of(
-                        VocabularyEnrichmentAiService.AiEnrichedSenseItem.builder()
+                        AiEnrichedSenseItem.builder()
                                 .index(0)
                                 .partOfSpeech("adjective")
                                 .cefrLevel("B2")
@@ -105,7 +110,7 @@ class VocabularyEnrichmentAiServiceTest {
                                 .collocations(List.of("resilient economy"))
                                 .topic("Personal qualities")
                                 .build(),
-                        VocabularyEnrichmentAiService.AiEnrichedSenseItem.builder()
+                        AiEnrichedSenseItem.builder()
                                 .index(1)
                                 .partOfSpeech("adjective")
                                 .cefrLevel("C2")
@@ -118,7 +123,7 @@ class VocabularyEnrichmentAiServiceTest {
                                 .build()
                 ))
                 .idioms(List.of(
-                        VocabularyEnrichmentAiService.AiEnrichedPhraseItem.builder()
+                        AiEnrichedPhraseItem.builder()
                                 .phrase("bounce back resiliently")
                                 .definitionEn("to recover quickly")
                                 .definitionVn("vực dậy nhanh chóng")
@@ -131,7 +136,7 @@ class VocabularyEnrichmentAiServiceTest {
         when(aiCoreClient.callAndValidate(
                 anyString(),
                 anyString(),
-                eq(VocabularyEnrichmentAiService.AiEnrichmentResponse.class),
+                eq(AiEnrichmentResponse.class),
                 any(Function.class)
         )).thenReturn(aiResp);
 
@@ -227,10 +232,10 @@ class VocabularyEnrichmentAiServiceTest {
         when(listItemRepository.findById(itemId)).thenReturn(Optional.of(listItem));
         when(vocabularyRepository.findByNormalizedWordIn(List.of("microplastic"))).thenReturn(List.of());
 
-        VocabularyEnrichmentAiService.AiEnrichmentResponse aiResp = VocabularyEnrichmentAiService.AiEnrichmentResponse.builder()
+        AiEnrichmentResponse aiResp = AiEnrichmentResponse.builder()
                 .commonMeaningVn("vi nhựa")
                 .senses(List.of(
-                        VocabularyEnrichmentAiService.AiEnrichedSenseItem.builder()
+                        AiEnrichedSenseItem.builder()
                                 .index(0)
                                 .partOfSpeech("noun")
                                 .cefrLevel("B2")
@@ -245,7 +250,7 @@ class VocabularyEnrichmentAiServiceTest {
         when(aiCoreClient.callAndValidate(
                 anyString(),
                 anyString(),
-                eq(VocabularyEnrichmentAiService.AiEnrichmentResponse.class),
+                eq(AiEnrichmentResponse.class),
                 any(Function.class)
         )).thenReturn(aiResp);
 
@@ -277,5 +282,93 @@ class VocabularyEnrichmentAiServiceTest {
         assertThat(saved.getSenses().get(0).getDataSource()).isEqualTo(VocabularyDataSource.AI_GENERATED);
         assertThat(saved.getSenses().get(0).getIsAiCefr()).isTrue();
     }
-}
 
+    @Test
+    void shouldReuseCachedTopicAcrossSensesWithoutDuplicateQueries() throws Exception {
+        when(vocabularyRepository.findByNormalizedWordIn(List.of("digital"))).thenReturn(List.of());
+        when(topicRepository.findByName("Technology")).thenReturn(Optional.empty());
+        when(topicRepository.save(any(Topic.class))).thenAnswer(inv -> {
+            Topic t = inv.getArgument(0);
+            t.setId(UUID.randomUUID());
+            return t;
+        });
+        when(vocabularyRepository.save(any(Vocabulary.class))).thenAnswer(inv -> {
+            Vocabulary v = inv.getArgument(0);
+            v.setId(UUID.randomUUID());
+            return v;
+        });
+
+        AiEnrichmentResponse aiResp = AiEnrichmentResponse.builder()
+                .commonMeaningVn("kỹ thuật số")
+                .senses(List.of(
+                        AiEnrichedSenseItem.builder()
+                                .index(0)
+                                .partOfSpeech("adjective")
+                                .cefrLevel("B1")
+                                .definitionEn("relating to computer technology")
+                                .definitionVn("liên quan đến công nghệ máy tính")
+                                .topic("Technology")
+                                .build(),
+                        AiEnrichedSenseItem.builder()
+                                .index(1)
+                                .partOfSpeech("adjective")
+                                .cefrLevel("B2")
+                                .definitionEn("displaying information using digits")
+                                .definitionVn("hiển thị bằng chữ số")
+                                .topic("Technology")
+                                .build()
+                ))
+                .build();
+
+        when(aiCoreClient.callAndValidate(
+                anyString(),
+                anyString(),
+                eq(AiEnrichmentResponse.class),
+                any(Function.class)
+        )).thenReturn(aiResp);
+
+        Map<String, Object> rawCrawlMessage = Map.of(
+                "word", "digital",
+                "status", "SUCCESS",
+                "dataSource", "OXFORD_MW_HYBRID",
+                "payload", Map.of("word", "digital")
+        );
+
+        service.processCrawlResultMessage(objectMapper.writeValueAsString(rawCrawlMessage));
+
+        verify(topicRepository, times(1)).findByName("Technology");
+        verify(topicRepository, times(1)).save(any(Topic.class));
+    }
+
+    @Test
+    void selectDefaultSenseIds_ExcludesDuplicateSensesAndFallsBackWhenAllDuplicates() {
+        UUID canonicalId = UUID.randomUUID();
+        UUID dupId = UUID.randomUUID();
+        UUID c2Id = UUID.randomUUID();
+
+        VocabularySense canonical = VocabularySense.builder()
+                .id(canonicalId)
+                .cefrLevel("B1")
+                .build();
+        VocabularySense duplicate = VocabularySense.builder()
+                .id(dupId)
+                .cefrLevel("A2")
+                .duplicateOfSenseId(canonicalId)
+                .build();
+        VocabularySense advanced = VocabularySense.builder()
+                .id(c2Id)
+                .cefrLevel("C2")
+                .build();
+
+        assertThat(VocabularyEnrichmentAiService.selectDefaultSenseIds(List.of(canonical, duplicate, advanced)))
+                .containsExactly(canonicalId);
+
+        VocabularySense onlyDup1 = VocabularySense.builder()
+                .id(dupId)
+                .cefrLevel("A2")
+                .duplicateOfSenseId(UUID.randomUUID())
+                .build();
+        assertThat(VocabularyEnrichmentAiService.selectDefaultSenseIds(List.of(onlyDup1)))
+                .containsExactly(dupId);
+    }
+}

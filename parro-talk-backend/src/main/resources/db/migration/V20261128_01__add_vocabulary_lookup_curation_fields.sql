@@ -1,0 +1,21 @@
+-- Migration: Add vocabulary lookup curation fields (idempotent)
+
+ALTER TABLE vocabularies
+    ADD COLUMN IF NOT EXISTS is_ai_curated BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS curated_at TIMESTAMP NULL,
+    ADD COLUMN IF NOT EXISTS curated_by_model VARCHAR(120) NULL,
+    ADD COLUMN IF NOT EXISTS curation_version INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE vocabulary_senses
+    ADD COLUMN IF NOT EXISTS is_recommended BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS priority_order INTEGER NOT NULL DEFAULT 100,
+    ADD COLUMN IF NOT EXISTS usage_context_vn TEXT NULL,
+    ADD COLUMN IF NOT EXISTS extra_examples_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+ALTER TABLE idioms
+    ADD COLUMN IF NOT EXISTS is_recommended BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS usage_context_vn TEXT NULL;
+
+ALTER TABLE phrasal_verbs
+    ADD COLUMN IF NOT EXISTS is_recommended BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS usage_context_vn TEXT NULL;

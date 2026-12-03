@@ -8,39 +8,35 @@ import {
   ArrowLeft,
   CheckCircle2,
   CopyPlus,
-  Globe,
   Loader2,
   Play,
-  Plus,
-  Search,
   Settings2,
   Share2,
   Sparkles,
   Trash2,
   Volume2,
 } from "lucide-react";
-import type {
-  VocabularyListDetailResponse,
-  VocabularyListItemResponse,
-} from "@/features/vocabulary/types/customList";
+import { BACKEND_URL } from "@/lib/axios";
+import type { VocabularyListDetailResponse } from "@/features/vocabulary/types/customList";
 import {
-  addWordToCustomList,
   cloneCustomVocabularyList,
   fetchCustomVocabularyListDetail,
   finalizeCustomListAndGenerateQuestions,
   generateMoreQuestionsForSense,
   removeWordFromCustomList,
-  searchWordInDatabase,
   shareCustomVocabularyList,
   updateCustomListItemSelection,
 } from "@/features/vocabulary/services/customVocabularyListService";
 import { SenseSelectionDrawer } from "@/features/vocabulary/components/custom-lists/SenseSelectionDrawer";
 import { ShareCustomListModal } from "@/features/vocabulary/components/custom-lists/ShareCustomListModal";
 import { NotificationBellDropdown } from "@/features/vocabulary/components/custom-lists/NotificationBellDropdown";
+import { VocabularyLookupWorkspace } from "@/features/vocabulary/components/lookup";
 import {
   formatDataSourceBadge,
+  playPronunciationWithFallback,
   resolveIsOwner,
   resolveItemDisplayWord,
+  resolvePronunciations,
 } from "@/features/vocabulary/components/custom-lists/customListUtils";
 
 export default function CustomVocabularyListDetailPage() {
@@ -56,11 +52,6 @@ export default function CustomVocabularyListDetailPage() {
   const isOwner = resolveIsOwner(detail);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [searching, setSearching] = useState(false);
-  const [searchResults, setSearchResults] = useState<
-    VocabularyListItemResponse[]
-  >([]);
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const activeItem =
     detail?.items.find((it) => it.id === activeItemId) ?? null;
@@ -85,40 +76,6 @@ export default function CustomVocabularyListDetailPage() {
     loadDetail();
   }, [loadDetail]);
 
-  const handleSearchDb = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!query.trim()) return;
-    setSearching(true);
-    try {
-      const results = await searchWordInDatabase(query.trim());
-      setSearchResults(results);
-    } finally {
-      setSearching(false);
-    }
-  };
-
-  const handleAddFromDb = async (vocabId: string, wordStr?: string) => {
-    await addWordToCustomList(listId, {
-      vocabularyId: vocabId,
-      rawWord: wordStr,
-      crawlIfMissing: false,
-    });
-    setQuery("");
-    setSearchResults([]);
-    await loadDetail();
-  };
-
-  const handleRequestBackgroundCrawl = async () => {
-    if (!query.trim()) return;
-    await addWordToCustomList(listId, {
-      rawWord: query.trim(),
-      crawlIfMissing: true,
-    });
-    setQuery("");
-    setSearchResults([]);
-    await loadDetail();
-  };
-
   const handleFinalize = async () => {
     setFinalizing(true);
     try {
@@ -137,11 +94,6 @@ export default function CustomVocabularyListDetailPage() {
     } finally {
       setCloning(false);
     }
-  };
-
-  const playAudio = (url?: string) => {
-    if (!url) return;
-    new Audio(url).play().catch(() => {});
   };
 
   if (loading) {
@@ -251,90 +203,13 @@ export default function CustomVocabularyListDetailPage() {
           </div>
         </div>
 
-        {/* 2-Option Word Adder (Only for Owner) */}
+        {/* Smart Lookup Word Adder (Only for Owner) */}
         {isOwner && (
-          <div className="rounded-2xl border border-ink-200/80 bg-white p-6 shadow-card">
-            <h2 className="text-sm font-bold text-ink-900">
-              Thêm từ vựng vào danh sách (2 nguồn: Kho dữ liệu sẵn có hoặc Cào
-              tự động Oxford + Merriam-Webster)
-            </h2>
-            <form onSubmit={handleSearchDb} className="mt-3 flex gap-2">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute top-2.5 left-3.5 h-4 w-4 text-ink-400" />
-                <input
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Nhập từ vựng tiếng Anh (VD: resilient, mitigate,ubiquitous)..."
-                  className="w-full rounded-xl border border-ink-200 py-2 pr-4 pl-10 text-sm text-ink-900 focus:border-brand-500 focus:outline-hidden"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={searching || !query.trim()}
-                className="rounded-xl bg-ink-900 px-4 py-2 text-xs font-semibold text-white hover:bg-ink-800 disabled:opacity-50"
-              >
-                {searching ? "Đang tìm..." : "Option 1: Tìm trong Database"}
-              </button>
-              <button
-                type="button"
-                disabled={!query.trim()}
-                onClick={handleRequestBackgroundCrawl}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-brand-300 bg-brand-50 px-4 py-2 text-xs font-bold text-brand-700 hover:bg-brand-100 disabled:opacity-50"
-              >
-                <Globe className="h-4 w-4" /> Option 2: Cào từ Oxford +
-                Merriam-Webster
-              </button>
-            </form>
-
-            {searchResults.length > 0 && (
-              <div className="mt-4 space-y-2 rounded-xl border border-ink-100 bg-ink-50/60 p-3">
-                <div className="text-xs font-semibold text-ink-600">
-                  Kết quả trong Database ({searchResults.length}):
-                </div>
-                {searchResults.map((res) => (
-                  <div
-                    key={res.vocabularyId}
-                    className="flex items-center justify-between rounded-xl bg-white p-3 shadow-2xs"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-ink-900">
-                          {res.word}
-                        </span>
-                        <span className="text-xs text-ink-500">
-                          {res.phoneticUk || res.phoneticUs}
-                        </span>
-                        {res.dataSource && (
-                          <span className="rounded-md bg-ink-100 px-2 py-0.5 text-[10px] font-medium text-ink-600">
-                            {formatDataSourceBadge(res.dataSource)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-0.5 text-xs text-ink-500">
-                        {res.availableSenses.length} nét nghĩa •{" "}
-                        {res.availableIdioms.length} idioms •{" "}
-                        {res.availablePhrasalVerbs.length} phrasal verbs
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        res.vocabularyId &&
-                        handleAddFromDb(
-                          res.vocabularyId,
-                          res.word || res.normalizedWord || res.rawWord
-                        )
-                      }
-                      className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
-                    >
-                      <Plus className="h-3.5 w-3.5" /> Thêm vào danh sách
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <VocabularyLookupWorkspace
+            lockedListId={listId}
+            lockedListTitle={detail.title}
+            onSaved={loadDetail}
+          />
         )}
 
         {/* Word Items List */}
@@ -345,14 +220,15 @@ export default function CustomVocabularyListDetailPage() {
 
           {detail.items.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-ink-300 bg-white p-8 text-center text-xs text-ink-500">
-              Chưa có từ vựng nào trong danh sách này. Hãy tìm từ trong Database
-              hoặc bấm &ldquo;Cào từ Oxford + Merriam-Webster&rdquo;.
+              Chưa có từ vựng nào trong danh sách này. Hãy tra cứu từ vựng ở khung phía trên rồi chọn các nét nghĩa cần học để lưu vào danh sách.
             </div>
           ) : (
             detail.items.map((item) => {
               const selectedSenses = item.availableSenses.filter((s) =>
                 item.selectedSenseIds.includes(s.id)
               );
+              const displayWord = resolveItemDisplayWord(item);
+              const { uk, us } = resolvePronunciations(item);
               return (
                 <div
                   key={item.id}
@@ -362,15 +238,40 @@ export default function CustomVocabularyListDetailPage() {
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-lg font-extrabold text-ink-900">
-                          {resolveItemDisplayWord(item)}
+                          {displayWord}
                         </span>
-                        {item.phoneticUk && (
+                        {(uk.ipa || uk.audioUrl) && (
                           <button
                             type="button"
-                            onClick={() => playAudio(item.audioUkUrl)}
+                            onClick={() =>
+                              playPronunciationWithFallback(
+                                uk.audioUrl,
+                                displayWord,
+                                "UK",
+                                BACKEND_URL
+                              )
+                            }
                             className="inline-flex items-center gap-1 rounded-md bg-ink-50 px-2 py-0.5 text-xs text-ink-600 hover:text-brand-600"
                           >
-                            <Volume2 className="h-3 w-3" /> {item.phoneticUk}
+                            <Volume2 className="h-3 w-3" /> UK{" "}
+                            {uk.ipa ? uk.ipa : ""}
+                          </button>
+                        )}
+                        {(us.ipa || us.audioUrl) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              playPronunciationWithFallback(
+                                us.audioUrl,
+                                displayWord,
+                                "US",
+                                BACKEND_URL
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded-md bg-ink-50 px-2 py-0.5 text-xs text-ink-600 hover:text-brand-600"
+                          >
+                            <Volume2 className="h-3 w-3" /> US{" "}
+                            {us.ipa ? us.ipa : ""}
                           </button>
                         )}
                         {item.dataSource && (
@@ -400,7 +301,9 @@ export default function CustomVocabularyListDetailPage() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {item.availableSenses.length > 0 && (
+                      {(item.availableSenses.length > 0 ||
+                        item.availableIdioms.length > 0 ||
+                        item.availablePhrasalVerbs.length > 0) && (
                         <button
                           type="button"
                           onClick={() => setActiveItemId(item.id)}

@@ -7,18 +7,22 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.parrotalk.backend.constant.VocabularyCrawlStatus;
+import com.parrotalk.backend.constant.VocabularyListStatus;
 import com.parrotalk.backend.constant.VocabularyListVisibility;
 import com.parrotalk.backend.dto.vocablist.AddVocabularyListItemRequest;
-import com.parrotalk.backend.dto.vocablist.CreateVocabularyListRequest;
+import com.parrotalk.backend.dto.vocablist.GenerateMoreQuestionsRequest;
 import com.parrotalk.backend.dto.vocablist.SubmitCustomListAnswerRequest;
 import com.parrotalk.backend.dto.vocablist.VocabularyListDetailDto;
 import com.parrotalk.backend.dto.vocablist.VocabularyListItemDto;
+import com.parrotalk.backend.dto.vocablist.VocabularyListSummaryDto;
 import com.parrotalk.backend.entity.GrammarMultipleChoiceQuestion;
 import com.parrotalk.backend.entity.User;
 import com.parrotalk.backend.entity.Vocabulary;
 import com.parrotalk.backend.entity.VocabularyList;
 import com.parrotalk.backend.entity.VocabularyListItem;
+import com.parrotalk.backend.entity.VocabularyPronunciation;
 import com.parrotalk.backend.entity.VocabularySense;
 import com.parrotalk.backend.repository.GrammarMultipleChoiceQuestionRepository;
 import com.parrotalk.backend.repository.UserRepository;
@@ -27,14 +31,18 @@ import com.parrotalk.backend.repository.VocabularyListItemRepository;
 import com.parrotalk.backend.repository.VocabularyListRepository;
 import com.parrotalk.backend.repository.VocabularyListShareRepository;
 import com.parrotalk.backend.repository.VocabularyRepository;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
@@ -70,10 +78,12 @@ class CustomVocabularyListServiceTest {
     @Mock
     private UserNotificationService notificationService;
 
+    private CustomVocabularyListReadService readService;
     private CustomVocabularyListService service;
 
     @BeforeEach
     void setUp() {
+        readService = new CustomVocabularyListReadService(listRepository, itemRepository);
         service = new CustomVocabularyListService(
                 listRepository,
                 itemRepository,
@@ -84,7 +94,10 @@ class CustomVocabularyListServiceTest {
                 userRepository,
                 crawlTaskProducer,
                 questionBatchService,
-                notificationService
+                notificationService,
+                readService,
+                new ObjectMapper(),
+                null
         );
     }
 
@@ -118,6 +131,10 @@ class CustomVocabularyListServiceTest {
         User viewer = User.builder().id(UUID.randomUUID()).email("viewer@test.com").fullName("Viewer").build();
 
         Vocabulary vocab = Vocabulary.builder().id(UUID.randomUUID()).word("resilient").normalizedWord("resilient").build();
+        vocab.getPronunciations().add(VocabularyPronunciation.builder()
+                .vocabulary(vocab).accent("UK").ipa("/rɪˈzɪl.i.ənt/").audioUrl("https://cdn.example.com/uk.mp3").build());
+        vocab.getPronunciations().add(VocabularyPronunciation.builder()
+                .vocabulary(vocab).accent("US").ipa("/rɪˈzɪl.jənt/").audioUrl("https://cdn.example.com/us.mp3").build());
         VocabularySense sense = VocabularySense.builder().id(senseId).vocabulary(vocab).cefrLevel("B2").definitionEn("def").build();
         vocab.getSenses().add(sense);
 
@@ -147,6 +164,10 @@ class CustomVocabularyListServiceTest {
         VocabularyListDetailDto detail = service.getListDetail(viewer, listId, "valid_share_token");
         assertThat(detail.title()).isEqualTo("Shared IELTS List");
         assertThat(detail.isOwner()).isFalse();
+        assertThat(detail.items().get(0).phoneticUk()).isEqualTo("/rɪˈzɪl.i.ənt/");
+        assertThat(detail.items().get(0).phoneticUs()).isEqualTo("/rɪˈzɪl.jənt/");
+        assertThat(detail.items().get(0).audioUkUrl()).isEqualTo("https://cdn.example.com/uk.mp3");
+        assertThat(detail.items().get(0).audioUsUrl()).isEqualTo("https://cdn.example.com/us.mp3");
 
         when(listRepository.save(any(VocabularyList.class))).thenAnswer(inv -> {
             VocabularyList cloned = inv.getArgument(0);
@@ -167,7 +188,8 @@ class CustomVocabularyListServiceTest {
         VocabularyList list = VocabularyList.builder().id(listId).owner(owner).title("List").build();
 
         when(listRepository.findById(listId)).thenReturn(Optional.of(list));
-        when(itemRepository.findByVocabularyListIdAndNormalizedWord(listId, " ephemeral ".trim())).thenReturn(Optional.empty());
+        when(itemRepository.findByVocabularyListIdAndNormalizedWordIn(listId, List.of("ephemeral")))
+                .thenReturn(List.of());
         when(itemRepository.save(any(VocabularyListItem.class))).thenAnswer(inv -> {
             VocabularyListItem it = inv.getArgument(0);
             it.setId(UUID.randomUUID());
@@ -193,7 +215,7 @@ class CustomVocabularyListServiceTest {
                 .normalizedWord("resilient")
                 .build();
         when(vocabularyRepository.findByNormalizedWordStartingWith(eq("resil"), any()))
-                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(vocab)));
+                .thenReturn(new PageImpl<>(List.of(vocab)));
 
         List<VocabularyListItemDto> results = service.searchWords("resil");
         assertThat(results).isNotEmpty();
@@ -207,7 +229,9 @@ class CustomVocabularyListServiceTest {
         VocabularyList list = VocabularyList.builder().id(listId).owner(owner).title("List").build();
 
         when(listRepository.findById(listId)).thenReturn(Optional.of(list));
-        when(itemRepository.findByVocabularyListIdAndNormalizedWord(listId, "serendipity")).thenReturn(Optional.empty());
+        when(itemRepository.findByVocabularyListIdAndNormalizedWordIn(listId, List.of("serendipity")))
+                .thenReturn(List.of());
+        when(vocabularyRepository.findByNormalizedWordIn(List.of("serendipity"))).thenReturn(List.of());
         when(itemRepository.save(any(VocabularyListItem.class))).thenAnswer(inv -> {
             VocabularyListItem it = inv.getArgument(0);
             it.setId(UUID.randomUUID());
@@ -258,5 +282,60 @@ class CustomVocabularyListServiceTest {
 
         verify(progressRepository).save(any());
     }
-}
 
+    @Test
+    void getMyLists_shouldUseBatchItemCountsWithoutLazyItemsLoad() {
+        UUID listId1 = UUID.randomUUID();
+        UUID listId2 = UUID.randomUUID();
+        User owner = User.builder().id(UUID.randomUUID()).email("owner@test.com").fullName("Owner").build();
+        VocabularyList l1 = VocabularyList.builder().id(listId1).owner(owner).title("List 1").build();
+        VocabularyList l2 = VocabularyList.builder().id(listId2).owner(owner).title("List 2").build();
+
+        when(listRepository.findByOwnerIdOrderByCreatedAtDesc(owner.getId())).thenReturn(List.of(l1, l2));
+        when(itemRepository.countGroupedByVocabularyListIdIn(Set.of(listId1, listId2)))
+                .thenReturn(Collections.singletonList(new Object[]{listId1, 7L}));
+
+        List<VocabularyListSummaryDto> summaries = service.getMyLists(owner);
+
+        assertThat(summaries).hasSize(2);
+        assertThat(summaries.get(0).wordCount()).isEqualTo(7);
+        assertThat(summaries.get(1).wordCount()).isEqualTo(0);
+    }
+
+    @Test
+    void finalizeAndGenerateQuestions_shouldUpdateStatusAndTriggerBatchAsync() {
+        UUID listId = UUID.randomUUID();
+        User owner = User.builder().id(UUID.randomUUID()).email("owner@test.com").fullName("Owner").build();
+        VocabularyList list = VocabularyList.builder().id(listId).owner(owner).title("List").build();
+
+        when(listRepository.findById(listId)).thenReturn(Optional.of(list));
+
+        Map<String, Object> result = service.finalizeAndGenerateQuestions(owner, listId);
+
+        assertThat(list.getStatus()).isEqualTo(VocabularyListStatus.GENERATING_QUESTIONS);
+        assertThat(result.get("status")).isEqualTo("GENERATING_QUESTIONS");
+        verify(listRepository).save(list);
+        verify(questionBatchService).triggerFinalizeBatchAsync(listId, owner.getId());
+    }
+
+    @Test
+    void generateMoreQuestions_shouldResolveSenseIdsAndGenerateOutsideTransaction() {
+        UUID listId = UUID.randomUUID();
+        UUID senseId = UUID.randomUUID();
+        User owner = User.builder().id(UUID.randomUUID()).email("owner@test.com").fullName("Owner").build();
+        VocabularyList list = VocabularyList.builder().id(listId).owner(owner).title("List").build();
+        VocabularyListItem item = VocabularyListItem.builder().id(UUID.randomUUID()).vocabularyList(list).build();
+        item.setSelectedSenseIds(List.of(senseId));
+
+        when(listRepository.findById(listId)).thenReturn(Optional.of(list));
+        when(itemRepository.findByVocabularyListIdOrderByDisplayOrderAscCreatedAtAsc(listId))
+                .thenReturn(List.of(item));
+        when(questionBatchService.generateMoreForSenseSync(listId, owner.getId(), senseId, 2)).thenReturn(2);
+
+        Map<String, Object> result = service.generateMoreQuestions(
+                owner, listId, new GenerateMoreQuestionsRequest(null, null, null, null));
+
+        assertThat(result.get("generatedCount")).isEqualTo(2);
+        verify(questionBatchService).generateMoreForSenseSync(listId, owner.getId(), senseId, 2);
+    }
+}

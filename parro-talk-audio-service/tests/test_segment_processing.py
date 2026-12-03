@@ -112,6 +112,32 @@ class CanonicalSegmentTests(unittest.TestCase):
         self.assertEqual(merged["text"], "First sentence. Second sentence.")
         self.assertEqual(merged["words"][-1]["end"], 11.0)
 
+    def test_clamps_overlapping_start_timestamp_between_adjacent_segments(self):
+        text = (
+            "Yes, that's right. But if your friend would prefer to arrive a bit later, "
+            "she can also help with guiding the runners so they don't go the wrong way."
+        )
+        tokens = text.split()
+        words = []
+        current = 0.0
+        for token in tokens:
+            if token == "later,":
+                words.append({"word": token, "start": 300.42, "end": 301.40})
+                current = 301.62
+            elif token == "she":
+                # Simulate Whisper DTW emitting start earlier than previous word's end
+                words.append({"word": token, "start": 300.44, "end": 301.62})
+                current = 301.62
+            else:
+                words.append({"word": token, "start": current, "end": current + 0.2})
+                current += 0.25
+
+        segments = build_canonical_segments(text, words)
+        self.assertGreaterEqual(len(segments), 2)
+        for prev, curr in zip(segments, segments[1:]):
+            self.assertLessEqual(prev["end"], curr["start"])
+            self.assertLessEqual(curr["start"], curr["end"])
+
 
 if __name__ == "__main__":
     unittest.main()

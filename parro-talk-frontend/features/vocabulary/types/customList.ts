@@ -41,19 +41,54 @@ export type VocabularyCrawlStatus =
   | "ENRICHING_AI"
   | "FAILED";
 
+export interface SenseCollocationItemDto {
+  phrase?: string;
+  collocation?: string;
+  collocationWord?: string;
+  text?: string;
+  meaningVn?: string;
+  collocationVn?: string;
+}
+
+export interface SenseExampleItemDto {
+  en?: string;
+  vn?: string;
+}
+
+export interface SenseRelatedWordItemDto {
+  word?: string;
+  text?: string;
+  synonymWord?: string;
+  antonymWord?: string;
+  meaningVn?: string;
+}
+
+export interface PronunciationItemDto {
+  accent: string;
+  ipa?: string;
+  audioUrl?: string;
+}
+
 export interface SenseItemDto {
   id: string;
   partOfSpeech?: string;
   cefrLevel?: string;
+  recommended?: boolean;
   definitionEn: string;
   definitionVn?: string;
+  usageContextVn?: string;
   exampleEn?: string;
   exampleVn?: string;
   examplesEn?: string[];
   examplesVn?: string[];
+  examples?: SenseExampleItemDto[];
   synonyms?: string[];
   antonyms?: string[];
+  synonymItems?: SenseRelatedWordItemDto[];
+  antonymItems?: SenseRelatedWordItemDto[];
   collocations?: string[];
+  collocationItems?: SenseCollocationItemDto[];
+  topic?: string;
   dataSource?: VocabularyDataSource;
   selected?: boolean;
   questionCount?: number;
@@ -62,8 +97,10 @@ export interface SenseItemDto {
 export interface IdiomItemDto {
   id: string;
   phrase: string;
+  recommended?: boolean;
   definitionEn?: string;
   definitionVn?: string;
+  usageContextVn?: string;
   meaningEn?: string;
   meaningVn?: string;
   exampleEn?: string;
@@ -75,8 +112,10 @@ export interface IdiomItemDto {
 export interface PhrasalVerbItemDto {
   id: string;
   phrase: string;
+  recommended?: boolean;
   definitionEn?: string;
   definitionVn?: string;
+  usageContextVn?: string;
   meaningEn?: string;
   meaningVn?: string;
   exampleEn?: string;
@@ -93,19 +132,25 @@ export interface VocabularyListItemResponse {
   normalizedWord?: string;
   word?: string;
   commonMeaningVn?: string;
+  pronunciations?: PronunciationItemDto[];
   phoneticUk?: string;
   phoneticUs?: string;
   audioUkUrl?: string;
   audioUsUrl?: string;
   dataSource?: VocabularyDataSource;
+  sourceOption?: string;
   crawlStatus: VocabularyCrawlStatus;
   crawlErrorMessage?: string;
+  userNote?: string;
   selectedSenseIds: string[];
   selectedIdiomIds: string[];
   selectedPhrasalVerbIds: string[];
   availableSenses: SenseItemDto[];
   availableIdioms: IdiomItemDto[];
   availablePhrasalVerbs: PhrasalVerbItemDto[];
+  masteryLevel?: string;
+  correctCount?: number;
+  wrongCount?: number;
 }
 
 export interface ShareEntryDto {

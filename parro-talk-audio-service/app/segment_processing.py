@@ -203,10 +203,15 @@ def build_canonical_segments(text: str, words: list, max_words: int = MAX_WORDS_
             logger.warning("Falling back to nearest word timestamps for segment: %s", segment_text)
 
         matched_words = [words[index].copy() for index in range(word_indexes[0], word_indexes[-1] + 1)]
+        seg_start = matched_words[0]["start"]
+        seg_end = max(seg_start, matched_words[-1]["end"])
+        if segments and seg_start < segments[-1]["end"]:
+            seg_start = min(seg_end, segments[-1]["end"])
+            matched_words[0]["start"] = min(matched_words[0]["end"], seg_start)
 
         segments.append({
-            "start": matched_words[0]["start"],
-            "end": matched_words[-1]["end"],
+            "start": seg_start,
+            "end": seg_end,
             "text": segment_text,
             "words": matched_words,
         })
@@ -309,7 +314,8 @@ def _match_segment_words(segment_tokens: list, normalized_words: list, cursor: i
 
         result = _find_next_token(token, normalized_words, search_from)
         if result is None:
-            break
+            i += 1
+            continue
 
         index, matched_word = result
         matched_indexes.append(index)

@@ -1,28 +1,32 @@
 from __future__ import annotations
 
-import os
 from contextlib import asynccontextmanager
+import os
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 import uvicorn
 
 from app.config import PORT
-from app.crawler_service import CrawlService
-from app.worker import launch_worker_daemon
+from app.http_client import close_all_clients
+from app.validation import normalize_and_check_word
+from app.worker import crawl_service, launch_worker_daemon, shutdown_worker
 
 
 class CrawlRequest(BaseModel):
     word: str
 
 
-crawl_service = CrawlService()
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if os.getenv("DISABLE_RABBITMQ_WORKER", "false").lower() != "true":
         launch_worker_daemon()
-    yield
+    try:
+        yield
+    finally:
+        close_all_clients()
+        crawl_service.close()
+        shutdown_worker()
 
 
 app = FastAPI(
@@ -39,13 +43,15 @@ def health_check():
 
 @app.post("/api/v1/crawl")
 def crawl_word_endpoint(req: CrawlRequest):
-    word = (req.word or "").strip()
-    if not word or len(word) > 100 or any(c in word for c in ("/", "\\")) or any(ord(c) < 32 for c in word):
-        raise HTTPException(status_code=400, detail="word must be a non-blank string up to 100 chars without slashes")
+    word = normalize_and_check_word(req.word)
+    if not word:
+        raise HTTPException(
+            status_code=400,
+            detail="word must be a non-blank string up to 100 chars without slashes or control chars",
+        )
     result = crawl_service.crawl_word(word)
     return result.to_message_dict()
 
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=PORT, reload=False)
-

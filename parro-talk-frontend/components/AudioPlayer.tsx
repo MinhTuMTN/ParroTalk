@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Play, Pause, RotateCcw, Volume2 } from "lucide-react";
 import ReactPlayer from "react-player/lazy";
+import { toSeekSafeMediaUrl } from "@/features/practice/utils/mediaUrl";
 
 interface AudioPlayerProps {
   url: string;
@@ -19,6 +20,10 @@ export default function AudioPlayer({ url, onPlay, autoPlay = false }: AudioPlay
   const playerRef = useRef<ReactPlayer | null>(null);
 
   const isYoutube = url.includes('youtube.com') || url.includes('youtu.be');
+  const preferredUrl = isYoutube ? url : (toSeekSafeMediaUrl(url) ?? url);
+  const [failedTransformedUrl, setFailedTransformedUrl] = useState<string | null>(null);
+  const effectiveUrl =
+    preferredUrl !== url && failedTransformedUrl === preferredUrl ? url : preferredUrl;
 
   useEffect(() => {
     const attemptPlay = async () => {
@@ -88,11 +93,16 @@ export default function AudioPlayer({ url, onPlay, autoPlay = false }: AudioPlay
       {!isYoutube ? (
         <audio
           ref={audioRef}
-          src={url}
+          src={effectiveUrl}
           onTimeUpdate={handleTimeUpdate}
           onEnded={handleEnded}
           onPlay={() => setIsPlaying(true)}
           onPause={() => setIsPlaying(false)}
+          onError={() => {
+            if (effectiveUrl !== url) {
+              setFailedTransformedUrl(effectiveUrl);
+            }
+          }}
         />
       ) : (
         <div className="hidden">

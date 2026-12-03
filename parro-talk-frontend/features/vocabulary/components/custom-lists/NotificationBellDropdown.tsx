@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell, CheckCheck } from "lucide-react";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import type { UserNotificationDto } from "../../types/customList";
 import {
   fetchUserNotifications,
@@ -15,6 +16,7 @@ export function NotificationBellDropdown({
 }: {
   onRealtimeEvent?: () => void;
 }) {
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<UserNotificationDto[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -25,7 +27,8 @@ export function NotificationBellDropdown({
     onRealtimeEventRef.current = onRealtimeEvent;
   }, [onRealtimeEvent]);
 
-  const loadNotifications = async (notifyOnNew: boolean = false) => {
+  const loadNotifications = useCallback(async (notifyOnNew: boolean = false) => {
+    if (!isAuthenticated) return;
     try {
       const data = await fetchUserNotifications();
       const latestId = data.notifications[0]?.id ?? null;
@@ -40,15 +43,25 @@ export function NotificationBellDropdown({
     } catch {
       // Ignore if unauthenticated
     }
-  };
+  }, [isAuthenticated]);
 
   useEffect(() => {
-    loadNotifications(false);
+    if (authLoading || !isAuthenticated) return;
+    const initialTimer = setTimeout(() => {
+      void loadNotifications(false);
+    }, 0);
     const interval = setInterval(() => {
-      loadNotifications(true);
+      void loadNotifications(true);
     }, 12000);
-    return () => clearInterval(interval);
-  }, []);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
+  }, [authLoading, isAuthenticated, loadNotifications]);
+
+  if (!isAuthenticated) {
+    return null;
+  }
 
   const handleMarkAll = async () => {
     await markAllNotificationsRead();

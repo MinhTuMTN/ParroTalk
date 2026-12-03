@@ -78,7 +78,7 @@ class ChatModelProviderTest {
     }
 
     @Test
-    @DisplayName("markFailed should cooldown rate-limited key for 30 seconds")
+    @DisplayName("markFailed should cooldown rate-limited key for 60 seconds")
     void markFailed_CooldownsRateLimitedKey() {
         MutableClock clock = new MutableClock(Instant.parse("2026-11-14T09:00:00Z"));
         ChatModelNode node1 = new ChatModelNode(mock(ChatClient.class), "qwen/qwen3.8-27b", "gsk_...0001");
@@ -91,6 +91,9 @@ class ChatModelProviderTest {
         assertEquals(node2, provider.current());
 
         clock.advanceSeconds(31);
+        assertTrue(provider.isQuarantined(node1));
+
+        clock.advanceSeconds(30);
         assertFalse(provider.isQuarantined(node1));
     }
 
@@ -281,7 +284,7 @@ class ChatModelProviderTest {
     }
 
     @Test
-    @DisplayName("markFailed should apply 30s cooldown on 503 and Request failed timeouts")
+    @DisplayName("markFailed should apply 60s cooldown on 503 and Request failed timeouts")
     void markFailed_AppliesShortCooldownOn503AndTimeout() {
         MutableClock clock = new MutableClock(Instant.parse("2026-11-17T00:00:00Z"));
         ChatModelNode node1 = new ChatModelNode(mock(ChatClient.class), "gemini-3.5-flash-lite", "AIza...1111");
@@ -299,8 +302,73 @@ class ChatModelProviderTest {
         assertEquals(node3, provider.current());
 
         clock.advanceSeconds(31);
+        assertTrue(provider.isQuarantined(node1));
+        assertTrue(provider.isQuarantined(node2));
+
+        clock.advanceSeconds(30);
         assertFalse(provider.isQuarantined(node1));
         assertFalse(provider.isQuarantined(node2));
         assertEquals(3, provider.healthyCount());
+    }
+
+    @Test
+    @DisplayName("markFailed should parse try again in <N>s / <N>ms clamped to 60s..300s")
+    void markFailed_ParsesRetryAfterClamped() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-11-28T00:00:00Z"));
+        ChatModelNode node1 = new ChatModelNode(mock(ChatClient.class), "openai/gpt-oss-120b", "gsk_...0001");
+        ChatModelNode node2 = new ChatModelNode(mock(ChatClient.class), "openai/gpt-oss-120b", "gsk_...0002");
+        ChatModelNode node3 = new ChatModelNode(mock(ChatClient.class), "openai/gpt-oss-120b", "gsk_...0003");
+        ChatModelProvider provider = new ChatModelProvider(List.of(node1, node2, node3), clock);
+
+        provider.markFailed(node1, new RuntimeException("429 rate_limit_exceeded: Please try again in 140s"));
+        provider.markFailed(node2, new RuntimeException("429 rate_limit_exceeded: Please try again in 500000ms"));
+        provider.markFailed(node3, new RuntimeException("429 rate_limit_exceeded: Please try again in 1200ms"));
+
+        clock.advanceSeconds(139);
+        assertTrue(provider.isQuarantined(node1));
+        assertTrue(provider.isQuarantined(node2));
+        assertFalse(provider.isQuarantined(node3));
+
+        clock.advanceSeconds(2);
+        assertFalse(provider.isQuarantined(node1));
+        assertTrue(provider.isQuarantined(node2));
+
+        clock.advanceSeconds(160);
+        assertFalse(provider.isQuarantined(node2));
+    }
+
+    @Test
+    @DisplayName("Transient 429/503/timeout quarantines only (key, model) node while 401 quarantines entire key")
+    void markFailed_TransientPerNodeVsPermanentPerKey() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-11-28T00:00:00Z"));
+        ChatModelNode key1Flash = new ChatModelNode(mock(ChatClient.class), "gemini-3.1-flash-lite", "AIza...1111");
+        ChatModelNode key1Gemma = new ChatModelNode(mock(ChatClient.class), "gemma-4-31b-it", "AIza...1111");
+        ChatModelNode key2Flash = new ChatModelNode(mock(ChatClient.class), "gemini-3.1-flash-lite", "AIza...2222");
+
+        ChatModelProvider provider = new ChatModelProvider(List.of(key1Flash, key1Gemma, key2Flash), clock);
+
+        // 429 on model 1 does NOT quarantine model 2 on the same API key
+        ChatModelNode rotated = provider.markFailed(key1Flash, new RuntimeException("429 Too Many Requests"));
+        assertTrue(provider.isQuarantined(key1Flash));
+        assertFalse(provider.isQuarantined(key1Gemma));
+        assertFalse(provider.isQuarantined(key2Flash));
+        assertEquals(key1Gemma, rotated);
+        assertEquals(2, provider.healthyCount());
+
+        // Compound duration "2m15s" = 135s on key2Flash
+        provider.markFailed(key2Flash, new RuntimeException("429 rate_limit_exceeded: Please try again in 2m15s"));
+        clock.advanceSeconds(134);
+        assertTrue(provider.isQuarantined(key2Flash));
+        assertFalse(provider.isQuarantined(key1Flash)); // 60s expired
+        clock.advanceSeconds(2);
+        assertFalse(provider.isQuarantined(key2Flash));
+
+        // 401 on key1Flash quarantines ALL models on AIza...1111, leaving key2Flash healthy
+        provider.markFailed(key1Flash, new RuntimeException("401 Unauthorized: invalid_api_key"));
+        assertTrue(provider.isQuarantined(key1Flash));
+        assertTrue(provider.isQuarantined(key1Gemma));
+        assertFalse(provider.isQuarantined(key2Flash));
+        assertEquals(1, provider.healthyCount());
+        assertEquals(key2Flash, provider.current());
     }
 }

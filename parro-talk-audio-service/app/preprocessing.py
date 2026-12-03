@@ -159,39 +159,61 @@ def create_processed_audio(audio_path: str, speech_segments: list, output_path: 
             os.remove(filter_script_path)
 
 
+def _find_mapping_segment(processed_time: float, mapping: list) -> dict:
+    for segment in mapping:
+        if segment["processed_start"] <= processed_time <= segment["processed_end"]:
+            return segment
+
+    if processed_time < mapping[0]["processed_start"]:
+        return mapping[0]
+
+    return mapping[-1]
+
+
+def _remap_within_segment(processed_time: float, segment: dict) -> float:
+    processed_duration = segment["processed_end"] - segment["processed_start"]
+    if processed_duration == 0:
+        return segment["original_start"]
+
+    clamped = max(segment["processed_start"], min(segment["processed_end"], processed_time))
+    ratio = (clamped - segment["processed_start"]) / processed_duration
+    original_duration = segment["original_end"] - segment["original_start"]
+    return segment["original_start"] + (ratio * original_duration)
+
+
+def _remap_word_interval(start: float, end: float, mapping: list) -> tuple[float, float]:
+    if not mapping:
+        return start, max(start, end)
+
+    midpoint = (start + max(start, end)) / 2.0
+    anchor = _find_mapping_segment(midpoint, mapping)
+    orig_start = _remap_within_segment(start, anchor)
+    orig_end = _remap_within_segment(max(start, end), anchor)
+    return orig_start, max(orig_start, orig_end)
+
+
 def remap_timestamp(processed_time: float, mapping: list) -> float:
     if not mapping:
         return processed_time
 
-    for segment in mapping:
-        if segment["processed_start"] <= processed_time <= segment["processed_end"]:
-            processed_duration = segment["processed_end"] - segment["processed_start"]
-            if processed_duration == 0:
-                return segment["original_start"]
-
-            ratio = (processed_time - segment["processed_start"]) / processed_duration
-            original_duration = segment["original_end"] - segment["original_start"]
-            return segment["original_start"] + (ratio * original_duration)
-
-    if processed_time < mapping[0]["processed_start"]:
-        return mapping[0]["original_start"]
-
-    if processed_time > mapping[-1]["processed_end"]:
-        return mapping[-1]["original_end"]
-
-    return processed_time
+    segment = _find_mapping_segment(processed_time, mapping)
+    return _remap_within_segment(processed_time, segment)
 
 
 def remap_segments(segments_data: list, mapping: list):
     logger.info("Remapping chunk timestamps to original audio timeline.")
     for segment in segments_data:
-        orig_start = remap_timestamp(segment["start"], mapping)
-        orig_end = remap_timestamp(segment["end"], mapping)
-        segment["start"] = orig_start
-        segment["end"] = max(orig_start, orig_end)
+        words = segment.get("words") or []
+        if words:
+            for word in words:
+                word_start, word_end = _remap_word_interval(word["start"], word["end"], mapping)
+                word["start"] = word_start
+                word["end"] = word_end
 
-        for word in segment.get("words", []):
-            word_start = remap_timestamp(word["start"], mapping)
-            word_end = remap_timestamp(word["end"], mapping)
-            word["start"] = word_start
-            word["end"] = max(word_start, word_end)
+            segment["start"] = words[0]["start"]
+            segment["end"] = max(words[0]["start"], words[-1]["end"])
+        else:
+            orig_start = remap_timestamp(segment["start"], mapping)
+            orig_end = remap_timestamp(segment["end"], mapping)
+            segment["start"] = orig_start
+            segment["end"] = max(orig_start, orig_end)

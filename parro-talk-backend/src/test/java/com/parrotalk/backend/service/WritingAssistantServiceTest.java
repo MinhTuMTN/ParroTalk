@@ -49,6 +49,7 @@ public class WritingAssistantServiceTest {
     private GrammarValidationService grammarValidationService;
     private ObjectMapper objectMapper;
     private WritingTtsService writingTtsService;
+    private WritingSessionPersistenceService persistenceService;
     private WritingAssistantService writingService;
 
     private User testUser;
@@ -59,15 +60,19 @@ public class WritingAssistantServiceTest {
         grammarValidationService = new GrammarValidationService();
         objectMapper = new ObjectMapper();
         writingTtsService = new WritingTtsService();
-        writingService = new WritingAssistantService(
-                aiService,
+        persistenceService = new WritingSessionPersistenceService(
                 vocabularyRepository,
                 sessionRepository,
                 wordNormalizer,
                 grammarValidationService,
                 objectMapper,
-                null,
                 writingTtsService
+        );
+        writingService = new WritingAssistantService(
+                aiService,
+                persistenceService,
+                grammarValidationService,
+                null
         );
 
         testUser = User.builder()
@@ -649,8 +654,7 @@ public class WritingAssistantServiceTest {
     void testAnalyzeAndSave_NormalizesGbAccentAndPrewarmsSession() {
         TtsPrewarmService prewarmMock = mock(TtsPrewarmService.class);
         WritingAssistantService serviceWithPrewarm = new WritingAssistantService(
-                aiService, vocabularyRepository, sessionRepository, wordNormalizer,
-                grammarValidationService, objectMapper, null, writingTtsService, prewarmMock
+                aiService, persistenceService, grammarValidationService, prewarmMock
         );
 
         Vocabulary vocab = Vocabulary.builder()

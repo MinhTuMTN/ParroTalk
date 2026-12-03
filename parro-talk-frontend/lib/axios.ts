@@ -24,6 +24,32 @@ axiosInstance.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+const PUBLIC_PATHS = new Set([
+  "/",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/verify-email",
+  "/vocabulary",
+  "/vocabulary/lookup",
+]);
+
+export function isPublicPath(pathname: string): boolean {
+  const normalized = pathname !== "/" && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  return PUBLIC_PATHS.has(normalized);
+}
+
+export function clearAuthStorage(): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("token");
+  localStorage.removeItem("refreshToken");
+  localStorage.removeItem("user");
+  localStorage.removeItem("parrotalk_user_settings");
+  localStorage.removeItem("parrotalk_video_loop");
+  window.dispatchEvent(new Event("parrotalk:auth-changed"));
+}
+
 // Response interceptor: handle 401 and refresh
 axiosInstance.interceptors.response.use(
   (response) => response,
@@ -48,15 +74,8 @@ axiosInstance.interceptors.response.use(
         } catch {
           // Refresh failed, logout user
           if (typeof window !== "undefined") {
-            localStorage.removeItem("token");
-            localStorage.removeItem("refreshToken");
-            localStorage.removeItem("user");
-            localStorage.removeItem("parrotalk_user_settings");
-            localStorage.removeItem("parrotalk_video_loop");
-            window.dispatchEvent(new Event("parrotalk:auth-changed"));
-
-            const publicPaths = ["/", "/login", "/register", "/forgot-password", "/reset-password", "/verify-email"];
-            if (!publicPaths.includes(window.location.pathname)) {
+            clearAuthStorage();
+            if (!isPublicPath(window.location.pathname)) {
               window.location.href = "/login";
             }
           }
@@ -64,8 +83,7 @@ axiosInstance.interceptors.response.use(
       } else {
         // If user has no refresh token, only redirect if they are on a protected route
         if (typeof window !== "undefined") {
-          const publicPaths = ["/", "/login", "/register", "/forgot-password", "/reset-password", "/verify-email"];
-          if (!publicPaths.includes(window.location.pathname)) {
+          if (!isPublicPath(window.location.pathname)) {
             window.location.href = "/login";
           }
         }
