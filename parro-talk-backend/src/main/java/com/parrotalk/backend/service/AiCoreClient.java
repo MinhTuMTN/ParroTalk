@@ -1,17 +1,21 @@
 package com.parrotalk.backend.service;
 
+import com.parrotalk.backend.ai.AiFeature;
+import com.parrotalk.backend.ai.AiUsageContext;
+import com.parrotalk.backend.ai.AiUsageRecorder;
 import com.parrotalk.backend.config.ChatModelProvider;
 import com.parrotalk.backend.config.ChatModelProviderRegistry;
 import com.parrotalk.backend.dto.ChatModelNode;
 import com.parrotalk.backend.dto.ai.AiCallResult;
+import com.parrotalk.backend.entity.User;
 import com.parrotalk.backend.ratelimit.GroqRateLimiter;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
@@ -19,7 +23,10 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.ResponseEntity;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 /**
@@ -34,7 +41,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Slf4j
-@RequiredArgsConstructor
 public class AiCoreClient {
 
     /** Minimum retry attempts when rotating within a single provider */
@@ -68,6 +74,29 @@ public class AiCoreClient {
     /** Optional global rate limiter protecting Groq API calls */
     @Nullable
     private final GroqRateLimiter groqRateLimiter;
+
+    /** Optional recorder for AI token usage statistics */
+    @Nullable
+    private final AiUsageRecorder usageRecorder;
+
+    public AiCoreClient(
+            ChatModelProvider chatModelProvider,
+            @Nullable ChatModelProviderRegistry providerRegistry,
+            @Nullable GroqRateLimiter groqRateLimiter) {
+        this(chatModelProvider, providerRegistry, groqRateLimiter, null);
+    }
+
+    @Autowired
+    public AiCoreClient(
+            ChatModelProvider chatModelProvider,
+            @Autowired(required = false) @Nullable ChatModelProviderRegistry providerRegistry,
+            @Autowired(required = false) @Nullable GroqRateLimiter groqRateLimiter,
+            @Autowired(required = false) @Nullable AiUsageRecorder usageRecorder) {
+        this.chatModelProvider = chatModelProvider;
+        this.providerRegistry = providerRegistry;
+        this.groqRateLimiter = groqRateLimiter;
+        this.usageRecorder = usageRecorder;
+    }
 
     /**
      * Executes an AI prompt with the given system and user prompts on the default provider,
@@ -417,7 +446,7 @@ public class AiCoreClient {
                 try {
                     node = provider.current();
                     final ChatModelNode activeNode = node;
-                    R data = execute(activeNode, target, () -> call.apply(activeNode), validator);
+                    R data = execute(providerName, activeNode, target, () -> call.apply(activeNode), validator);
                     String providerModel = buildProviderModel(providerName, activeNode.modelName());
                     return new AiCallResult<>(data, providerModel);
                 } catch (RuntimeException e) {
@@ -483,6 +512,7 @@ public class AiCoreClient {
      * @return validated payload
      */
     private <T, R> R execute(
+            String providerName,
             ChatModelNode node,
             String target,
             Supplier<ResponseEntity<ChatResponse, T>> call,
@@ -491,7 +521,39 @@ public class AiCoreClient {
         ResponseEntity<ChatResponse, T> result = call.get();
         long elapsedMs = (System.nanoTime() - startNs) / 1_000_000;
         logUsage(node, target, elapsedMs, result.response());
+        recordUsage(providerName, node, result.response());
         return validator.apply(result.entity());
+    }
+
+    private void recordUsage(String providerName, ChatModelNode node, ChatResponse response) {
+        if (usageRecorder == null) {
+            return;
+        }
+        try {
+            Usage usage = response != null && response.getMetadata() != null
+                    ? response.getMetadata().getUsage() : null;
+            int in = usage != null && usage.getPromptTokens() != null ? usage.getPromptTokens() : 0;
+            int out = usage != null && usage.getCompletionTokens() != null ? usage.getCompletionTokens() : 0;
+            if (in <= 0 && out <= 0) {
+                log.debug("Skipping AI usage record for model {}: no token usage reported", node.modelName());
+                return;
+            }
+            AiUsageContext.Value ctx = AiUsageContext.current();
+            UUID userId = ctx != null && ctx.userId() != null ? ctx.userId() : currentAuthenticatedUserId();
+            String feature = ctx != null ? ctx.feature() : AiFeature.UNKNOWN;
+            usageRecorder.record(userId, providerName, node.modelName(), feature, in, out, "OK");
+        } catch (RuntimeException e) {
+            log.warn("Failed to record AI usage: {}", e.getMessage());
+        }
+    }
+
+    @Nullable
+    private UUID currentAuthenticatedUserId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof User user) {
+            return user.getId();
+        }
+        return null;
     }
 
     /**
