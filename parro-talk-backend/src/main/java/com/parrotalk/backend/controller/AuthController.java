@@ -1,8 +1,8 @@
 package com.parrotalk.backend.controller;
 
 import com.parrotalk.backend.entity.User;
+import com.parrotalk.backend.ratelimit.ForgotPasswordRateLimiter;
 import com.parrotalk.backend.service.AuthService;
-import com.parrotalk.backend.service.ForgotPasswordRateLimiter;
 import com.parrotalk.backend.service.PasswordResetService;
 import com.parrotalk.backend.dto.*;
 import jakarta.servlet.http.HttpServletRequest;

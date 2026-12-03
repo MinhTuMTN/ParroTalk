@@ -28,6 +28,7 @@ import com.parrotalk.backend.entity.Vocabulary;
 import com.parrotalk.backend.entity.VocabularyList;
 import com.parrotalk.backend.entity.VocabularyListItem;
 import com.parrotalk.backend.entity.VocabularyListShare;
+import com.parrotalk.backend.entity.VocabularyPronunciation;
 import com.parrotalk.backend.entity.VocabularySense;
 import com.parrotalk.backend.repository.GrammarMultipleChoiceQuestionRepository;
 import com.parrotalk.backend.repository.UserRepository;
@@ -38,47 +39,123 @@ import com.parrotalk.backend.repository.VocabularyListShareRepository;
 import com.parrotalk.backend.repository.VocabularyRepository;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Service managing user custom vocabulary lists, item curation/selection, sharing, cloning,
+ * practice question retrieval, and learner mastery progress.
+ *
+ * @author MinhTuMTN
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor
 public class CustomVocabularyListService {
 
+    /** Source options for adding words to a custom list */
+    private static final String SOURCE_DB_EXISTING = "DB_EXISTING";
+    private static final String SOURCE_EXTERNAL_CRAWL = "EXTERNAL_CRAWL";
+
+    /** Share role, category filters, and defaults */
+    private static final String ROLE_VIEWER = "VIEWER";
+    private static final String CATEGORY_ALL = "ALL";
+    private static final String DEFAULT_DATA_SOURCE = "IMPORT_JSON";
+    private static final String DEFAULT_QUESTION_CATEGORY = "GRAMMAR_PATTERN";
+    private static final String DEFAULT_GENERATION_SOURCE = "PIPELINE_BATCH";
+    private static final String GENERATION_SOURCE_MORE_AI = "USER_LIST_MORE_AI";
+    private static final String MASTERY_NEW = "NEW";
+    private static final String MASTERY_LEARNING = "LEARNING";
+    private static final String MASTERY_REVIEWING = "REVIEWING";
+    private static final String MASTERY_MASTERED = "MASTERED";
+    private static final String SHARE_TOKEN_PREFIX = "pt_";
+    private static final String ACCENT_UK = "UK";
+    private static final String ACCENT_US = "US";
+    private static final int SEARCH_PAGE_SIZE = 10;
+    private static final int MAX_PRACTICE_LIMIT = 100;
+    private static final int BULK_MORE_QUESTIONS_PER_SENSE = 2;
+    private static final int DEFAULT_MORE_QUESTIONS_COUNT = 4;
+
+    /** Repository for custom vocabulary lists */
     private final VocabularyListRepository listRepository;
+
+    /** Repository for items within custom vocabulary lists */
     private final VocabularyListItemRepository itemRepository;
+
+    /** Repository for user-to-user list sharing records */
     private final VocabularyListShareRepository shareRepository;
+
+    /** Repository for learner practice progress per list item */
     private final UserVocabularyListProgressRepository progressRepository;
+
+    /** Repository for dictionary vocabularies */
     private final VocabularyRepository vocabularyRepository;
+
+    /** Repository for generated grammar/vocabulary multiple-choice questions */
     private final GrammarMultipleChoiceQuestionRepository mcqRepository;
+
+    /** Repository for user lookups when sharing lists */
     private final UserRepository userRepository;
+
+    /** RabbitMQ producer dispatching asynchronous external vocabulary crawl jobs */
     private final VocabCrawlTaskProducer crawlTaskProducer;
+
+    /** Batch AI question generation service */
     private final CustomListQuestionBatchService questionBatchService;
+
+    /** User notification service */
     private final UserNotificationService notificationService;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    /** Read-only transactional delegate for preloading ownership/sense IDs off AI calls */
+    private final CustomVocabularyListReadService readService;
 
+    /** Shared Spring Jackson object mapper */
+    private final ObjectMapper objectMapper;
+
+    /** Optional TTS pronunciation URL resolver */
+    @Nullable
+    private final WritingTtsService writingTtsService;
+
+    /**
+     * Creates a new custom vocabulary list owned by the authenticated user.
+     *
+     * @param user    authenticated owner
+     * @param request list creation payload
+     * @return created list summary DTO
+     */
     @Transactional
     public VocabularyListSummaryDto createList(User user, CreateVocabularyListRequest request) {
         requireUser(user);
         VocabularyListVisibility visibility = VocabularyListVisibility.PRIVATE;
-        if (request.visibility() != null && !request.visibility().isBlank()) {
+        if (StringUtils.isNotBlank(request.visibility())) {
             try {
-                visibility = VocabularyListVisibility.valueOf(request.visibility().trim().toUpperCase());
+                visibility = VocabularyListVisibility.valueOf(request.visibility().trim().toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException ignored) {
+                // Default to PRIVATE when an unsupported visibility string is provided
             }
         }
 
@@ -96,39 +173,63 @@ public class CustomVocabularyListService {
         return toSummaryDto(saved, user, 0);
     }
 
+    /**
+     * Returns all vocabulary lists owned by the user with batch-counted item totals.
+     *
+     * @param user authenticated user
+     * @return list summaries ordered newest first
+     */
     @Transactional(readOnly = true)
     public List<VocabularyListSummaryDto> getMyLists(User user) {
         requireUser(user);
         List<VocabularyList> myLists = listRepository.findByOwnerIdOrderByCreatedAtDesc(user.getId());
-        return myLists.stream()
-                .map(l -> toSummaryDto(l, user, l.getItems() != null ? l.getItems().size() : 0))
-                .toList();
+        return mapListsWithBatchCounts(myLists, user);
     }
 
+    /**
+     * Returns all vocabulary lists shared directly with the user.
+     *
+     * @param user authenticated user
+     * @return shared list summaries ordered newest first
+     */
     @Transactional(readOnly = true)
     public List<VocabularyListSummaryDto> getSharedWithMeLists(User user) {
         requireUser(user);
         List<VocabularyListShare> shares = shareRepository.findBySharedWithUserIdOrderByCreatedAtDesc(user.getId());
-        return shares.stream()
+        List<VocabularyList> sharedLists = shares.stream()
                 .map(VocabularyListShare::getVocabularyList)
-                .filter(java.util.Objects::nonNull)
-                .map(l -> toSummaryDto(l, user, l.getItems() != null ? l.getItems().size() : 0))
+                .filter(Objects::nonNull)
                 .toList();
+        return mapListsWithBatchCounts(sharedLists, user);
     }
 
+    /**
+     * Returns both owned lists and shared-with-me lists in one payload using batch item counts.
+     *
+     * @param user authenticated user
+     * @return map containing {@code myLists} and {@code sharedWithMe}
+     */
     @Transactional(readOnly = true)
     public Map<String, List<VocabularyListSummaryDto>> getMyAndSharedLists(User user) {
         requireUser(user);
         List<VocabularyList> myLists = listRepository.findByOwnerIdOrderByCreatedAtDesc(user.getId());
-        List<VocabularyListSummaryDto> myDtos = myLists.stream()
-                .map(l -> toSummaryDto(l, user, l.getItems() != null ? l.getItems().size() : 0))
+        List<VocabularyList> sharedLists = shareRepository.findBySharedWithUserIdOrderByCreatedAtDesc(user.getId())
+                .stream()
+                .map(VocabularyListShare::getVocabularyList)
+                .filter(Objects::nonNull)
                 .toList();
 
-        List<VocabularyListShare> shares = shareRepository.findBySharedWithUserIdOrderByCreatedAtDesc(user.getId());
-        List<VocabularyListSummaryDto> sharedDtos = shares.stream()
-                .map(VocabularyListShare::getVocabularyList)
-                .filter(java.util.Objects::nonNull)
-                .map(l -> toSummaryDto(l, user, l.getItems() != null ? l.getItems().size() : 0))
+        // Batch-count items across both owned and shared lists in a single query
+        List<VocabularyList> combined = new ArrayList<>(myLists.size() + sharedLists.size());
+        combined.addAll(myLists);
+        combined.addAll(sharedLists);
+        Map<UUID, Integer> itemCounts = loadItemCountsByListId(combined);
+
+        List<VocabularyListSummaryDto> myDtos = myLists.stream()
+                .map(l -> toSummaryDto(l, user, itemCounts.getOrDefault(l.getId(), 0)))
+                .toList();
+        List<VocabularyListSummaryDto> sharedDtos = sharedLists.stream()
+                .map(l -> toSummaryDto(l, user, itemCounts.getOrDefault(l.getId(), 0)))
                 .toList();
 
         return Map.of(
@@ -137,8 +238,16 @@ public class CustomVocabularyListService {
         );
     }
 
+    /**
+     * Retrieves detailed items, shared users, MCQ counts, and learner progress for an accessible list.
+     *
+     * @param user       authenticated user
+     * @param listId     list UUID
+     * @param shareToken optional share token
+     * @return detailed list DTO
+     */
     @Transactional(readOnly = true)
-    public VocabularyListDetailDto getListDetail(User user, UUID listId, String shareToken) {
+    public VocabularyListDetailDto getListDetail(User user, UUID listId, @Nullable String shareToken) {
         requireUser(user);
         VocabularyList list = findAccessibleList(user, listId, shareToken);
         List<VocabularyListItem> items = itemRepository.findByVocabularyListIdOrderByDisplayOrderAscCreatedAtAsc(listId);
@@ -152,48 +261,9 @@ public class CustomVocabularyListService {
             }
         }
 
-        Set<UUID> allSenseIds = new java.util.HashSet<>();
-        Set<UUID> allIdiomIds = new java.util.HashSet<>();
-        Set<UUID> allPvIds = new java.util.HashSet<>();
-        for (VocabularyListItem it : items) {
-            if (it.getVocabulary() != null) {
-                for (VocabularySense s : it.getVocabulary().getSenses()) {
-                    if (s.getId() != null) allSenseIds.add(s.getId());
-                }
-                for (Idiom idm : it.getVocabulary().getIdioms()) {
-                    if (idm.getId() != null) allIdiomIds.add(idm.getId());
-                }
-                for (PhrasalVerb pv : it.getVocabulary().getPhrasalVerbs()) {
-                    if (pv.getId() != null) allPvIds.add(pv.getId());
-                }
-            }
-        }
-
-        Map<UUID, Long> mcqCounts = new HashMap<>();
-        if (!allSenseIds.isEmpty()) {
-            for (Object[] row : mcqRepository.countGroupedBySenseIdIn(allSenseIds)) {
-                if (row[0] != null && row[1] != null) {
-                    mcqCounts.put((UUID) row[0], ((Number) row[1]).longValue());
-                }
-            }
-        }
-        if (!allIdiomIds.isEmpty()) {
-            for (Object[] row : mcqRepository.countGroupedByIdiomIdIn(allIdiomIds)) {
-                if (row[0] != null && row[1] != null) {
-                    mcqCounts.put((UUID) row[0], ((Number) row[1]).longValue());
-                }
-            }
-        }
-        if (!allPvIds.isEmpty()) {
-            for (Object[] row : mcqRepository.countGroupedByPhrasalVerbIdIn(allPvIds)) {
-                if (row[0] != null && row[1] != null) {
-                    mcqCounts.put((UUID) row[0], ((Number) row[1]).longValue());
-                }
-            }
-        }
-
+        Map<UUID, Long> mcqCounts = preloadMcqCountsForItems(items);
         List<VocabularyListItemDto> itemDtos = items.stream()
-                .map(item -> toItemDto(item, progressByItemId.get(item.getId()), mcqCounts, true))
+                .map(item -> toItemDto(item, progressByItemId.get(item.getId()), mcqCounts))
                 .toList();
 
         List<VocabularyListDetailDto.SharedUserDto> sharedUserDtos = shares.stream()
@@ -226,44 +296,59 @@ public class CustomVocabularyListService {
         );
     }
 
+    /**
+     * Searches existing dictionary entries by normalized word prefix.
+     *
+     * @param query search prefix
+     * @return up to 10 matching vocabulary items mapped to {@link VocabularyListItemDto}
+     */
     @Transactional(readOnly = true)
-    public List<VocabularyListItemDto> searchWords(String query) {
-        if (query == null || query.isBlank()) {
+    public List<VocabularyListItemDto> searchWords(@Nullable String query) {
+        if (StringUtils.isBlank(query)) {
             return List.of();
         }
-        String cleanQuery = query.trim().toLowerCase();
-        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(0, 10);
-        org.springframework.data.domain.Page<Vocabulary> page = vocabularyRepository.findByNormalizedWordStartingWith(cleanQuery, pageable);
+        String cleanQuery = query.trim().toLowerCase(Locale.ROOT);
+        Pageable pageable = PageRequest.of(0, SEARCH_PAGE_SIZE);
+        Page<Vocabulary> page = vocabularyRepository.findByNormalizedWordStartingWith(cleanQuery, pageable);
 
-        return page.getContent().stream()
+        List<Vocabulary> vocabs = page.getContent();
+        Map<UUID, Long> mcqCounts = preloadMcqCounts(vocabs);
+
+        return vocabs.stream()
                 .map(v -> {
                     VocabularyListItem mockItem = VocabularyListItem.builder()
                             .id(UUID.randomUUID())
                             .vocabulary(v)
                             .rawWord(v.getWord())
                             .normalizedWord(v.getNormalizedWord())
-                            .sourceOption("DB_EXISTING")
+                            .sourceOption(SOURCE_DB_EXISTING)
                             .crawlStatus(VocabularyCrawlStatus.COMPLETED)
                             .build();
-                    return toItemDto(mockItem, null);
+                    return toItemDto(mockItem, null, mcqCounts);
                 })
                 .toList();
     }
 
+    /**
+     * Adds one or more words to an owned vocabulary list using batch DB lookups and dispatches
+     * external crawl jobs only after the surrounding transaction commits.
+     *
+     * @param user    authenticated owner
+     * @param listId  target list UUID
+     * @param request words and source option request
+     * @return added or updated list items
+     */
     @Transactional
     public List<VocabularyListItemDto> addWordsToList(User user, UUID listId, AddVocabularyListItemRequest request) {
         requireUser(user);
         VocabularyList list = requireOwnedList(user, listId);
 
-        String option = (request.sourceOption() != null && !request.sourceOption().isBlank())
-                ? request.sourceOption().trim().toUpperCase()
-                : "DB_EXISTING";
-        boolean forceExternalCrawl = "EXTERNAL_CRAWL".equals(option);
+        String option = StringUtils.isNotBlank(request.sourceOption())
+                ? request.sourceOption().trim().toUpperCase(Locale.ROOT)
+                : SOURCE_DB_EXISTING;
+        boolean forceExternalCrawl = SOURCE_EXTERNAL_CRAWL.equals(option);
 
-        List<VocabularyListItemDto> addedDtos = new ArrayList<>();
-        List<Runnable> afterCommitCrawlTasks = new ArrayList<>();
-
-        List<String> wordsToAdd = request.resolveWords();
+        List<String> wordsToAdd = new ArrayList<>(request.resolveWords());
         if (wordsToAdd.isEmpty() && request.vocabularyId() != null) {
             vocabularyRepository.findById(request.vocabularyId())
                     .ifPresent(v -> wordsToAdd.add(v.getWord()));
@@ -272,84 +357,109 @@ public class CustomVocabularyListService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Danh sách từ không được để trống");
         }
 
-        for (String rawInput : wordsToAdd) {
-            if (rawInput == null || rawInput.isBlank()) {
-                continue;
-            }
-            String cleanWord = rawInput.trim();
-            String normalizedWord = cleanWord.toLowerCase();
+        // Collect clean input words and batch-load existing list items + dictionary matches before looping
+        List<String> cleanWords = wordsToAdd.stream()
+                .filter(StringUtils::isNotBlank)
+                .map(String::trim)
+                .toList();
+        if (cleanWords.isEmpty()) {
+            return List.of();
+        }
 
-            Optional<VocabularyListItem> existingItemOpt = itemRepository.findByVocabularyListIdAndNormalizedWord(listId, normalizedWord);
-            if (existingItemOpt.isPresent()) {
-                VocabularyListItem existingItem = existingItemOpt.get();
+        List<String> normalizedWords = cleanWords.stream()
+                .map(w -> w.toLowerCase(Locale.ROOT))
+                .distinct()
+                .toList();
+
+        Map<String, VocabularyListItem> existingByWord = new HashMap<>();
+        for (VocabularyListItem existing : itemRepository.findByVocabularyListIdAndNormalizedWordIn(listId, normalizedWords)) {
+            if (existing.getNormalizedWord() != null) {
+                existingByWord.put(existing.getNormalizedWord().toLowerCase(Locale.ROOT), existing);
+            }
+        }
+
+        Map<String, Vocabulary> dbVocabByWord = new HashMap<>();
+        if (!forceExternalCrawl) {
+            for (Vocabulary vocab : vocabularyRepository.findByNormalizedWordIn(normalizedWords)) {
+                if (vocab.getNormalizedWord() != null) {
+                    dbVocabByWord.put(vocab.getNormalizedWord().toLowerCase(Locale.ROOT), vocab);
+                }
+            }
+        }
+
+        List<VocabularyListItem> resultItems = new ArrayList<>();
+        List<Runnable> afterCommitCrawlTasks = new ArrayList<>();
+
+        for (String cleanWord : cleanWords) {
+            String normalizedWord = cleanWord.toLowerCase(Locale.ROOT);
+            VocabularyListItem existingItem = existingByWord.get(normalizedWord);
+            if (existingItem != null) {
                 if (forceExternalCrawl) {
-                    existingItem.setSourceOption("EXTERNAL_CRAWL");
+                    existingItem.setSourceOption(SOURCE_EXTERNAL_CRAWL);
                     existingItem.setCrawlStatus(VocabularyCrawlStatus.PENDING_CRAWL);
                     existingItem = itemRepository.save(existingItem);
                     final UUID existingItemId = existingItem.getId();
                     final UUID uid = user.getId();
                     afterCommitCrawlTasks.add(() -> crawlTaskProducer.sendCrawlTask(listId, existingItemId, uid, cleanWord));
                 }
-                addedDtos.add(toItemDto(existingItem, null));
+                resultItems.add(existingItem);
                 continue;
             }
 
-            List<Vocabulary> dbMatches = forceExternalCrawl
-                    ? List.of()
-                    : vocabularyRepository.findByNormalizedWordIn(List.of(normalizedWord));
-
-            if (!dbMatches.isEmpty()) {
-                Vocabulary vocab = dbMatches.get(0);
+            Vocabulary vocab = forceExternalCrawl ? null : dbVocabByWord.get(normalizedWord);
+            if (vocab != null) {
                 VocabularyListItem item = VocabularyListItem.builder()
                         .vocabularyList(list)
                         .vocabulary(vocab)
                         .rawWord(cleanWord)
                         .normalizedWord(normalizedWord)
-                        .sourceOption("DB_EXISTING")
+                        .sourceOption(SOURCE_DB_EXISTING)
                         .crawlStatus(VocabularyCrawlStatus.COMPLETED)
                         .userNote(request.userNote())
                         .build();
                 item.setSelectedSenseIds(VocabularyEnrichmentAiService.selectDefaultSenseIds(vocab.getSenses()));
-                item.setSelectedIdiomIds(vocab.getIdioms().stream().map(Idiom::getId).filter(java.util.Objects::nonNull).toList());
-                item.setSelectedPhrasalVerbIds(vocab.getPhrasalVerbs().stream().map(PhrasalVerb::getId).filter(java.util.Objects::nonNull).toList());
+                item.setSelectedIdiomIds(vocab.getIdioms().stream().map(Idiom::getId).filter(Objects::nonNull).toList());
+                item.setSelectedPhrasalVerbIds(
+                        vocab.getPhrasalVerbs().stream().map(PhrasalVerb::getId).filter(Objects::nonNull).toList());
 
                 VocabularyListItem savedItem = itemRepository.save(item);
-                addedDtos.add(toItemDto(savedItem, null));
+                existingByWord.put(normalizedWord, savedItem);
+                resultItems.add(savedItem);
             } else {
                 VocabularyListItem item = VocabularyListItem.builder()
                         .vocabularyList(list)
                         .rawWord(cleanWord)
                         .normalizedWord(normalizedWord)
-                        .sourceOption("EXTERNAL_CRAWL")
+                        .sourceOption(SOURCE_EXTERNAL_CRAWL)
                         .crawlStatus(VocabularyCrawlStatus.PENDING_CRAWL)
                         .userNote(request.userNote())
                         .build();
                 VocabularyListItem savedItem = itemRepository.save(item);
+                existingByWord.put(normalizedWord, savedItem);
                 final UUID savedItemId = savedItem.getId();
                 final UUID uid = user.getId();
                 afterCommitCrawlTasks.add(() -> crawlTaskProducer.sendCrawlTask(listId, savedItemId, uid, cleanWord));
-                addedDtos.add(toItemDto(savedItem, null));
+                resultItems.add(savedItem);
             }
         }
 
-        if (!afterCommitCrawlTasks.isEmpty()) {
-            if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
-                org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
-                        new org.springframework.transaction.support.TransactionSynchronization() {
-                            @Override
-                            public void afterCommit() {
-                                afterCommitCrawlTasks.forEach(Runnable::run);
-                            }
-                        }
-                );
-            } else {
-                afterCommitCrawlTasks.forEach(Runnable::run);
-            }
-        }
+        registerAfterCommitTasks(afterCommitCrawlTasks);
 
-        return addedDtos;
+        Map<UUID, Long> mcqCounts = preloadMcqCountsForItems(resultItems);
+        return resultItems.stream()
+                .map(item -> toItemDto(item, null, mcqCounts))
+                .toList();
     }
 
+    /**
+     * Updates selected senses, idioms, phrasal verbs, and user note for an owned list item.
+     *
+     * @param user    authenticated owner
+     * @param listId  list UUID
+     * @param itemId  list item UUID
+     * @param request selection update payload
+     * @return updated item DTO
+     */
     @Transactional
     public VocabularyListItemDto updateItemSelections(
             User user,
@@ -365,9 +475,9 @@ public class CustomVocabularyListService {
         Vocabulary vocab = item.getVocabulary();
         if (request.selectedSenseIds() != null) {
             if (vocab != null) {
-                java.util.Set<UUID> validSenseIds = vocab.getSenses().stream()
+                Set<UUID> validSenseIds = vocab.getSenses().stream()
                         .map(VocabularySense::getId)
-                        .collect(java.util.stream.Collectors.toSet());
+                        .collect(Collectors.toSet());
                 item.setSelectedSenseIds(request.selectedSenseIds().stream().filter(validSenseIds::contains).toList());
             } else {
                 item.setSelectedSenseIds(List.of());
@@ -375,9 +485,9 @@ public class CustomVocabularyListService {
         }
         if (request.selectedIdiomIds() != null) {
             if (vocab != null) {
-                java.util.Set<UUID> validIdiomIds = vocab.getIdioms().stream()
+                Set<UUID> validIdiomIds = vocab.getIdioms().stream()
                         .map(Idiom::getId)
-                        .collect(java.util.stream.Collectors.toSet());
+                        .collect(Collectors.toSet());
                 item.setSelectedIdiomIds(request.selectedIdiomIds().stream().filter(validIdiomIds::contains).toList());
             } else {
                 item.setSelectedIdiomIds(List.of());
@@ -385,10 +495,11 @@ public class CustomVocabularyListService {
         }
         if (request.selectedPhrasalVerbIds() != null) {
             if (vocab != null) {
-                java.util.Set<UUID> validPvIds = vocab.getPhrasalVerbs().stream()
+                Set<UUID> validPvIds = vocab.getPhrasalVerbs().stream()
                         .map(PhrasalVerb::getId)
-                        .collect(java.util.stream.Collectors.toSet());
-                item.setSelectedPhrasalVerbIds(request.selectedPhrasalVerbIds().stream().filter(validPvIds::contains).toList());
+                        .collect(Collectors.toSet());
+                item.setSelectedPhrasalVerbIds(
+                        request.selectedPhrasalVerbIds().stream().filter(validPvIds::contains).toList());
             } else {
                 item.setSelectedPhrasalVerbIds(List.of());
             }
@@ -398,9 +509,17 @@ public class CustomVocabularyListService {
         }
 
         VocabularyListItem saved = itemRepository.save(item);
-        return toItemDto(saved, null);
+        Map<UUID, Long> mcqCounts = preloadMcqCountsForItems(List.of(saved));
+        return toItemDto(saved, null, mcqCounts);
     }
 
+    /**
+     * Deletes an item from an owned vocabulary list.
+     *
+     * @param user   authenticated owner
+     * @param listId list UUID
+     * @param itemId list item UUID
+     */
     @Transactional
     public void deleteListItem(User user, UUID listId, UUID itemId) {
         requireUser(user);
@@ -411,6 +530,14 @@ public class CustomVocabularyListService {
         itemRepository.delete(item);
     }
 
+    /**
+     * Shares a vocabulary list via public share link and/or direct user invitation.
+     *
+     * @param user    authenticated owner
+     * @param listId  list UUID
+     * @param request sharing options and optional target email/username
+     * @return sharing state metadata map
+     */
     @Transactional
     public Map<String, Object> shareList(User user, UUID listId, ShareVocabularyListRequest request) {
         requireUser(user);
@@ -418,17 +545,18 @@ public class CustomVocabularyListService {
 
         if (Boolean.TRUE.equals(request.enableShareLink())) {
             list.setVisibility(VocabularyListVisibility.SHARED_LINK);
-            if (list.getShareToken() == null || list.getShareToken().isBlank()) {
+            if (StringUtils.isBlank(list.getShareToken())) {
                 list.setShareToken(generateShareToken());
             }
             listRepository.save(list);
         }
 
         String targetKey = request.resolveTarget();
-        if (targetKey != null && !targetKey.isBlank()) {
+        if (StringUtils.isNotBlank(targetKey)) {
             User targetUser = userRepository.findByEmailIgnoreCase(targetKey)
                     .or(() -> userRepository.findByDisplayUsernameIgnoreCase(targetKey))
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy người dùng: " + targetKey));
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND, "Không tìm thấy người dùng: " + targetKey));
 
             if (!targetUser.getId().equals(user.getId())
                     && !shareRepository.existsByVocabularyListIdAndSharedWithUserId(listId, targetUser.getId())) {
@@ -436,7 +564,7 @@ public class CustomVocabularyListService {
                         .vocabularyList(list)
                         .sharedWithUser(targetUser)
                         .grantedByUser(user)
-                        .role("VIEWER")
+                        .role(ROLE_VIEWER)
                         .build();
                 shareRepository.save(share);
 
@@ -454,15 +582,24 @@ public class CustomVocabularyListService {
         return Map.of(
                 "listId", list.getId(),
                 "visibility", list.getVisibility().name(),
-                "shareToken", list.getShareToken() != null ? list.getShareToken() : ""
+                "shareToken", StringUtils.defaultString(list.getShareToken())
         );
     }
 
+    /**
+     * Clones an accessible vocabulary list into a private copy owned by the current user.
+     *
+     * @param user         authenticated user cloning the list
+     * @param sourceListId source list UUID
+     * @param shareToken   optional share token
+     * @return newly created cloned list detail DTO
+     */
     @Transactional
-    public VocabularyListDetailDto cloneList(User user, UUID sourceListId, String shareToken) {
+    public VocabularyListDetailDto cloneList(User user, UUID sourceListId, @Nullable String shareToken) {
         requireUser(user);
         VocabularyList sourceList = findAccessibleList(user, sourceListId, shareToken);
-        List<VocabularyListItem> sourceItems = itemRepository.findByVocabularyListIdOrderByDisplayOrderAscCreatedAtAsc(sourceListId);
+        List<VocabularyListItem> sourceItems =
+                itemRepository.findByVocabularyListIdOrderByDisplayOrderAscCreatedAtAsc(sourceListId);
 
         VocabularyList clonedList = VocabularyList.builder()
                 .owner(user)
@@ -476,7 +613,7 @@ public class CustomVocabularyListService {
                 .build();
         clonedList = listRepository.save(clonedList);
 
-        List<VocabularyListItem> clonedItems = new ArrayList<>();
+        List<VocabularyListItem> clonedItems = new ArrayList<>(sourceItems.size());
         for (VocabularyListItem src : sourceItems) {
             VocabularyListItem copy = VocabularyListItem.builder()
                     .vocabularyList(clonedList)
@@ -495,6 +632,7 @@ public class CustomVocabularyListService {
         }
         itemRepository.saveAll(clonedItems);
 
+        Map<UUID, Long> mcqCounts = preloadMcqCountsForItems(clonedItems);
         return new VocabularyListDetailDto(
                 clonedList.getId(),
                 clonedList.getTitle(),
@@ -507,19 +645,31 @@ public class CustomVocabularyListService {
                 user.getFullName(),
                 true,
                 List.of(),
-                clonedItems.stream().map(i -> toItemDto(i, null)).toList(),
+                clonedItems.stream().map(i -> toItemDto(i, null, mcqCounts)).toList(),
                 clonedList.getCreatedAt(),
                 clonedList.getUpdatedAt()
         );
     }
 
+    /**
+     * Marks the list as {@link VocabularyListStatus#GENERATING_QUESTIONS} and dispatches background
+     * batch question generation strictly after transaction commit to prevent async stale reads.
+     *
+     * @param user   authenticated owner
+     * @param listId list UUID
+     * @return status response map
+     */
     @Transactional
     public Map<String, Object> finalizeAndGenerateQuestions(User user, UUID listId) {
         requireUser(user);
         VocabularyList list = requireOwnedList(user, listId);
         list.setStatus(VocabularyListStatus.GENERATING_QUESTIONS);
         listRepository.save(list);
-        questionBatchService.triggerFinalizeBatchAsync(listId, user.getId());
+
+        final UUID ownerId = user.getId();
+        // Trigger background batch only after the status update commits
+        registerAfterCommitTasks(List.of(() -> questionBatchService.triggerFinalizeBatchAsync(listId, ownerId)));
+
         return Map.of(
                 "listId", listId,
                 "status", VocabularyListStatus.GENERATING_QUESTIONS.name(),
@@ -527,41 +677,62 @@ public class CustomVocabularyListService {
         );
     }
 
-    @Transactional
-    public Map<String, Object> generateMoreQuestions(User user, UUID listId, GenerateMoreQuestionsRequest request) {
-        requireUser(user);
-        requireOwnedList(user, listId);
-        int count = request.count() != null ? request.count() : 4;
+    /**
+     * Generates additional AI practice questions synchronously outside DB transactions so Hikari
+     * connections are never held during external LLM calls.
+     *
+     * @param user    authenticated owner
+     * @param listId  list UUID
+     * @param request generation parameters
+     * @return generation summary map
+     */
+    public Map<String, Object> generateMoreQuestions(
+            User user,
+            UUID listId,
+            GenerateMoreQuestionsRequest request) {
+        List<UUID> bulkSenseIds = readService.resolveOwnedSenseIdsForGeneration(user, listId, request);
+        int count = request.count() != null ? request.count() : DEFAULT_MORE_QUESTIONS_COUNT;
         int generated = 0;
 
         if (request.senseId() != null) {
-            generated += questionBatchService.generateMoreForSenseSync(listId, user.getId(), request.senseId(), count);
+            generated += questionBatchService.generateMoreForSenseSync(
+                    listId, user.getId(), request.senseId(), count);
         } else if (request.idiomId() != null) {
-            generated += questionBatchService.generateMoreForIdiomSync(listId, user.getId(), request.idiomId(), count);
+            generated += questionBatchService.generateMoreForIdiomSync(
+                    listId, user.getId(), request.idiomId(), count);
         } else if (request.phrasalVerbId() != null) {
-            generated += questionBatchService.generateMoreForPhrasalVerbSync(listId, user.getId(), request.phrasalVerbId(), count);
+            generated += questionBatchService.generateMoreForPhrasalVerbSync(
+                    listId, user.getId(), request.phrasalVerbId(), count);
         } else {
-            List<VocabularyListItem> items = itemRepository.findByVocabularyListIdOrderByDisplayOrderAscCreatedAtAsc(listId);
-            for (VocabularyListItem item : items) {
-                for (UUID sId : item.getSelectedSenseIds()) {
-                    generated += questionBatchService.generateMoreForSenseSync(listId, user.getId(), sId, 2);
-                }
+            for (UUID senseId : bulkSenseIds) {
+                generated += questionBatchService.generateMoreForSenseSync(
+                        listId, user.getId(), senseId, BULK_MORE_QUESTIONS_PER_SENSE);
             }
         }
 
         return Map.of(
                 "listId", listId,
                 "generatedCount", generated,
-                "generationSource", "USER_LIST_MORE_AI"
+                "generationSource", GENERATION_SOURCE_MORE_AI
         );
     }
 
+    /**
+     * Fetches randomized practice MCQs scoped to the selected senses/idioms/phrasal verbs in a list.
+     *
+     * @param user       authenticated user
+     * @param listId     list UUID
+     * @param shareToken optional share token
+     * @param category   optional question category filter
+     * @param limit      maximum questions to return (clamped to 1..100)
+     * @return list of practice question DTOs
+     */
     @Transactional(readOnly = true)
     public List<CustomListPracticeQuestionDto> getPracticeQuestions(
             User user,
             UUID listId,
-            String shareToken,
-            String category,
+            @Nullable String shareToken,
+            @Nullable String category,
             int limit) {
         requireUser(user);
         findAccessibleList(user, listId, shareToken);
@@ -587,15 +758,16 @@ public class CustomVocabularyListService {
             allQuestions.addAll(mcqRepository.findByPhrasalVerbIdIn(pvIds));
         }
 
-        if (category != null && !category.isBlank() && !"ALL".equalsIgnoreCase(category)) {
+        if (StringUtils.isNotBlank(category) && !CATEGORY_ALL.equalsIgnoreCase(category)) {
             allQuestions = allQuestions.stream()
-                    .filter(q -> q.getQuestionCategory() != null && category.equalsIgnoreCase(q.getQuestionCategory().name()))
+                    .filter(q -> q.getQuestionCategory() != null
+                            && category.equalsIgnoreCase(q.getQuestionCategory().name()))
                     .toList();
         }
 
         List<GrammarMultipleChoiceQuestion> shuffled = new ArrayList<>(allQuestions);
         Collections.shuffle(shuffled);
-        int bounded = Math.max(1, Math.min(limit, 100));
+        int bounded = Math.max(1, Math.min(limit, MAX_PRACTICE_LIMIT));
 
         return shuffled.stream()
                 .limit(bounded)
@@ -603,45 +775,35 @@ public class CustomVocabularyListService {
                 .toList();
     }
 
+    /**
+     * Records a practice answer without an explicit share token.
+     *
+     * @param user    authenticated learner
+     * @param listId  list UUID
+     * @param request answer submission payload
+     */
     @Transactional
     public void recordAnswerProgress(User user, UUID listId, SubmitCustomListAnswerRequest request) {
         recordAnswerProgress(user, listId, null, request);
     }
 
+    /**
+     * Records a practice answer and updates the learner's mastery level for the corresponding item.
+     *
+     * @param user       authenticated learner
+     * @param listId     list UUID
+     * @param shareToken optional share token
+     * @param request    answer submission payload
+     */
     @Transactional
-    public void recordAnswerProgress(User user, UUID listId, String shareToken, SubmitCustomListAnswerRequest request) {
+    public void recordAnswerProgress(
+            User user,
+            UUID listId,
+            @Nullable String shareToken,
+            SubmitCustomListAnswerRequest request) {
         requireUser(user);
         VocabularyList list = findAccessibleList(user, listId, shareToken);
-        VocabularyListItem item = null;
-        if (request.listItemId() != null) {
-            item = itemRepository.findById(request.listItemId())
-                    .filter(i -> i.getVocabularyList() != null && listId.equals(i.getVocabularyList().getId()))
-                    .orElse(null);
-        }
-        if (item == null && request.questionId() != null) {
-            GrammarMultipleChoiceQuestion q = mcqRepository.findById(request.questionId()).orElse(null);
-            if (q != null) {
-                List<VocabularyListItem> items = itemRepository.findByVocabularyListIdOrderByDisplayOrderAscCreatedAtAsc(listId);
-                for (VocabularyListItem it : items) {
-                    if (q.getSense() != null && it.getSelectedSenseIds() != null && it.getSelectedSenseIds().contains(q.getSense().getId())) {
-                        item = it;
-                        break;
-                    }
-                    if (q.getIdiom() != null && it.getSelectedIdiomIds() != null && it.getSelectedIdiomIds().contains(q.getIdiom().getId())) {
-                        item = it;
-                        break;
-                    }
-                    if (q.getPhrasalVerb() != null && it.getSelectedPhrasalVerbIds() != null && it.getSelectedPhrasalVerbIds().contains(q.getPhrasalVerb().getId())) {
-                        item = it;
-                        break;
-                    }
-                    if (q.getVocabulary() != null && it.getVocabulary() != null && q.getVocabulary().getId().equals(it.getVocabulary().getId())) {
-                        item = it;
-                        break;
-                    }
-                }
-            }
-        }
+        VocabularyListItem item = resolveAnsweredListItem(listId, request);
         if (item == null) {
             return;
         }
@@ -653,7 +815,7 @@ public class CustomVocabularyListService {
                         .user(user)
                         .vocabularyList(list)
                         .listItem(targetItem)
-                        .masteryLevel("NEW")
+                        .masteryLevel(MASTERY_NEW)
                         .correctCount(0)
                         .wrongCount(0)
                         .build());
@@ -665,17 +827,212 @@ public class CustomVocabularyListService {
         }
         int net = progress.getCorrectCount() - progress.getWrongCount();
         if (net >= 5) {
-            progress.setMasteryLevel("MASTERED");
+            progress.setMasteryLevel(MASTERY_MASTERED);
         } else if (progress.getCorrectCount() >= 2) {
-            progress.setMasteryLevel("REVIEWING");
+            progress.setMasteryLevel(MASTERY_REVIEWING);
         } else {
-            progress.setMasteryLevel("LEARNING");
+            progress.setMasteryLevel(MASTERY_LEARNING);
         }
         progress.setLastPracticedAt(LocalDateTime.now());
         progressRepository.save(progress);
     }
 
-    private VocabularyList findAccessibleList(User user, UUID listId, String shareToken) {
+    /**
+     * Maps a list of {@link VocabularyList} entities to summaries with batch-loaded item counts.
+     *
+     * @param lists       vocabulary lists
+     * @param currentUser authenticated user
+     * @return summary DTOs preserving order
+     */
+    private List<VocabularyListSummaryDto> mapListsWithBatchCounts(List<VocabularyList> lists, User currentUser) {
+        if (lists.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Integer> itemCounts = loadItemCountsByListId(lists);
+        return lists.stream()
+                .map(l -> toSummaryDto(l, currentUser, itemCounts.getOrDefault(l.getId(), 0)))
+                .toList();
+    }
+
+    /**
+     * Batch-loads item counts for all provided lists in a single aggregate repository query.
+     *
+     * @param lists target vocabulary lists
+     * @return map of {@code listId -> itemCount}
+     */
+    private Map<UUID, Integer> loadItemCountsByListId(List<VocabularyList> lists) {
+        Set<UUID> listIds = lists.stream()
+                .map(VocabularyList::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (listIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, Integer> counts = new HashMap<>();
+        for (Object[] row : itemRepository.countGroupedByVocabularyListIdIn(listIds)) {
+            if (row[0] != null && row[1] != null) {
+                counts.put((UUID) row[0], ((Number) row[1]).intValue());
+            }
+        }
+        return counts;
+    }
+
+    /**
+     * Preloads grouped MCQ counts across all vocabularies referenced by the given list items.
+     *
+     * @param items list items
+     * @return map of {@code senseOrPhraseId -> questionCount}
+     */
+    private Map<UUID, Long> preloadMcqCountsForItems(List<VocabularyListItem> items) {
+        List<Vocabulary> vocabs = items.stream()
+                .map(VocabularyListItem::getVocabulary)
+                .filter(Objects::nonNull)
+                .toList();
+        return preloadMcqCounts(vocabs);
+    }
+
+    /**
+     * Batch-loads MCQ counts grouped by sense ID, idiom ID, and phrasal verb ID to prevent N+1 queries.
+     *
+     * @param vocabs collection of vocabularies
+     * @return map of {@code targetId -> questionCount}
+     */
+    private Map<UUID, Long> preloadMcqCounts(Collection<Vocabulary> vocabs) {
+        if (vocabs.isEmpty()) {
+            return Map.of();
+        }
+        Set<UUID> allSenseIds = new HashSet<>();
+        Set<UUID> allIdiomIds = new HashSet<>();
+        Set<UUID> allPvIds = new HashSet<>();
+        for (Vocabulary vocab : vocabs) {
+            if (vocab.getSenses() != null) {
+                for (VocabularySense s : vocab.getSenses()) {
+                    if (s.getId() != null) {
+                        allSenseIds.add(s.getId());
+                    }
+                }
+            }
+            if (vocab.getIdioms() != null) {
+                for (Idiom idm : vocab.getIdioms()) {
+                    if (idm.getId() != null) {
+                        allIdiomIds.add(idm.getId());
+                    }
+                }
+            }
+            if (vocab.getPhrasalVerbs() != null) {
+                for (PhrasalVerb pv : vocab.getPhrasalVerbs()) {
+                    if (pv.getId() != null) {
+                        allPvIds.add(pv.getId());
+                    }
+                }
+            }
+        }
+
+        Map<UUID, Long> mcqCounts = new HashMap<>();
+        if (!allSenseIds.isEmpty()) {
+            accumulateGroupedCounts(mcqRepository.countGroupedBySenseIdIn(allSenseIds), mcqCounts);
+        }
+        if (!allIdiomIds.isEmpty()) {
+            accumulateGroupedCounts(mcqRepository.countGroupedByIdiomIdIn(allIdiomIds), mcqCounts);
+        }
+        if (!allPvIds.isEmpty()) {
+            accumulateGroupedCounts(mcqRepository.countGroupedByPhrasalVerbIdIn(allPvIds), mcqCounts);
+        }
+        return mcqCounts;
+    }
+
+    /**
+     * Accumulates {@code [UUID, Number]} aggregate query rows into {@code target}.
+     *
+     * @param rows   repository aggregate query result rows
+     * @param target destination count map
+     */
+    private void accumulateGroupedCounts(List<Object[]> rows, Map<UUID, Long> target) {
+        for (Object[] row : rows) {
+            if (row[0] != null && row[1] != null) {
+                target.put((UUID) row[0], ((Number) row[1]).longValue());
+            }
+        }
+    }
+
+    /**
+     * Registers runnables to run strictly after the active DB transaction commits, or runs them
+     * immediately when no transaction synchronization is active (e.g. unit tests).
+     *
+     * @param tasks tasks to execute post-commit
+     */
+    private void registerAfterCommitTasks(List<Runnable> tasks) {
+        if (tasks.isEmpty()) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    tasks.forEach(Runnable::run);
+                }
+            });
+        } else {
+            tasks.forEach(Runnable::run);
+        }
+    }
+
+    /**
+     * Resolves the {@link VocabularyListItem} referenced either directly or indirectly by question ID.
+     *
+     * @param listId  vocabulary list UUID
+     * @param request answer submission payload
+     * @return matching list item or {@code null}
+     */
+    @Nullable
+    private VocabularyListItem resolveAnsweredListItem(UUID listId, SubmitCustomListAnswerRequest request) {
+        if (request.listItemId() != null) {
+            VocabularyListItem direct = itemRepository.findById(request.listItemId())
+                    .filter(i -> i.getVocabularyList() != null && listId.equals(i.getVocabularyList().getId()))
+                    .orElse(null);
+            if (direct != null) {
+                return direct;
+            }
+        }
+        if (request.questionId() == null) {
+            return null;
+        }
+        GrammarMultipleChoiceQuestion question = mcqRepository.findById(request.questionId()).orElse(null);
+        if (question == null) {
+            return null;
+        }
+        List<VocabularyListItem> items = itemRepository.findByVocabularyListIdOrderByDisplayOrderAscCreatedAtAsc(listId);
+        for (VocabularyListItem it : items) {
+            if (question.getSense() != null && it.getSelectedSenseIds() != null
+                    && it.getSelectedSenseIds().contains(question.getSense().getId())) {
+                return it;
+            }
+            if (question.getIdiom() != null && it.getSelectedIdiomIds() != null
+                    && it.getSelectedIdiomIds().contains(question.getIdiom().getId())) {
+                return it;
+            }
+            if (question.getPhrasalVerb() != null && it.getSelectedPhrasalVerbIds() != null
+                    && it.getSelectedPhrasalVerbIds().contains(question.getPhrasalVerb().getId())) {
+                return it;
+            }
+            if (question.getVocabulary() != null && it.getVocabulary() != null
+                    && question.getVocabulary().getId().equals(it.getVocabulary().getId())) {
+                return it;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Loads a {@link VocabularyList} and verifies read access for the user via ownership, visibility,
+     * share token, or explicit sharing entry.
+     *
+     * @param user       authenticated user
+     * @param listId     list UUID
+     * @param shareToken optional share token
+     * @return accessible {@link VocabularyList}
+     */
+    private VocabularyList findAccessibleList(User user, UUID listId, @Nullable String shareToken) {
         VocabularyList list = listRepository.findById(listId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Danh sách không tồn tại"));
 
@@ -685,8 +1042,9 @@ public class CustomVocabularyListService {
         if (list.getVisibility() == VocabularyListVisibility.PUBLIC) {
             return list;
         }
-        if ((list.getVisibility() == VocabularyListVisibility.SHARED_LINK || list.getVisibility() == VocabularyListVisibility.PUBLIC)
-                && shareToken != null && !shareToken.isBlank() && shareToken.equals(list.getShareToken())) {
+        if (list.getVisibility() == VocabularyListVisibility.SHARED_LINK
+                && StringUtils.isNotBlank(shareToken)
+                && shareToken.equals(list.getShareToken())) {
             return list;
         }
         if (shareRepository.existsByVocabularyListIdAndSharedWithUserId(listId, user.getId())) {
@@ -696,6 +1054,13 @@ public class CustomVocabularyListService {
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập danh sách từ vựng này");
     }
 
+    /**
+     * Loads a {@link VocabularyList} and enforces strict owner authorization.
+     *
+     * @param user   authenticated user
+     * @param listId list UUID
+     * @return owned {@link VocabularyList}
+     */
     private VocabularyList requireOwnedList(User user, UUID listId) {
         VocabularyList list = listRepository.findById(listId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Danh sách không tồn tại"));
@@ -705,16 +1070,34 @@ public class CustomVocabularyListService {
         return list;
     }
 
-    private static void requireUser(User user) {
+    /**
+     * Validates that the authenticated user principal and ID are present.
+     *
+     * @param user authenticated user principal
+     */
+    private static void requireUser(@Nullable User user) {
         if (user == null || user.getId() == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Yêu cầu đăng nhập");
         }
     }
 
+    /**
+     * Generates a random URL-safe share token prefixed with {@link #SHARE_TOKEN_PREFIX}.
+     *
+     * @return generated share token
+     */
     private static String generateShareToken() {
-        return "pt_" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
+        return SHARE_TOKEN_PREFIX + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
     }
 
+    /**
+     * Maps a {@link VocabularyList} and precomputed item count to a summary DTO.
+     *
+     * @param list        vocabulary list entity
+     * @param currentUser authenticated user
+     * @param wordCount   precomputed item count
+     * @return {@link VocabularyListSummaryDto}
+     */
     private VocabularyListSummaryDto toSummaryDto(VocabularyList list, User currentUser, int wordCount) {
         boolean isOwner = list.getOwner() != null && currentUser.getId().equals(list.getOwner().getId());
         return new VocabularyListSummaryDto(
@@ -733,11 +1116,18 @@ public class CustomVocabularyListService {
         );
     }
 
-    private VocabularyListItemDto toItemDto(VocabularyListItem item, UserVocabularyListProgress progress) {
-        return toItemDto(item, progress, Collections.emptyMap(), false);
-    }
-
-    private VocabularyListItemDto toItemDto(VocabularyListItem item, UserVocabularyListProgress progress, Map<UUID, Long> mcqCounts, boolean countsPreloaded) {
+    /**
+     * Maps a {@link VocabularyListItem}, learner progress, and preloaded MCQ counts into a rich DTO.
+     *
+     * @param item      list item entity
+     * @param progress  optional learner progress record
+     * @param mcqCounts preloaded question counts keyed by sense/idiom/phrasal verb ID
+     * @return mapped {@link VocabularyListItemDto}
+     */
+    private VocabularyListItemDto toItemDto(
+            VocabularyListItem item,
+            @Nullable UserVocabularyListProgress progress,
+            Map<UUID, Long> mcqCounts) {
         Vocabulary vocab = item.getVocabulary();
         List<VocabularyListItemDto.SenseOptionDto> senses = new ArrayList<>();
         List<VocabularyListItemDto.PhraseOptionDto> idioms = new ArrayList<>();
@@ -745,79 +1135,198 @@ public class CustomVocabularyListService {
 
         if (vocab != null) {
             for (VocabularySense s : vocab.getSenses()) {
-                long qCount = s.getId() != null ? mcqCounts.getOrDefault(s.getId(), countsPreloaded ? 0L : mcqRepository.countBySenseId(s.getId())) : 0L;
-                senses.add(new VocabularyListItemDto.SenseOptionDto(
-                        s.getId(),
-                        s.getPartOfSpeech(),
-                        s.getCefrLevel(),
-                        s.getDefinitionEn(),
-                        s.getDefinitionVn(),
-                        s.getExampleEn(),
-                        s.getExampleVn(),
-                        s.getSynonyms() != null ? s.getSynonyms().stream().map(SenseSynonym::getSynonymWord).toList() : List.of(),
-                        s.getAntonyms() != null ? s.getAntonyms().stream().map(SenseAntonym::getAntonymWord).toList() : List.of(),
-                        s.getCollocations() != null ? s.getCollocations().stream().map(SenseCollocation::getCollocationWord).toList() : List.of(),
-                        s.getTopic() != null ? s.getTopic().getName() : null,
-                        s.getDataSource() != null ? s.getDataSource().name() : "IMPORT_JSON",
-                        qCount
-                ));
+                senses.add(toSenseOptionDto(s, mcqCounts));
             }
             for (Idiom idm : vocab.getIdioms()) {
-                long qCount = idm.getId() != null ? mcqCounts.getOrDefault(idm.getId(), countsPreloaded ? 0L : mcqRepository.countByIdiomId(idm.getId())) : 0L;
-                idioms.add(new VocabularyListItemDto.PhraseOptionDto(
-                        idm.getId(),
-                        idm.getPhrase(),
-                        idm.getDefinition(),
-                        idm.getDefinitionVn(),
-                        idm.getExample(),
-                        idm.getExampleVn(),
-                        idm.getDataSource() != null ? idm.getDataSource().name() : "IMPORT_JSON",
-                        qCount
-                ));
+                long qCount = idm.getId() != null ? mcqCounts.getOrDefault(idm.getId(), 0L) : 0L;
+                idioms.add(VocabularyListItemDto.PhraseOptionDto.builder()
+                        .id(idm.getId())
+                        .phrase(idm.getPhrase())
+                        .definitionEn(idm.getDefinition())
+                        .definitionVn(idm.getDefinitionVn())
+                        .exampleEn(idm.getExample())
+                        .exampleVn(idm.getExampleVn())
+                        .dataSource(idm.getDataSource() != null ? idm.getDataSource().name() : DEFAULT_DATA_SOURCE)
+                        .questionCount(qCount)
+                        .recommended(Boolean.TRUE.equals(idm.getIsRecommended()))
+                        .usageContextVn(idm.getUsageContextVn())
+                        .build());
             }
             for (PhrasalVerb pv : vocab.getPhrasalVerbs()) {
-                long qCount = pv.getId() != null ? mcqCounts.getOrDefault(pv.getId(), countsPreloaded ? 0L : mcqRepository.countByPhrasalVerbId(pv.getId())) : 0L;
-                pvs.add(new VocabularyListItemDto.PhraseOptionDto(
-                        pv.getId(),
-                        pv.getPhrase(),
-                        pv.getDefinition(),
-                        pv.getDefinitionVn(),
-                        pv.getExample(),
-                        pv.getExampleVn(),
-                        pv.getDataSource() != null ? pv.getDataSource().name() : "IMPORT_JSON",
-                        qCount
-                ));
+                long qCount = pv.getId() != null ? mcqCounts.getOrDefault(pv.getId(), 0L) : 0L;
+                pvs.add(VocabularyListItemDto.PhraseOptionDto.builder()
+                        .id(pv.getId())
+                        .phrase(pv.getPhrase())
+                        .definitionEn(pv.getDefinition())
+                        .definitionVn(pv.getDefinitionVn())
+                        .exampleEn(pv.getExample())
+                        .exampleVn(pv.getExampleVn())
+                        .dataSource(pv.getDataSource() != null ? pv.getDataSource().name() : DEFAULT_DATA_SOURCE)
+                        .questionCount(qCount)
+                        .recommended(Boolean.TRUE.equals(pv.getIsRecommended()))
+                        .usageContextVn(pv.getUsageContextVn())
+                        .build());
             }
         }
 
-        return new VocabularyListItemDto(
-                item.getId(),
-                vocab != null ? vocab.getId() : null,
-                item.getRawWord(),
-                item.getNormalizedWord(),
-                vocab != null ? vocab.getCommonMeaningVn() : null,
-                vocab != null && vocab.getDataSource() != null ? vocab.getDataSource().name() : null,
-                item.getSourceOption(),
-                item.getCrawlStatus().name(),
-                item.getCrawlErrorMessage(),
-                item.getUserNote(),
-                item.getSelectedSenseIds(),
-                item.getSelectedIdiomIds(),
-                item.getSelectedPhrasalVerbIds(),
-                senses,
-                idioms,
-                pvs,
-                progress != null ? progress.getMasteryLevel() : "NEW",
-                progress != null ? progress.getCorrectCount() : 0,
-                progress != null ? progress.getWrongCount() : 0
-        );
+        String phoneticUk = null;
+        String phoneticUs = null;
+        String audioUkUrl = null;
+        String audioUsUrl = null;
+        if (vocab != null) {
+            if (vocab.getPronunciations() != null) {
+                for (VocabularyPronunciation p : vocab.getPronunciations()) {
+                    if (p.getAccent() == null) {
+                        continue;
+                    }
+                    String accent = p.getAccent().trim().toUpperCase(Locale.ROOT);
+                    if (ACCENT_UK.equals(accent) || "GB".equals(accent)
+                            || "EN-GB".equals(accent) || "EN_GB".equals(accent)) {
+                        if (phoneticUk == null && StringUtils.isNotBlank(p.getIpa())) {
+                            phoneticUk = p.getIpa().trim();
+                        }
+                        if (audioUkUrl == null) {
+                            audioUkUrl = resolveAudioUrl(vocab.getWord(), ACCENT_UK, p.getAudioUrl());
+                        }
+                    } else if (ACCENT_US.equals(accent) || "EN-US".equals(accent) || "EN_US".equals(accent)) {
+                        if (phoneticUs == null && StringUtils.isNotBlank(p.getIpa())) {
+                            phoneticUs = p.getIpa().trim();
+                        }
+                        if (audioUsUrl == null) {
+                            audioUsUrl = resolveAudioUrl(vocab.getWord(), ACCENT_US, p.getAudioUrl());
+                        }
+                    }
+                }
+            }
+            if (StringUtils.isNotBlank(vocab.getWord())) {
+                if (audioUkUrl == null) {
+                    audioUkUrl = resolveAudioUrl(vocab.getWord(), ACCENT_UK, null);
+                }
+                if (audioUsUrl == null) {
+                    audioUsUrl = resolveAudioUrl(vocab.getWord(), ACCENT_US, null);
+                }
+            }
+        }
+
+        return VocabularyListItemDto.builder()
+                .id(item.getId())
+                .vocabularyId(vocab != null ? vocab.getId() : null)
+                .rawWord(item.getRawWord())
+                .normalizedWord(item.getNormalizedWord())
+                .commonMeaningVn(vocab != null ? vocab.getCommonMeaningVn() : null)
+                .dataSource(vocab != null && vocab.getDataSource() != null ? vocab.getDataSource().name() : null)
+                .sourceOption(item.getSourceOption())
+                .crawlStatus(item.getCrawlStatus().name())
+                .crawlErrorMessage(item.getCrawlErrorMessage())
+                .userNote(item.getUserNote())
+                .selectedSenseIds(item.getSelectedSenseIds())
+                .selectedIdiomIds(item.getSelectedIdiomIds())
+                .selectedPhrasalVerbIds(item.getSelectedPhrasalVerbIds())
+                .availableSenses(senses)
+                .availableIdioms(idioms)
+                .availablePhrasalVerbs(pvs)
+                .masteryLevel(progress != null ? progress.getMasteryLevel() : MASTERY_NEW)
+                .correctCount(progress != null ? progress.getCorrectCount() : 0)
+                .wrongCount(progress != null ? progress.getWrongCount() : 0)
+                .phoneticUk(phoneticUk)
+                .phoneticUs(phoneticUs)
+                .audioUkUrl(audioUkUrl)
+                .audioUsUrl(audioUsUrl)
+                .build();
     }
 
+    /**
+     * Maps a {@link VocabularySense} and preloaded MCQ count into a {@link VocabularyListItemDto.SenseOptionDto}.
+     *
+     * @param s         vocabulary sense entity
+     * @param mcqCounts preloaded question counts
+     * @return mapped sense option DTO
+     */
+    private VocabularyListItemDto.SenseOptionDto toSenseOptionDto(VocabularySense s, Map<UUID, Long> mcqCounts) {
+        long qCount = s.getId() != null ? mcqCounts.getOrDefault(s.getId(), 0L) : 0L;
+        List<VocabularyListItemDto.ExampleItemDto> extraExamples = s.getExtraExamples() != null
+                ? s.getExtraExamples().stream()
+                        .filter(Objects::nonNull)
+                        .map(ex -> new VocabularyListItemDto.ExampleItemDto(ex.get("en"), ex.get("vn")))
+                        .filter(ex -> StringUtils.isNotBlank(ex.en()))
+                        .toList()
+                : List.of();
+        List<VocabularyListItemDto.CollocationItemDto> collocationItems = s.getCollocations() != null
+                ? s.getCollocations().stream()
+                        .map(col -> new VocabularyListItemDto.CollocationItemDto(
+                                col.getCollocationWord(), col.getCollocationVn()))
+                        .toList()
+                : List.of();
+        List<VocabularyListItemDto.RelatedWordItemDto> synonymItems = s.getSynonyms() != null
+                ? s.getSynonyms().stream()
+                        .map(syn -> new VocabularyListItemDto.RelatedWordItemDto(
+                                syn.getSynonymWord(), syn.getSynonymVn()))
+                        .toList()
+                : List.of();
+        List<VocabularyListItemDto.RelatedWordItemDto> antonymItems = s.getAntonyms() != null
+                ? s.getAntonyms().stream()
+                        .map(ant -> new VocabularyListItemDto.RelatedWordItemDto(
+                                ant.getAntonymWord(), ant.getAntonymVn()))
+                        .toList()
+                : List.of();
+
+        return VocabularyListItemDto.SenseOptionDto.builder()
+                .id(s.getId())
+                .partOfSpeech(s.getPartOfSpeech())
+                .cefrLevel(s.getCefrLevel())
+                .definitionEn(s.getDefinitionEn())
+                .definitionVn(s.getDefinitionVn())
+                .exampleEn(s.getExampleEn())
+                .exampleVn(s.getExampleVn())
+                .synonyms(s.getSynonyms() != null
+                        ? s.getSynonyms().stream().map(SenseSynonym::getSynonymWord).toList()
+                        : List.of())
+                .antonyms(s.getAntonyms() != null
+                        ? s.getAntonyms().stream().map(SenseAntonym::getAntonymWord).toList()
+                        : List.of())
+                .collocations(s.getCollocations() != null
+                        ? s.getCollocations().stream().map(SenseCollocation::getCollocationWord).toList()
+                        : List.of())
+                .topic(s.getTopic() != null ? s.getTopic().getName() : null)
+                .dataSource(s.getDataSource() != null ? s.getDataSource().name() : DEFAULT_DATA_SOURCE)
+                .questionCount(qCount)
+                .recommended(Boolean.TRUE.equals(s.getIsRecommended()))
+                .usageContextVn(s.getUsageContextVn())
+                .examples(extraExamples)
+                .collocationItems(collocationItems)
+                .synonymItems(synonymItems)
+                .antonymItems(antonymItems)
+                .build();
+    }
+
+    /**
+     * Resolves a safe pronunciation audio URL, delegating to {@link WritingTtsService} when configured.
+     *
+     * @param word           target word
+     * @param accent         pronunciation accent
+     * @param storedAudioUrl stored external audio URL
+     * @return resolved safe audio URL or {@code null}
+     */
+    @Nullable
+    private String resolveAudioUrl(String word, String accent, @Nullable String storedAudioUrl) {
+        if (writingTtsService != null) {
+            return writingTtsService.resolvePronunciationAudioUrl(word, accent, storedAudioUrl);
+        }
+        return WritingTtsService.isBlockedExternalAudioUrl(storedAudioUrl) ? null : storedAudioUrl;
+    }
+
+    /**
+     * Maps a {@link GrammarMultipleChoiceQuestion} entity into a practice question DTO.
+     *
+     * @param q MCQ entity
+     * @return mapped practice question DTO
+     */
     private CustomListPracticeQuestionDto toPracticeQuestionDto(GrammarMultipleChoiceQuestion q) {
         List<String> options = List.of();
         try {
             options = objectMapper.readValue(q.getOptionsJson(), new TypeReference<List<String>>() {});
         } catch (Exception ignored) {
+            // Fall back to empty options list when stored JSON is malformed
         }
         return new CustomListPracticeQuestionDto(
                 q.getId(),
@@ -826,9 +1335,9 @@ public class CustomVocabularyListService {
                 q.getIdiom() != null ? q.getIdiom().getId() : null,
                 q.getPhrasalVerb() != null ? q.getPhrasalVerb().getId() : null,
                 q.getVocabulary() != null ? q.getVocabulary().getWord() : "",
-                q.getQuestionCategory() != null ? q.getQuestionCategory().name() : "GRAMMAR_PATTERN",
+                q.getQuestionCategory() != null ? q.getQuestionCategory().name() : DEFAULT_QUESTION_CATEGORY,
                 q.getGrammarTopic(),
-                q.getGenerationSource() != null ? q.getGenerationSource().name() : "PIPELINE_BATCH",
+                q.getGenerationSource() != null ? q.getGenerationSource().name() : DEFAULT_GENERATION_SOURCE,
                 q.getDifficulty(),
                 q.getQuestionText(),
                 options,
@@ -840,4 +1349,3 @@ public class CustomVocabularyListService {
         );
     }
 }
-

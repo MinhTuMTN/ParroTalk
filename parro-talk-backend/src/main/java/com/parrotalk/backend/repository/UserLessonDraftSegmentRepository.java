@@ -134,4 +134,22 @@ public interface UserLessonDraftSegmentRepository
             UUID userId,
             UUID lessonId,
             DictationMode mode);
+
+    /**
+     * Find all draft segments belonging to a lesson across all users and modes.
+     *
+     * @param lessonId Lesson id
+     * @return List of draft segments
+     */
+    @Query("select u from UserLessonDraftSegment u where u.id.lessonId = :lessonId")
+    List<UserLessonDraftSegment> findAllByLessonId(UUID lessonId);
+
+    /**
+     * Delete all draft segments belonging to a lesson across all users and modes.
+     *
+     * @param lessonId Lesson id
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from UserLessonDraftSegment u where u.id.lessonId = :lessonId")
+    void deleteAllByLessonId(UUID lessonId);
 }

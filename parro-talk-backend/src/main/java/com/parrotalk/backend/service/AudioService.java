@@ -2,10 +2,12 @@ package com.parrotalk.backend.service;
 
 import com.parrotalk.backend.entity.User;
 import com.parrotalk.backend.util.YoutubeUtil;
+import com.parrotalk.backend.constant.CacheNames;
 import com.parrotalk.backend.constant.LessonStatus;
 import com.parrotalk.backend.entity.Lesson;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.DigestUtils;
@@ -124,25 +126,25 @@ public class AudioService {
     }
 
     /**
-     * Retry lesson.
+     * Retry lesson transcription without deleting existing segments upfront.
+     * Existing segments are soft-deleted and user progress is migrated atomically
+     * once the new transcription result arrives.
      * 
      * @param lessonId Lesson id
      * @return Lesson
      */
     @Transactional
+    @CacheEvict(value = CacheNames.LESSON_DETAIL_CACHE, key = "#lessonId")
     public Lesson retryLesson(UUID lessonId) {
         // Find lesson by id
         Lesson lesson = lessonService.findById(lessonId)
                 .orElseThrow(() -> new RuntimeException("Lesson not found"));
 
-        // Update lesson status to PENDING
+        // Update lesson status to PENDING (keep existing segments intact until new ones arrive)
         lesson.setStatus(LessonStatus.PENDING);
         lesson.setProgress(0);
-        lesson.setCurrentStep("Uploading");
+        lesson.setCurrentStep("Retrying transcription...");
         lessonService.save(lesson);
-
-        // Delete all relative TransactionSegment
-        transcriptionSegmentService.deleteByLessonId(lessonId);
 
         // Send task to RabbitMQ
         audioTaskProducer.sendTranscriptionTask(lesson.getId(), lesson.getFileUrl());

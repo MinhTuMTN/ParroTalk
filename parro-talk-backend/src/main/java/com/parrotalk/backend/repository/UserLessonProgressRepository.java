@@ -97,4 +97,13 @@ public interface UserLessonProgressRepository
     List<UserLessonProgress> findByUserIdAndLessonIdIn(
             @Param("userId") UUID userId,
             @Param("lessonIds") Collection<UUID> lessonIds);
+
+    /**
+     * Find all user progress rows for a lesson across all dictation modes.
+     *
+     * @param lessonId Lesson id
+     * @return List of user lesson progress rows
+     */
+    @Query("SELECT ulp FROM UserLessonProgress ulp WHERE ulp.id.lessonId = :lessonId")
+    List<UserLessonProgress> findAllByLessonId(@Param("lessonId") UUID lessonId);
 }

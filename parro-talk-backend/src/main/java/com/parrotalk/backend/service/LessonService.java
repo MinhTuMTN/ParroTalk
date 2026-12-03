@@ -259,6 +259,7 @@ public class LessonService {
      * @param totalSegments Total segments
      */
     @Transactional
+    @CacheEvict(value = CacheNames.LESSON_DETAIL_CACHE, key = "#lesson.id")
     public void updateProgress(Lesson lesson, int progress, String step, LessonStatus status, int totalSegments) {
         lesson.setStatus(status);
         if (LessonStatus.DONE.equals(status) && lesson.getOwnerId() == null) {

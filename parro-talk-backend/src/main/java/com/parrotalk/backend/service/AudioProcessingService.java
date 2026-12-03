@@ -131,6 +131,6 @@ public class AudioProcessingService {
             segments.get(i).setBlanksJson(segmentBlanksCodec.serialize(payloads.get(i)));
         }
 
-        return segmentService.saveAllTranscriptionSegment(segments);
+        return segmentService.replaceLessonSegmentsAndMigrateProgress(lesson, segments);
     }
 }

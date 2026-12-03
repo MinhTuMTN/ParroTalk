@@ -19,7 +19,9 @@ import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -31,13 +33,29 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * REST controller for managing user custom vocabulary lists, item selections, sharing, cloning,
+ * AI question generation, and practice progress tracking.
+ *
+ * @author MinhTuMTN
+ */
 @RestController
 @RequestMapping("/api/vocabulary/lists")
 @RequiredArgsConstructor
+@Validated
+@PreAuthorize("isAuthenticated()")
 public class CustomVocabularyListController {
 
+    /** Custom vocabulary list service */
     private final CustomVocabularyListService listService;
 
+    /**
+     * Creates a new custom vocabulary list for the authenticated user.
+     *
+     * @param user    authenticated user
+     * @param request list creation payload
+     * @return created list summary wrapped in {@link ApiResponse}
+     */
     @PostMapping
     public ResponseEntity<ApiResponse<VocabularyListSummaryDto>> createList(
             @AuthenticationPrincipal User user,
@@ -47,6 +65,12 @@ public class CustomVocabularyListController {
                 .build());
     }
 
+    /**
+     * Retrieves lists owned by or shared with the authenticated user.
+     *
+     * @param user authenticated user
+     * @return map containing {@code myLists} and {@code sharedWithMe}
+     */
     @GetMapping
     public ResponseEntity<ApiResponse<Map<String, List<VocabularyListSummaryDto>>>> getLists(
             @AuthenticationPrincipal User user) {
@@ -55,6 +79,12 @@ public class CustomVocabularyListController {
                 .build());
     }
 
+    /**
+     * Searches dictionary words matching the given prefix for adding to a custom list.
+     *
+     * @param query search prefix
+     * @return matching vocabulary item DTOs
+     */
     @GetMapping("/search-words")
     public ResponseEntity<ApiResponse<List<VocabularyListItemDto>>> searchWords(
             @RequestParam("q") String query) {
@@ -63,6 +93,14 @@ public class CustomVocabularyListController {
                 .build());
     }
 
+    /**
+     * Retrieves detailed information for an accessible vocabulary list.
+     *
+     * @param user       authenticated user
+     * @param listId     list UUID
+     * @param shareToken optional share token
+     * @return detailed vocabulary list DTO
+     */
     @GetMapping("/{listId}")
     public ResponseEntity<ApiResponse<VocabularyListDetailDto>> getListDetail(
             @AuthenticationPrincipal User user,
@@ -73,6 +111,14 @@ public class CustomVocabularyListController {
                 .build());
     }
 
+    /**
+     * Adds one or more words to an owned vocabulary list.
+     *
+     * @param user    authenticated owner
+     * @param listId  list UUID
+     * @param request words addition payload
+     * @return added or updated list item DTOs
+     */
     @PostMapping("/{listId}/items")
     public ResponseEntity<ApiResponse<List<VocabularyListItemDto>>> addWords(
             @AuthenticationPrincipal User user,
@@ -83,6 +129,15 @@ public class CustomVocabularyListController {
                 .build());
     }
 
+    /**
+     * Updates selected senses, idioms, phrasal verbs, and notes for a list item via PUT.
+     *
+     * @param user    authenticated owner
+     * @param listId  list UUID
+     * @param itemId  item UUID
+     * @param request selection update payload
+     * @return updated list item DTO
+     */
     @PutMapping("/{listId}/items/{itemId}/selections")
     public ResponseEntity<ApiResponse<VocabularyListItemDto>> updateItemSelections(
             @AuthenticationPrincipal User user,
@@ -94,6 +149,15 @@ public class CustomVocabularyListController {
                 .build());
     }
 
+    /**
+     * Updates selected senses, idioms, phrasal verbs, and notes for a list item via PATCH.
+     *
+     * @param user    authenticated owner
+     * @param listId  list UUID
+     * @param itemId  item UUID
+     * @param request selection update payload
+     * @return updated list item DTO
+     */
     @PatchMapping("/{listId}/items/{itemId}")
     public ResponseEntity<ApiResponse<VocabularyListItemDto>> patchItemSelections(
             @AuthenticationPrincipal User user,
@@ -105,6 +169,14 @@ public class CustomVocabularyListController {
                 .build());
     }
 
+    /**
+     * Deletes an item from an owned vocabulary list.
+     *
+     * @param user   authenticated owner
+     * @param listId list UUID
+     * @param itemId item UUID
+     * @return empty success response
+     */
     @DeleteMapping("/{listId}/items/{itemId}")
     public ResponseEntity<ApiResponse<Void>> deleteItem(
             @AuthenticationPrincipal User user,
@@ -114,6 +186,14 @@ public class CustomVocabularyListController {
         return ResponseEntity.ok(ApiResponse.<Void>builder().build());
     }
 
+    /**
+     * Shares a vocabulary list via shareable link or direct user invitation.
+     *
+     * @param user    authenticated owner
+     * @param listId  list UUID
+     * @param request share options payload
+     * @return sharing metadata map
+     */
     @PostMapping("/{listId}/share")
     public ResponseEntity<ApiResponse<Map<String, Object>>> shareList(
             @AuthenticationPrincipal User user,
@@ -124,6 +204,14 @@ public class CustomVocabularyListController {
                 .build());
     }
 
+    /**
+     * Clones an accessible vocabulary list into a private list owned by the caller.
+     *
+     * @param user       authenticated user
+     * @param listId     source list UUID
+     * @param shareToken optional share token
+     * @return cloned list detail DTO
+     */
     @PostMapping("/{listId}/clone")
     public ResponseEntity<ApiResponse<VocabularyListDetailDto>> cloneList(
             @AuthenticationPrincipal User user,
@@ -134,6 +222,13 @@ public class CustomVocabularyListController {
                 .build());
     }
 
+    /**
+     * Marks a list finalized and triggers asynchronous batch AI question generation.
+     *
+     * @param user   authenticated owner
+     * @param listId list UUID
+     * @return async generation status map
+     */
     @PostMapping("/{listId}/finalize")
     public ResponseEntity<ApiResponse<Map<String, Object>>> finalizeList(
             @AuthenticationPrincipal User user,
@@ -143,6 +238,14 @@ public class CustomVocabularyListController {
                 .build());
     }
 
+    /**
+     * Synchronously generates additional AI practice questions for a list or specific target item.
+     *
+     * @param user    authenticated owner
+     * @param listId  list UUID
+     * @param request generation parameters
+     * @return generation result summary map
+     */
     @PostMapping("/{listId}/generate-more-questions")
     public ResponseEntity<ApiResponse<Map<String, Object>>> generateMoreQuestions(
             @AuthenticationPrincipal User user,
@@ -153,6 +256,14 @@ public class CustomVocabularyListController {
                 .build());
     }
 
+    /**
+     * Legacy alias returning only the generated question count integer.
+     *
+     * @param user    authenticated owner
+     * @param listId  list UUID
+     * @param request generation parameters
+     * @return count of generated questions
+     */
     @PostMapping("/{listId}/generate-more")
     public ResponseEntity<ApiResponse<Integer>> generateMoreAlias(
             @AuthenticationPrincipal User user,
@@ -165,6 +276,16 @@ public class CustomVocabularyListController {
                 .build());
     }
 
+    /**
+     * Retrieves practice questions for a list, optionally filtered by category.
+     *
+     * @param user       authenticated user
+     * @param listId     list UUID
+     * @param shareToken optional share token
+     * @param category   optional category filter
+     * @param limit      maximum number of questions
+     * @return randomized practice question DTOs
+     */
     @GetMapping("/{listId}/practice/questions")
     public ResponseEntity<ApiResponse<List<CustomListPracticeQuestionDto>>> getPracticeQuestions(
             @AuthenticationPrincipal User user,
@@ -177,6 +298,15 @@ public class CustomVocabularyListController {
                 .build());
     }
 
+    /**
+     * Retrieves multiple-choice practice questions for a list without category filtering.
+     *
+     * @param user       authenticated user
+     * @param listId     list UUID
+     * @param shareToken optional share token
+     * @param limit      maximum number of questions
+     * @return randomized practice question DTOs
+     */
     @GetMapping("/{listId}/practice/multiple-choice")
     public ResponseEntity<ApiResponse<List<CustomListPracticeQuestionDto>>> getPracticeQuestionsMcq(
             @AuthenticationPrincipal User user,
@@ -188,6 +318,15 @@ public class CustomVocabularyListController {
                 .build());
     }
 
+    /**
+     * Records a learner's answer submission and updates mastery progress.
+     *
+     * @param user       authenticated learner
+     * @param listId     list UUID
+     * @param shareToken optional share token
+     * @param request    answer submission payload
+     * @return empty success response
+     */
     @PostMapping("/{listId}/practice/answer")
     public ResponseEntity<ApiResponse<Void>> recordAnswer(
             @AuthenticationPrincipal User user,
@@ -198,4 +337,3 @@ public class CustomVocabularyListController {
         return ResponseEntity.ok(ApiResponse.<Void>builder().build());
     }
 }
-

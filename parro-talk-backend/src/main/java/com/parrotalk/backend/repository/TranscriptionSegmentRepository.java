@@ -3,9 +3,11 @@ package com.parrotalk.backend.repository;
 import com.parrotalk.backend.dto.SegmentSubmissionProjection;
 import com.parrotalk.backend.entity.TranscriptionSegment;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -73,4 +75,15 @@ public interface TranscriptionSegmentRepository extends JpaRepository<Transcript
      * @param lessonId Lesson id
      */
     void deleteByLessonId(UUID lessonId);
+
+    /**
+     * Soft-delete transcription segments by IDs so historical FK references
+     * (answer details, reports, vocabulary occurrences) remain intact.
+     *
+     * @param ids Segment IDs to soft-delete
+     * @return Number of updated rows
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE TranscriptionSegment ts SET ts.isDeleted = true, ts.updatedAt = CURRENT_TIMESTAMP WHERE ts.id IN :ids")
+    int softDeleteByIdIn(@Param("ids") Collection<UUID> ids);
 }

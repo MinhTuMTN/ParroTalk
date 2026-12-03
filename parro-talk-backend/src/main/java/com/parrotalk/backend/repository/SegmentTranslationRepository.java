@@ -48,6 +48,8 @@ public interface SegmentTranslationRepository extends JpaRepository<SegmentTrans
 
     void deleteBySegmentIdInAndTargetLanguage(Collection<UUID> segmentIds, String targetLanguage);
 
+    void deleteBySegmentIdIn(Collection<UUID> segmentIds);
+
     void deleteBySegmentLessonId(UUID lessonId);
 
     long countBySegmentLessonIdAndTargetLanguage(UUID lessonId, String targetLanguage);

@@ -33,5 +33,7 @@ DATAMUSE_API_URL = os.getenv("DATAMUSE_API_URL", "https://api.datamuse.com/words
 DATAMUSE_TIMEOUT_SECONDS = float(os.getenv("DATAMUSE_TIMEOUT_SECONDS", "3.0"))
 
 HTTP_TIMEOUT_SECONDS = float(os.getenv("HTTP_TIMEOUT_SECONDS", "12.0"))
+CRAWL_JOB_TIMEOUT_SECONDS = float(os.getenv("CRAWL_JOB_TIMEOUT_SECONDS", "30.0"))
+MW_RETRY_ATTEMPTS = int(os.getenv("MW_RETRY_ATTEMPTS", "1"))
 PORT = int(os.getenv("PORT", "8002"))
 

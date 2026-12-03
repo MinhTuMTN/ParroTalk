@@ -2,6 +2,7 @@ package com.parrotalk.backend.config;
 
 import com.parrotalk.backend.security.JwtAuthenticationEntryPoint;
 import com.parrotalk.backend.security.JwtAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import java.util.Arrays;
 import org.apache.commons.lang3.StringUtils;
@@ -49,10 +50,13 @@ public class SecurityConfig {
     /** Jwt authentication entry point */
     private final JwtAuthenticationEntryPoint authEntryPoint;
 
+    /** OAuth2 user service for OIDC login */
     private final CustomOAuth2UserService customOAuth2UserService;
 
+    /** OAuth2 authentication success handler */
     private final OAuth2AuthenticationSuccessHandler oauth2AuthenticationSuccessHandler;
 
+    /** OAuth2 authentication failure handler */
     private final OAuth2AuthenticationFailureHandler oauth2AuthenticationFailureHandler;
 
     /**
@@ -89,6 +93,10 @@ public class SecurityConfig {
 
     /**
      * Security filter chain for JWT-protected application endpoints.
+     *
+     * @param http the {@link HttpSecurity} to configure
+     * @return the {@link SecurityFilterChain} for API routes
+     * @throws Exception if an error occurs
      */
     @Bean
     @Order(2)
@@ -107,6 +115,7 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authEntryPoint))
                 // Authorize HTTP requests
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers("/api/auth/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/writing/tts").permitAll()
                         .requestMatchers(trimmedPublicEndpoints).permitAll()

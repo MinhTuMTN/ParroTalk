@@ -11,7 +11,24 @@ import com.parrotalk.backend.service.TtsPrewarmService;
 import com.parrotalk.backend.service.WritingAssistantService;
 import com.parrotalk.backend.service.WritingTtsService;
 import jakarta.validation.Valid;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.nio.channels.Channels;
+import java.nio.channels.SeekableByteChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.AbstractResource;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
@@ -22,6 +39,7 @@ import org.springframework.http.HttpRange;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,52 +52,61 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.io.FilterInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.channels.Channels;
-import java.nio.channels.SeekableByteChannel;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
 /**
  * REST Controller for the AI Writing Assistant feature.
+ *
+ * @author MinhTuMTN
  */
 @RestController
 @RequestMapping("/api/writing")
 @RequiredArgsConstructor
 public class WritingAssistantController {
 
+    /** Content-Type header for synthesized MP3 audio responses */
+    private static final MediaType AUDIO_MPEG_MEDIA_TYPE = MediaType.parseMediaType("audio/mpeg");
+
+    /** Cache-Control header applied to immutable TTS audio files */
+    private static final String TTS_CACHE_CONTROL = "public, max-age=604800, immutable";
+
+    /** Writing assistant orchestration service */
     private final WritingAssistantService writingService;
+
+    /** Edge-TTS synthesis and cache lookup service */
     private final WritingTtsService writingTtsService;
+
+    /** Optional background prewarm service */
     private TtsPrewarmService ttsPrewarmService;
+
+    /** Whether synchronous local TTS synthesis is allowed on cache miss */
     private boolean localFallbackEnabled = false;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    /**
+     * Injects the optional {@link TtsPrewarmService} bean.
+     *
+     * @param ttsPrewarmService TTS prewarm service
+     */
+    @Autowired(required = false)
     void setTtsPrewarmService(TtsPrewarmService ttsPrewarmService) {
         this.ttsPrewarmService = ttsPrewarmService;
     }
 
-    @org.springframework.beans.factory.annotation.Value("${app.tts.local-fallback-enabled:false}")
+    /**
+     * Configures whether cache-miss TTS requests synthesize synchronously locally.
+     *
+     * @param localFallbackEnabled flag enabling local synthesis fallback
+     */
+    @Value("${app.tts.local-fallback-enabled:false}")
     void setLocalFallbackEnabled(boolean localFallbackEnabled) {
         this.localFallbackEnabled = localFallbackEnabled;
     }
 
-    private User getCurrentUser() {
-        var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof User u && u.getId() != null) {
-            return u;
-        }
-        return null;
-    }
-
+    /**
+     * Analyzes an English/Vietnamese writing prompt and saves a new session (or returns cached session).
+     *
+     * @param request writing analysis request payload
+     * @return analyzed writing session DTO
+     */
+    @PreAuthorize("isAuthenticated()")
     @PostMapping("/analyze")
     public ResponseEntity<ApiResponse<WritingSessionResponseDto>> analyze(
             @Valid @RequestBody WritingAnalyzeRequestDto request) {
@@ -91,6 +118,14 @@ public class WritingAssistantController {
                 .build());
     }
 
+    /**
+     * Lists paginated writing sessions belonging to the authenticated user.
+     *
+     * @param page zero-based page index
+     * @param size page size
+     * @return paginated writing session summaries
+     */
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/sessions")
     public ResponseEntity<ApiResponse<PageResponse<WritingSessionSummaryDto>>> getSessions(
             @RequestParam(defaultValue = "0") int page,
@@ -103,6 +138,13 @@ public class WritingAssistantController {
                 .build());
     }
 
+    /**
+     * Fetches full details of an owned writing session.
+     *
+     * @param sessionId session UUID
+     * @return full writing session DTO
+     */
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/sessions/{sessionId}")
     public ResponseEntity<ApiResponse<WritingSessionResponseDto>> getSessionDetail(
             @PathVariable UUID sessionId) {
@@ -114,6 +156,14 @@ public class WritingAssistantController {
                 .build());
     }
 
+    /**
+     * Saves and validates the learner's updated draft for a writing session.
+     *
+     * @param sessionId session UUID
+     * @param request   draft update request payload
+     * @return updated writing session DTO
+     */
+    @PreAuthorize("isAuthenticated()")
     @PatchMapping("/sessions/{sessionId}/draft")
     public ResponseEntity<ApiResponse<WritingSessionResponseDto>> updateDraft(
             @PathVariable UUID sessionId,
@@ -126,6 +176,13 @@ public class WritingAssistantController {
                 .build());
     }
 
+    /**
+     * Soft-deletes a writing session owned by the authenticated user.
+     *
+     * @param sessionId session UUID
+     * @return confirmation response
+     */
+    @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/sessions/{sessionId}")
     public ResponseEntity<ApiResponse<Void>> deleteSession(@PathVariable UUID sessionId) {
         User user = getCurrentUser();
@@ -135,9 +192,6 @@ public class WritingAssistantController {
                 .message("Deleted writing session successfully.")
                 .build());
     }
-
-    private static final MediaType AUDIO_MPEG_MEDIA_TYPE = MediaType.parseMediaType("audio/mpeg");
-    private static final String TTS_CACHE_CONTROL = "public, max-age=604800, immutable";
 
     /**
      * Synthesizes or streams cached US/UK pronunciation audio via Edge-TTS, supporting
@@ -155,7 +209,7 @@ public class WritingAssistantController {
         Optional<String> cloudinaryUrl = writingTtsService.resolveCloudinaryUrlIfCached(text, accent, normalizedVoice);
         if (cloudinaryUrl.isPresent()) {
             return ResponseEntity.status(HttpStatus.FOUND)
-                    .location(java.net.URI.create(cloudinaryUrl.get()))
+                    .location(URI.create(cloudinaryUrl.get()))
                     .header(HttpHeaders.CACHE_CONTROL, TTS_CACHE_CONTROL)
                     .build();
         }
@@ -341,6 +395,19 @@ public class WritingAssistantController {
             }
         }
         return false;
+    }
+
+    /**
+     * Resolves the authenticated {@link User} from the Spring Security context, if present.
+     *
+     * @return authenticated user or {@code null}
+     */
+    private User getCurrentUser() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof User u && u.getId() != null) {
+            return u;
+        }
+        return null;
     }
 
     private String stripWeakPrefix(String tag) {

@@ -1,4 +1,4 @@
-package com.parrotalk.backend.service;
+package com.parrotalk.backend.ratelimit;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -9,18 +9,16 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.parrotalk.backend.config.PasswordResetProperties;
+import com.parrotalk.backend.exception.AuthException;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
-
-import com.parrotalk.backend.config.PasswordResetProperties;
-import com.parrotalk.backend.exception.AuthException;
 
 class ForgotPasswordRateLimiterTest {
 
@@ -55,7 +53,6 @@ class ForgotPasswordRateLimiterTest {
     void allowUnderLimit() {
         String key = "ip:192.168.1.1";
 
-        // 5 requests should all pass
         for (int i = 0; i < 5; i++) {
             assertThatCode(() -> limiter.checkRateLimit(key)).doesNotThrowAnyException();
         }

@@ -28,6 +28,7 @@ import java.util.UUID;
 
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 
 @Service
 @RequiredArgsConstructor
@@ -109,8 +110,12 @@ public class UserLearningActivityService {
             return;
         }
 
+        ValueOperations<String, String> valueOps = redisTemplate.opsForValue();
+        if (valueOps == null) {
+            return;
+        }
         String segmentsKey = streakSegmentsKey(userId, today);
-        Long completedToday = redisTemplate.opsForValue().increment(segmentsKey);
+        Long completedToday = valueOps.increment(segmentsKey);
         if (completedToday != null && completedToday == 1L) {
             redisTemplate.expire(segmentsKey, STREAK_REDIS_TTL);
         }
@@ -121,7 +126,10 @@ public class UserLearningActivityService {
 
     private void markStreakUpdatedInRedis(UUID userId, LocalDate today) {
         if (redisTemplate != null) {
-            redisTemplate.opsForValue().set(streakUpdatedKey(userId, today), "1", STREAK_REDIS_TTL);
+            ValueOperations<String, String> valueOps = redisTemplate.opsForValue();
+            if (valueOps != null) {
+                valueOps.set(streakUpdatedKey(userId, today), "1", STREAK_REDIS_TTL);
+            }
         }
     }
 

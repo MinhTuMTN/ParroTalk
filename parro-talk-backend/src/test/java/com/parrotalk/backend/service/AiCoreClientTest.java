@@ -22,6 +22,8 @@ import org.springframework.core.ParameterizedTypeReference;
 import com.parrotalk.backend.config.ChatModelProvider;
 import com.parrotalk.backend.config.ChatModelProviderRegistry;
 import com.parrotalk.backend.dto.ChatModelNode;
+import com.parrotalk.backend.dto.ai.AiCallResult;
+import com.parrotalk.backend.ratelimit.GroqRateLimiter;
 
 @ExtendWith(MockitoExtension.class)
 class AiCoreClientTest {
@@ -36,7 +38,9 @@ class AiCoreClientTest {
 
     @BeforeEach
     void setUp() {
-        aiCoreClient = new AiCoreClient(chatModelProvider);
+        ChatModelProviderRegistry defaultRegistry = new ChatModelProviderRegistry(
+                Map.of("groq", chatModelProvider), "groq");
+        aiCoreClient = new AiCoreClient(chatModelProvider, defaultRegistry, null);
     }
 
     @Test
@@ -228,13 +232,14 @@ class AiCoreClientTest {
         ChatClient geminiClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
 
         when(geminiProvider.size()).thenReturn(1);
+        when(geminiProvider.healthyCount()).thenReturn(1);
         when(geminiProvider.current()).thenReturn(new ChatModelNode(geminiClient, "gemini-3.5-flash-lite", "AIza...1111"));
         when(geminiClient.prompt().system("sys").user("usr").call().responseEntity(String.class))
                 .thenReturn(new ResponseEntity<>(null, "gemini-ok"));
 
         ChatModelProviderRegistry registry = new ChatModelProviderRegistry(
                 Map.of("groq", groqProvider, "gemini", geminiProvider), "groq");
-        AiCoreClient multiClient = new AiCoreClient(groqProvider, registry);
+        AiCoreClient multiClient = new AiCoreClient(groqProvider, registry, null);
 
         String result = multiClient.callAndValidate(
                 List.of("gemini", "groq"), "sys", "usr", String.class, Function.identity());
@@ -255,6 +260,7 @@ class AiCoreClientTest {
         ChatModelNode groqNode = new ChatModelNode(groqClient, "qwen/qwen3.8-27b", "gsk_...1111");
 
         when(geminiProvider.size()).thenReturn(2);
+        when(geminiProvider.healthyCount()).thenReturn(1, 0);
         when(geminiProvider.current()).thenReturn(geminiNode);
         when(geminiClient.prompt().system("sys").user("usr").call().responseEntity(String.class))
                 .thenThrow(new RuntimeException("429 Too Many Requests"));
@@ -266,7 +272,7 @@ class AiCoreClientTest {
 
         ChatModelProviderRegistry registry = new ChatModelProviderRegistry(
                 Map.of("groq", groqProvider, "gemini", geminiProvider), "groq");
-        AiCoreClient multiClient = new AiCoreClient(groqProvider, registry);
+        AiCoreClient multiClient = new AiCoreClient(groqProvider, registry, null);
 
         String result = multiClient.callAndValidate(
                 List.of("gemini", "groq"), "sys", "usr", String.class, Function.identity());
@@ -285,7 +291,7 @@ class AiCoreClientTest {
         ChatClient groqClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
 
         when(geminiProvider.size()).thenReturn(1);
-        when(geminiProvider.healthyCount()).thenReturn(0);
+        when(geminiProvider.healthyCount()).thenReturn(1, 0);
         when(geminiProvider.current()).thenReturn(new ChatModelNode(geminiClient, "gemini-3.5-flash-lite", "AIza...1111"));
         when(geminiClient.prompt().system("sys").user("usr").call().responseEntity(String.class))
                 .thenThrow(new RuntimeException("Gemini 429"));
@@ -297,7 +303,7 @@ class AiCoreClientTest {
 
         ChatModelProviderRegistry registry = new ChatModelProviderRegistry(
                 Map.of("groq", groqProvider, "gemini", geminiProvider), "groq");
-        AiCoreClient multiClient = new AiCoreClient(groqProvider, registry);
+        AiCoreClient multiClient = new AiCoreClient(groqProvider, registry, null);
 
         RuntimeException ex = assertThrows(RuntimeException.class, () -> multiClient.callAndValidate(
                 List.of("gemini", "groq"), "sys", "usr", String.class, Function.identity()));
@@ -314,7 +320,7 @@ class AiCoreClientTest {
         ParameterizedTypeReference<List<String>> typeRef = new ParameterizedTypeReference<>() {};
 
         when(geminiProvider.size()).thenReturn(1);
-        when(geminiProvider.healthyCount()).thenReturn(0);
+        when(geminiProvider.healthyCount()).thenReturn(1, 0);
         when(geminiProvider.current()).thenReturn(new ChatModelNode(geminiClient, "gemini-3.5-flash-lite", "AIza...1111"));
         when(geminiClient.prompt().system("sys").user("usr").call().responseEntity(typeRef))
                 .thenThrow(new RuntimeException("Gemini unavailable"));
@@ -326,7 +332,7 @@ class AiCoreClientTest {
 
         ChatModelProviderRegistry registry = new ChatModelProviderRegistry(
                 Map.of("groq", groqProvider, "gemini", geminiProvider), "groq");
-        AiCoreClient multiClient = new AiCoreClient(groqProvider, registry);
+        AiCoreClient multiClient = new AiCoreClient(groqProvider, registry, null);
 
         Integer size = multiClient.callAndValidate(
                 List.of("gemini", "groq"), "sys", "usr", typeRef, List::size);
@@ -348,7 +354,7 @@ class AiCoreClientTest {
 
         ChatModelProviderRegistry registry = new ChatModelProviderRegistry(
                 Map.of("groq", groqProvider, "gemini", emptyGeminiProvider), "groq");
-        AiCoreClient multiClient = new AiCoreClient(groqProvider, registry);
+        AiCoreClient multiClient = new AiCoreClient(groqProvider, registry, null);
 
         String result = multiClient.callAndValidate(
                 List.of("gemini", "groq"), "sys", "usr", String.class, Function.identity());
@@ -369,7 +375,7 @@ class AiCoreClientTest {
         ChatModelNode groqNode = new ChatModelNode(groqClient, "openai/gpt-oss-120b", "gsk_...1111");
 
         when(geminiVocabProvider.size()).thenReturn(1);
-        when(geminiVocabProvider.healthyCount()).thenReturn(0);
+        when(geminiVocabProvider.healthyCount()).thenReturn(1);
         when(geminiVocabProvider.current()).thenReturn(geminiNode);
         when(geminiClient.prompt().system("sys").user("usr").call().responseEntity(String.class))
                 .thenThrow(new RuntimeException("429 rate limit"));
@@ -381,7 +387,7 @@ class AiCoreClientTest {
 
         ChatModelProviderRegistry registry = new ChatModelProviderRegistry(
                 Map.of("gemini-vocab", geminiVocabProvider, "groq", groqProvider), "gemini-vocab");
-        AiCoreClient multiClient = new AiCoreClient(geminiVocabProvider, registry);
+        AiCoreClient multiClient = new AiCoreClient(geminiVocabProvider, registry, null);
 
         String result = multiClient.callAndValidate("sys", "usr", String.class, Function.identity());
         assertEquals("groq-auto-fallback-ok", result);
@@ -411,12 +417,135 @@ class AiCoreClientTest {
 
         ChatModelProviderRegistry registry = new ChatModelProviderRegistry(
                 Map.of("gemini", geminiProvider, "groq", groqProvider), "gemini");
-        AiCoreClient multiClient = new AiCoreClient(geminiProvider, registry);
+        AiCoreClient multiClient = new AiCoreClient(geminiProvider, registry, null);
 
         String result = multiClient.callAndValidate(
                 List.of("gemini", "groq"), "sys", "usr", String.class, Function.identity());
 
         assertEquals("groq-fast-fallback", result);
         verify(geminiProvider, times(2)).current();
+    }
+
+    @Test
+    @DisplayName("Should immediately skip quarantined provider with healthyCount == 0 when fallback exists")
+    void testCallAndValidate_SkipsQuarantinedProviderImmediately() {
+        ChatModelProvider groqProvider = mock(ChatModelProvider.class);
+        ChatModelProvider geminiProvider = mock(ChatModelProvider.class);
+        ChatClient geminiClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
+
+        when(groqProvider.size()).thenReturn(2);
+        when(groqProvider.healthyCount()).thenReturn(0);
+
+        when(geminiProvider.size()).thenReturn(1);
+        when(geminiProvider.healthyCount()).thenReturn(1);
+        when(geminiProvider.current()).thenReturn(new ChatModelNode(geminiClient, "gemini-3.1-flash-lite", "AIza...1111"));
+        when(geminiClient.prompt().system("sys").user("usr").call().responseEntity(String.class))
+                .thenReturn(new ResponseEntity<>(null, "gemini-ok"));
+
+        ChatModelProviderRegistry registry = new ChatModelProviderRegistry(
+                Map.of("groq", groqProvider, "gemini-vocab", geminiProvider), "gemini-vocab");
+        AiCoreClient client = new AiCoreClient(geminiProvider, registry, null);
+
+        AiCallResult<String> result = client.callAndValidateWithMetadata(
+                List.of("groq", "gemini-vocab"), "sys", "usr", String.class, Function.identity());
+
+        assertEquals("gemini-ok", result.data());
+        assertEquals("gemini-vocab:gemini-3.1-flash-lite", result.providerModel());
+        verify(groqProvider, never()).current();
+    }
+
+    @Test
+    @DisplayName("Should immediately fall back when GroqRateLimiter rejects slot and release slot when acquired")
+    void testCallAndValidate_GroqRateLimiterFallbackAndRelease() {
+        ChatModelProvider groqProvider = mock(ChatModelProvider.class);
+        ChatModelProvider geminiProvider = mock(ChatModelProvider.class);
+        ChatClient groqClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
+        ChatClient geminiClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
+        GroqRateLimiter limiter = mock(GroqRateLimiter.class);
+
+        when(groqProvider.size()).thenReturn(1);
+        when(groqProvider.healthyCount()).thenReturn(1);
+        when(geminiProvider.size()).thenReturn(1);
+        when(geminiProvider.healthyCount()).thenReturn(1);
+        when(geminiProvider.current()).thenReturn(new ChatModelNode(geminiClient, "gemini-3.1-flash-lite", "AIza...1111"));
+        when(geminiClient.prompt().system("sys").user("usr").call().responseEntity(String.class))
+                .thenReturn(new ResponseEntity<>(null, "fallback-ok"));
+
+        when(limiter.tryAcquireSlot()).thenReturn(false);
+
+        ChatModelProviderRegistry registry = new ChatModelProviderRegistry(
+                Map.of("groq", groqProvider, "gemini-vocab", geminiProvider), "gemini-vocab");
+        AiCoreClient client = new AiCoreClient(geminiProvider, registry, limiter);
+
+        AiCallResult<String> res1 = client.callAndValidateWithMetadata(
+                List.of("groq", "gemini-vocab"), "sys", "usr", String.class, Function.identity());
+        assertEquals("fallback-ok", res1.data());
+        verify(groqProvider, never()).current();
+        verify(limiter, never()).releaseSlot();
+
+        // When slot IS acquired, releaseSlot() must run in finally
+        when(limiter.tryAcquireSlot()).thenReturn(true);
+        when(groqProvider.current()).thenReturn(new ChatModelNode(groqClient, "openai/gpt-oss-120b", "gsk_...1111"));
+        when(groqClient.prompt().system("sys").user("usr").call().responseEntity(String.class))
+                .thenReturn(new ResponseEntity<>(null, "groq-ok"));
+
+        AiCallResult<String> res2 = client.callAndValidateWithMetadata(
+                List.of("groq", "gemini-vocab"), "sys", "usr", String.class, Function.identity());
+        assertEquals("groq-ok", res2.data());
+        assertEquals("groq:openai/gpt-oss-120b", res2.providerModel());
+        verify(limiter, times(1)).releaseSlot();
+    }
+
+    @Test
+    @DisplayName("Each Groq retry attempt should acquire and release its own GroqRateLimiter slot")
+    void testCallAndValidate_GroqRateLimiterPerAttemptAcquisition() {
+        ChatModelProvider groqProvider = mock(ChatModelProvider.class);
+        ChatModelProvider geminiProvider = mock(ChatModelProvider.class);
+        ChatClient groqClient1 = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
+        ChatClient groqClient2 = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
+        ChatClient geminiClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
+        GroqRateLimiter limiter = mock(GroqRateLimiter.class);
+
+        ChatModelNode groqNode1 = new ChatModelNode(groqClient1, "openai/gpt-oss-120b", "gsk_...0001");
+        ChatModelNode groqNode2 = new ChatModelNode(groqClient2, "openai/gpt-oss-120b", "gsk_...0002");
+
+        when(groqProvider.size()).thenReturn(2);
+        when(groqProvider.healthyCount()).thenReturn(2, 1);
+        when(groqProvider.current()).thenReturn(groqNode1, groqNode2);
+        when(geminiProvider.size()).thenReturn(1);
+        when(limiter.tryAcquireSlot()).thenReturn(true, true);
+
+        when(groqClient1.prompt().system("sys").user("usr").call().responseEntity(String.class))
+                .thenThrow(new RuntimeException("429 Too Many Requests"));
+        when(groqClient2.prompt().system("sys").user("usr").call().responseEntity(String.class))
+                .thenReturn(new ResponseEntity<>(null, "groq-retry-ok"));
+
+        ChatModelProviderRegistry registry = new ChatModelProviderRegistry(
+                Map.of("groq", groqProvider, "gemini-vocab", geminiProvider), "groq");
+        AiCoreClient client = new AiCoreClient(groqProvider, registry, limiter);
+
+        AiCallResult<String> result = client.callAndValidateWithMetadata(
+                List.of("groq", "gemini-vocab"), "sys", "usr", String.class, Function.identity());
+
+        assertEquals("groq-retry-ok", result.data());
+        verify(limiter, times(2)).tryAcquireSlot();
+        verify(limiter, times(2)).releaseSlot();
+        verifyNoInteractions(geminiClient);
+
+        // If attempt 2 cannot acquire a slot, fall back immediately to gemini-vocab
+        when(limiter.tryAcquireSlot()).thenReturn(true, false);
+        when(groqProvider.current()).thenReturn(groqNode1);
+        when(groqProvider.healthyCount()).thenReturn(2, 1);
+        when(geminiProvider.healthyCount()).thenReturn(1);
+        when(geminiProvider.current()).thenReturn(new ChatModelNode(geminiClient, "gemini-3.1-flash-lite", "AIza...1111"));
+        when(geminiClient.prompt().system("sys").user("usr").call().responseEntity(String.class))
+                .thenReturn(new ResponseEntity<>(null, "gemini-fallback-ok"));
+
+        AiCallResult<String> fallbackResult = client.callAndValidateWithMetadata(
+                List.of("groq", "gemini-vocab"), "sys", "usr", String.class, Function.identity());
+
+        assertEquals("gemini-fallback-ok", fallbackResult.data());
+        verify(limiter, times(4)).tryAcquireSlot();
+        verify(limiter, times(3)).releaseSlot();
     }
 }
