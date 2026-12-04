@@ -44,6 +44,7 @@ const th = "px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-600";
 const td = "px-3 py-2.5";
 
 function Share({ pct }: { pct: number }) {
+  const safePct = Number.isFinite(pct) ? pct : 0;
   return (
     <div className="flex items-center justify-end gap-2">
       <div
@@ -52,10 +53,10 @@ function Share({ pct }: { pct: number }) {
       >
         <div
           className="h-full rounded-full bg-emerald-600"
-          style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
+          style={{ width: `${Math.min(100, Math.max(0, safePct))}%` }}
         />
       </div>
-      <span className="w-12 text-right tabular-nums">{pct.toFixed(1)}%</span>
+      <span className="w-12 text-right tabular-nums">{safePct.toFixed(1)}%</span>
     </div>
   );
 }
@@ -195,11 +196,27 @@ export default function AiUsageBreakdown(p: Props) {
       );
     }
     const s = p.users;
-    if (s.loading) return <TableSkeleton />;
+    if (s.loading && !s.data) return <TableSkeleton />;
     if (s.error) return <ErrorState message={s.error} onRetry={s.retry} />;
     const items = s.data?.items ?? [];
-    if (!items.length) return <EmptyState message="Không tìm thấy người dùng nào." />;
     const totalPages = s.data?.totalPages ?? 1;
+    if (!items.length) {
+      if (p.page > 0 && (s.data?.totalElements ?? 0) > 0) {
+        return (
+          <div className="py-10 text-center">
+            <p className="text-sm text-slate-600">Trang này không còn dữ liệu.</p>
+            <button
+              type="button"
+              onClick={() => p.onPage(0)}
+              className={`mt-3 inline-flex min-h-9 items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 ${focus}`}
+            >
+              Về trang đầu
+            </button>
+          </div>
+        );
+      }
+      return <EmptyState message="Không tìm thấy người dùng nào." />;
+    }
     return (
       <>
         <Table
@@ -246,7 +263,7 @@ export default function AiUsageBreakdown(p: Props) {
                         </span>
                       )}
                     </span>
-                    {u.email && (
+                    {u.email && u.email !== userLabel(u) && (
                       <span className="block text-xs text-slate-500">{u.email}</span>
                     )}
                   </button>

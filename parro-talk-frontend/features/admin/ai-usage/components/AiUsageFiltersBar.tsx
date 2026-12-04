@@ -1,7 +1,12 @@
 "use client";
 
 import { Search, UserX, X } from "lucide-react";
-import { MAX_RANGE_DAYS, type Preset } from "../hooks/useAiUsage";
+import {
+  decodeModelKey,
+  encodeModelKey,
+  MAX_RANGE_DAYS,
+  type Preset,
+} from "../hooks/useAiUsage";
 import type { AiUsageByModel } from "../types/aiUsage";
 
 interface Props {
@@ -99,14 +104,27 @@ export default function AiUsageFiltersBar(p: Props) {
             className={`${control} mt-1 block min-w-44`}
           >
             <option value="">Tất cả model</option>
-            {p.model && !p.modelOptions.some((m) => m.model === p.model) && (
-              <option value={p.model}>{p.model}</option>
-            )}
-            {p.modelOptions.map((m) => (
-              <option key={`${m.provider}/${m.model}`} value={m.model}>
-                {m.model} ({m.provider})
-              </option>
-            ))}
+            {p.model &&
+              !p.modelOptions.some(
+                (m) => encodeModelKey(m.provider, m.model) === p.model
+              ) && (
+                <option value={p.model}>
+                  {(() => {
+                    const parsed = decodeModelKey(p.model);
+                    return parsed.provider && parsed.model
+                      ? `${parsed.model} (${parsed.provider})`
+                      : p.model;
+                  })()}
+                </option>
+              )}
+            {p.modelOptions.map((m) => {
+              const key = encodeModelKey(m.provider, m.model);
+              return (
+                <option key={key} value={key}>
+                  {m.model} ({m.provider})
+                </option>
+              );
+            })}
           </select>
         </label>
 

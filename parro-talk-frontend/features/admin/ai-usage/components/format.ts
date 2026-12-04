@@ -5,9 +5,9 @@ const compact = new Intl.NumberFormat("en", {
 const full = new Intl.NumberFormat("en");
 
 export const formatCompact = (n: number | null | undefined) =>
-  compact.format(n ?? 0);
+  compact.format(typeof n === "number" && Number.isFinite(n) ? n : 0);
 export const formatFull = (n: number | null | undefined) =>
-  full.format(n ?? 0);
+  full.format(typeof n === "number" && Number.isFinite(n) ? n : 0);
 
 export function formatDateTime(iso: string | null): string {
   if (!iso) return "—";

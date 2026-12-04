@@ -27,7 +27,8 @@ export default function AiUsageChart({
   points: AiUsageDailyPoint[] | null;
   loading: boolean;
 }) {
-  const hasData = !!points && points.some((p) => p.totalTokens > 0);
+  const hasData =
+    !!points && points.some((p) => p.totalTokens > 0 || p.requests > 0);
   return (
     <section
       aria-labelledby="ai-usage-chart-title"

@@ -10,7 +10,14 @@ import { ErrorState } from "./AiUsageStates";
 
 export default function AiUsagePage() {
   const u = useAiUsage();
-  const all = [u.summary, u.timeseries, u.models, u.features, u.users, u.modelOptions];
+  const all = [
+    u.summary,
+    u.timeseries,
+    u.models,
+    u.features,
+    u.users,
+    ...(u.model ? [u.modelOptions] : []),
+  ];
   const refreshing = all.some((s) => s.loading);
   const refresh = () => all.forEach((s) => s.retry());
 
@@ -30,7 +37,7 @@ export default function AiUsagePage() {
         <button
           type="button"
           onClick={refresh}
-          disabled={refreshing}
+          disabled={refreshing || Boolean(u.rangeError)}
           className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:opacity-50"
         >
           <RefreshCw
@@ -59,11 +66,11 @@ export default function AiUsagePage() {
         onUserSearch={u.changeUserSearch}
       />
 
-      {u.summary.error && (
+      {u.summary.error ? (
         <ErrorState message={u.summary.error} onRetry={u.summary.retry} />
+      ) : (
+        <AiUsageKpiCards summary={u.summary.data} loading={u.summary.loading} />
       )}
-
-      <AiUsageKpiCards summary={u.summary.data} loading={u.summary.loading} />
 
       {u.timeseries.error ? (
         <ErrorState message={u.timeseries.error} onRetry={u.timeseries.retry} />

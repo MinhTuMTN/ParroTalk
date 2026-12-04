@@ -33,10 +33,46 @@ function rangeForPreset(days: number) {
   return { from: toIsoDate(from), to: toIsoDate(now) };
 }
 
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function parseIsoDateUtc(value: string): number {
+  const m = ISO_DATE_RE.exec(value);
+  if (!m) return Number.NaN;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (
+    dt.getUTCFullYear() !== y ||
+    dt.getUTCMonth() !== mo - 1 ||
+    dt.getUTCDate() !== d
+  ) {
+    return Number.NaN;
+  }
+  return dt.getTime();
+}
+
 export function daysBetween(from: string, to: string): number {
-  const a = new Date(`${from}T00:00:00`).getTime();
-  const b = new Date(`${to}T00:00:00`).getTime();
+  const a = parseIsoDateUtc(from);
+  const b = parseIsoDateUtc(to);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return Number.NaN;
   return Math.round((b - a) / 86_400_000) + 1;
+}
+
+export const MODEL_KEY_SEP = "\u0000";
+export function encodeModelKey(provider: string, model: string): string {
+  return `${provider}${MODEL_KEY_SEP}${model}`;
+}
+export function decodeModelKey(key: string): {
+  provider?: string;
+  model?: string;
+} {
+  if (!key) return {};
+  const idx = key.indexOf(MODEL_KEY_SEP);
+  if (idx === -1) return { model: key };
+  const provider = key.slice(0, idx) || undefined;
+  const model = key.slice(idx + 1) || undefined;
+  return { provider, model };
 }
 
 interface Async<T> {
@@ -46,10 +82,11 @@ interface Async<T> {
   retry: () => void;
 }
 
-/** Fetch keyed by `key`; loading is derived so no setState runs synchronously in effects. */
+/** Fetch keyed by `key`; preserves last data while loading and ignores aborted completions. */
 function useAsync<T>(
   key: string,
-  fetcher: (signal: AbortSignal) => Promise<T>
+  fetcher: (signal: AbortSignal) => Promise<T>,
+  enabled = true
 ): Async<T> {
   const [nonce, setNonce] = useState(0);
   const fullKey = `${key}#${nonce}`;
@@ -60,28 +97,32 @@ function useAsync<T>(
   }>({ key: "", data: null, error: null });
 
   useEffect(() => {
+    if (!enabled) return;
     const ctrl = new AbortController();
     fetcher(ctrl.signal)
-      .then((data) => setState({ key: fullKey, data, error: null }))
+      .then((data) => {
+        if (ctrl.signal.aborted) return;
+        setState({ key: fullKey, data, error: null });
+      })
       .catch((err: unknown) => {
         if (ctrl.signal.aborted) return;
         const msg = (err as { response?: { data?: { message?: string } } })
           ?.response?.data?.message;
-        setState({
+        setState((prev) => ({
           key: fullKey,
-          data: null,
+          data: prev.data,
           error: msg || "Không thể tải dữ liệu AI usage.",
-        });
+        }));
       });
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fullKey]);
+  }, [fullKey, enabled]);
 
-  const settled = state.key === fullKey;
+  const settled = !enabled || state.key === fullKey;
   return {
-    data: settled ? state.data : null,
+    data: state.data,
     loading: !settled,
-    error: settled ? state.error : null,
+    error: enabled && settled ? state.error : null,
     retry: () => setNonce((n) => n + 1),
   };
 }
@@ -89,70 +130,84 @@ function useAsync<T>(
 export function useAiUsage() {
   const [preset, setPreset] = useState<Preset>(7);
   const [range, setRange] = useState(() => rangeForPreset(7));
-  const [model, setModel] = useState("");
+  const [modelKey, setModelKey] = useState("");
   const [userId, setUserId] = useState("");
   const [userLabel, setUserLabel] = useState("");
   const [system, setSystem] = useState(false);
   const [userSearchInput, setUserSearchInput] = useState("");
   const [userSearch] = useDebounce(userSearchInput.trim(), 350);
-  const [userPage, setUserPage] = useState(0);
+  const [pageState, setPageState] = useState({ page: 0, search: "" });
+  const userPage = pageState.search === userSearch ? pageState.page : 0;
+  const setUserPage = (page: number) =>
+    setPageState({ page, search: userSearch });
 
   const rangeDays = daysBetween(range.from, range.to);
   const rangeError =
-    rangeDays < 1
-      ? "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc."
-      : rangeDays > MAX_RANGE_DAYS
-        ? `Khoảng thời gian tối đa ${MAX_RANGE_DAYS} ngày.`
-        : null;
+    !Number.isFinite(rangeDays)
+      ? "Vui lòng chọn đầy đủ ngày bắt đầu và ngày kết thúc."
+      : rangeDays < 1
+        ? "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc."
+        : rangeDays > MAX_RANGE_DAYS
+          ? `Khoảng thời gian tối đa ${MAX_RANGE_DAYS} ngày.`
+          : null;
+
+  const { provider, model } = useMemo(
+    () => decodeModelKey(modelKey),
+    [modelKey]
+  );
 
   const filters: AiUsageFilters = useMemo(
     () => ({
       from: range.from,
       to: range.to,
-      model: model || undefined,
+      model,
+      provider,
       userId: userId || undefined,
       system,
       tz: DEFAULT_TZ,
     }),
-    [range, model, userId, system]
+    [range, model, provider, userId, system]
   );
-  // For the model dropdown options we ignore the model filter itself.
+  // For the model dropdown options we ignore the model/provider filter itself.
   const optionFilters: AiUsageFilters = useMemo(
-    () => ({ ...filters, model: undefined }),
+    () => ({ ...filters, model: undefined, provider: undefined }),
     [filters]
   );
 
   const baseKey = JSON.stringify(filters);
-  const skip = rangeError !== null;
+  const enabled = rangeError === null;
 
-  const guard = <T,>(fn: (s: AbortSignal) => Promise<T>) =>
-    skip ? () => Promise.resolve(null as T) : fn;
-
-  const summary = useAsync<AiUsageSummary | null>(
-    `s${baseKey}${skip}`,
-    guard((s) => aiUsageService.summary(filters, s))
+  const summary = useAsync<AiUsageSummary>(
+    `s${baseKey}`,
+    (s) => aiUsageService.summary(filters, s),
+    enabled
   );
-  const timeseries = useAsync<AiUsageDailyPoint[] | null>(
-    `t${baseKey}${skip}`,
-    guard((s) => aiUsageService.timeseries(filters, s))
+  const timeseries = useAsync<AiUsageDailyPoint[]>(
+    `t${baseKey}`,
+    (s) => aiUsageService.timeseries(filters, s),
+    enabled
   );
-  const models = useAsync<AiUsageByModel[] | null>(
-    `m${baseKey}${skip}`,
-    guard((s) => aiUsageService.models(filters, s))
+  const models = useAsync<AiUsageByModel[]>(
+    `m${baseKey}`,
+    (s) => aiUsageService.models(filters, s),
+    enabled
   );
-  const modelOptions = useAsync<AiUsageByModel[] | null>(
-    `o${JSON.stringify(optionFilters)}${skip}`,
-    guard((s) => aiUsageService.models(optionFilters, s))
+  const separateModelOptions = useAsync<AiUsageByModel[]>(
+    `o${JSON.stringify(optionFilters)}`,
+    (s) => aiUsageService.models(optionFilters, s),
+    enabled && Boolean(modelKey)
   );
-  const features = useAsync<AiUsageByFeature[] | null>(
-    `f${baseKey}${skip}`,
-    guard((s) => aiUsageService.features(filters, s))
+  const modelOptions = modelKey ? separateModelOptions : models;
+  const features = useAsync<AiUsageByFeature[]>(
+    `f${baseKey}`,
+    (s) => aiUsageService.features(filters, s),
+    enabled
   );
-  const users = useAsync<PagedResult<AiUsageByUser> | null>(
-    `u${baseKey}|${userSearch}|${userPage}${skip}`,
-    guard((s) =>
-      aiUsageService.users(filters, userPage, USERS_PAGE_SIZE, userSearch, s)
-    )
+  const users = useAsync<PagedResult<AiUsageByUser>>(
+    `u${baseKey}|${userSearch}|${userPage}`,
+    (s) =>
+      aiUsageService.users(filters, userPage, USERS_PAGE_SIZE, userSearch, s),
+    enabled
   );
 
   const selectPreset = (p: Preset) => {
@@ -166,7 +221,7 @@ export function useAiUsage() {
     setUserPage(0);
   };
   const changeModel = (m: string) => {
-    setModel(m);
+    setModelKey(m);
     setUserPage(0);
   };
   const selectUser = (id: string, label: string) => {
@@ -184,14 +239,13 @@ export function useAiUsage() {
   const clearUser = () => selectSystem(false);
   const changeUserSearch = (v: string) => {
     setUserSearchInput(v);
-    setUserPage(0);
   };
 
   return {
     preset,
     range,
     rangeError,
-    model,
+    model: modelKey,
     userId,
     userLabel,
     system,
