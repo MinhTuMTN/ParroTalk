@@ -12,6 +12,9 @@ public final class AiFeature {
     public static final String LESSON_CATEGORY_CLASSIFICATION = "LESSON_CATEGORY_CLASSIFICATION";
     public static final String TRANSLATION = "TRANSLATION";
     public static final String VOCABULARY_PRACTICE = "VOCABULARY_PRACTICE";
+    public static final String IELTS_WRITING_GRADING = "IELTS_WRITING_GRADING";
+    public static final String IELTS_WRITING_VISION = "IELTS_WRITING_VISION";
+    public static final String IELTS_WRITING_COACHING = "IELTS_WRITING_COACHING";
 
     private AiFeature() {
     }

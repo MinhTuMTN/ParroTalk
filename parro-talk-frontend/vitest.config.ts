@@ -12,6 +12,8 @@ export default defineConfig({
       "lib/__tests__/**/*.test.ts",
       "features/practice/**/__tests__/**/*.test.tsx",
       "features/practice/**/__tests__/**/*.test.ts",
+      "features/ielts-writing/**/__tests__/**/*.test.tsx",
+      "features/ielts-writing/**/__tests__/**/*.test.ts",
     ],
   },
   resolve: {
