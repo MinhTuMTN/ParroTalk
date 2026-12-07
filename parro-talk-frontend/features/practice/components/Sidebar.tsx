@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, Play, Book, FileText, Star, LogOut, PanelLeftClose, PanelLeftOpen, CloudUpload, Shield, PenTool, Settings } from "lucide-react";
+import { Mic, Play, Book, BookOpen, FileText, Star, LogOut, LogIn, PanelLeftClose, PanelLeftOpen, CloudUpload, Shield, PenTool, Settings } from "lucide-react";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -26,6 +26,7 @@ export default function Sidebar({ isCollapsed, onToggle, isMobileMenuOpen, onMob
   const menuItems = [
     { icon: Play, label: navCopy.library, path: "/library", active: pathname === "/library", hidden: false },
     { icon: Book, label: navCopy.vocabulary, path: "/vocabulary", active: pathname.startsWith("/vocabulary"), hidden: false },
+    { icon: BookOpen, label: navCopy.reading, path: "/reading", active: pathname.startsWith("/reading"), hidden: false },
     { icon: PenTool, label: navCopy.writing, path: "/writing", active: pathname.startsWith("/writing"), hidden: false },
     { icon: Brain, label: navCopy.practice, path: "/practice", active: pathname.startsWith("/practice"), hidden: false },
     { icon: FileText, label: "Notes", path: "#", hidden: true },
@@ -142,13 +143,24 @@ export default function Sidebar({ isCollapsed, onToggle, isMobileMenuOpen, onMob
           </button>
         )}
 
-        <button
-          onClick={logout}
-          className={`flex items-center gap-4 text-gray-400 dark:text-slate-400 font-bold hover:text-red-500 dark:hover:text-red-400 transition-all ${isCollapsed ? "w-10 h-10 justify-center pr-0" : "px-4 py-2 text-sm"}`}
-        >
-          <LogOut size={20} className="shrink-0" />
-          {!isCollapsed && navCopy.logout}
-        </button>
+        {user ? (
+          <button
+            onClick={logout}
+            className={`flex items-center gap-4 text-gray-400 dark:text-slate-400 font-bold hover:text-red-500 dark:hover:text-red-400 transition-all ${isCollapsed ? "w-10 h-10 justify-center pr-0" : "px-4 py-2 text-sm"}`}
+          >
+            <LogOut size={20} className="shrink-0" />
+            {!isCollapsed && navCopy.logout}
+          </button>
+        ) : (
+          <Link
+            href="/login"
+            onClick={onMobileClose}
+            className={`flex items-center gap-4 text-green-600 dark:text-emerald-400 font-bold hover:text-green-700 dark:hover:text-emerald-300 transition-all ${isCollapsed ? "w-10 h-10 justify-center pr-0" : "px-4 py-2 text-sm"}`}
+          >
+            <LogIn size={20} className="shrink-0" />
+            {!isCollapsed && "Đăng nhập"}
+          </Link>
+        )}
       </div>
     </aside>
   );

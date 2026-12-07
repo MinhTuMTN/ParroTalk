@@ -12,6 +12,8 @@ export default defineConfig({
       "lib/__tests__/**/*.test.ts",
       "features/practice/**/__tests__/**/*.test.tsx",
       "features/practice/**/__tests__/**/*.test.ts",
+      "features/reading/**/__tests__/**/*.test.tsx",
+      "features/reading/**/__tests__/**/*.test.ts",
     ],
   },
   resolve: {

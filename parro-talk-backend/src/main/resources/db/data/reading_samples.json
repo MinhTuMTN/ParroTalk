@@ -1,0 +1,2152 @@
+[
+  {
+    "seedSlug": "ielts-academic-full-mock-1",
+    "title": "IELTS Academic Reading Full Mock Test 01",
+    "description": "Đề thi thử Academic chuẩn 3 Passages (40 câu - 60 phút) bao phủ TFNG, Note Completion, Matching Headings, Multiple Choice Multi, Summary Completion, YNNG và Word Bank.",
+    "testType": "ACADEMIC",
+    "recommendedTimeMinutes": 60,
+    "passages": [
+      {
+        "passageNumber": 1,
+        "title": "Chronobiology and the Architecture of Human Sleep",
+        "subtitle": "Reading Passage 1 — Questions 1–13",
+        "paragraphs": [
+          {
+            "id": "p1-1",
+            "label": null,
+            "text": "For centuries, human slumber was widely interpreted as a uniform period of passive shutdown during which the brain simply rested from daytime exertion. That view began to crumble in 1953, when Eugene Aserinsky and Nathaniel Kleitman recorded rapid eye movements beneath closed eyelids at the University of Chicago, demonstrating that sleep comprises sharply distinct neurophysiological states. Rather than descending into a flat trough of inactivity, the sleeping brain cycles every 90 to 110 minutes through non-rapid eye movement (NREM) stages and rapid eye movement (REM) episodes, each serving specialized restorative duties."
+          },
+          {
+            "id": "p1-2",
+            "label": null,
+            "text": "Master timing for this nocturnal choreography resides in the suprachiasmatic nucleus (SCN), a pinhead-sized cluster of roughly 20,000 neurons situated directly above the optic chiasm. Specialized retinal ganglion cells containing the photopigment melanopsin detect morning blue-wavelength light and transmit signals along the retinohypothalamic tract to synchronize the SCN clock. When evening darkness falls, the SCN lifts its inhibitory brake on the pineal gland, prompting the secretion of melatonin into the bloodstream. Contrary to popular marketing claims, melatonin does not act as a heavy sedative; instead, it functions like a starting pistol that opens the biological gate for sleep onset."
+          },
+          {
+            "id": "p1-3",
+            "label": null,
+            "text": "Alongside the 24-hour circadian rhythm operates a second, independent drive known as sleep pressure, or Process S. Throughout waking hours, neurons consume cellular fuel and release adenosine as a metabolic byproduct. As adenosine accumulates in the basal forebrain, neural firing slows and drowsiness deepens. Caffeine staves off fatigue precisely because its molecular geometry resembles adenosine closely enough to occupy adenosine receptors without activating them. Once restorative deep slow-wave sleep begins, specialized glymphatic channels expand by up to 60 percent, flushing accumulated metabolic debris—including beta-amyloid peptides—from interstitial brain tissue."
+          },
+          {
+            "id": "p1-4",
+            "label": null,
+            "text": "Individual chronotypes—whether a person naturally feels alert at dawn or thrives near midnight—stem largely from variations in core clock genes such as PER3 rather than mere personal discipline. Large-scale population studies show that forcing late chronotypes onto early industrial schedules induces 'social jetlag', a chronic misalignment linked to impaired glucose tolerance and elevated cardiovascular risk. Encouragingly, pilot programs in Seattle and Munich that shifted secondary school start times forward by 55 minutes documented not only an extra 34 minutes of nightly sleep per student, but also measurable declines in morning traffic accidents and truancy."
+          }
+        ],
+        "diagrams": []
+      },
+      {
+        "passageNumber": 2,
+        "title": "Ancient Nabataean Hydraulic Engineering in the Petra Basin",
+        "subtitle": "Reading Passage 2 — Questions 14–26",
+        "paragraphs": [
+          {
+            "id": "A",
+            "label": "A",
+            "text": "Tucked inside the arid sandstone canyons of southern Jordan, the ancient city of Petra once sustained a thriving metropolis of more than 25,000 inhabitants in a landscape receiving barely 150 millimetres of annual rainfall. Between the second century BCE and the first century CE, Nabataean engineers turned this geological furnace into a reliable oasis not by discovering hidden aquifers, but by capturing almost every drop of seasonal flash-flood runoff across a 92-square-kilometre catchment area."
+          },
+          {
+            "id": "B",
+            "label": "B",
+            "text": "Their primary adversary was neither scarcity alone nor evaporation, but the destructive violence of winter cloudbursts. Because barren sandstone bedrock absorbs almost no rain, sudden downpours funnelled torrents through the narrow Siq gorge at lethal velocities. Rather than trying to halt the water with a single monumental wall, Nabataean builders erected staggered retention dams across tributary wadis, breaking flood momentum into manageable steps while trapping nutrient-rich silt behind curved stone barriers."
+          },
+          {
+            "id": "C",
+            "label": "C",
+            "text": "Once sediment settled, pressurized terracotta pipelines took over. Excavations along the Siq reveal interlocking ceramic conduits sealed with hydraulic mortar mixed from volcanic ash and crushed limestone. Crucially, the pipes were laid at carefully calibrated gradients averaging two degrees, preventing airlocks from bursting joints on steep slopes while maintaining enough velocity to keep fine sand from clogging the interior bores."
+          },
+          {
+            "id": "D",
+            "label": "D",
+            "text": "To bridge lean dry months lasting up to eight months at a stretch, the city relied on subterranean rock-cut cisterns plastered with impermeable lime cement. Many reservoirs were deliberately carved beneath courtyard floors and shadowed cliff overhangs, cutting evaporative loss to near zero. Archaeological surveys have mapped over 200 connected cisterns linked by overflow sluices so that surplus water from full basins automatically cascaded into secondary storage chambers."
+          },
+          {
+            "id": "E",
+            "label": "E",
+            "text": "Water control also served as an unmistakable instrument of political prestige. Visitors emerging from the shadowy Siq were greeted by monumental nymphaea, terraced ornamental gardens, and even a 44-metre-long open-air swimming pool beside the Great Temple. Displaying abundant water in the middle of the desert signalled to caravan merchants from Arabia and Rome that Nabataean rulers commanded both technical mastery and civic stability."
+          },
+          {
+            "id": "F",
+            "label": "F",
+            "text": "Interestingly, Petra's hydraulic network was managed not by an authoritarian central bureaucracy alone, but through a hybrid system of royal oversight and tribal water-sharing compacts. Inscriptions recovered from outlying terraces document strict rotation schedules allocating irrigation hours according to household maintenance duties, ensuring distant farming hamlets repaired upstream channels before drawing their share."
+          },
+          {
+            "id": "G",
+            "label": "G",
+            "text": "The system's eventual decline owed less to engineering failure than to shifting trade routes and seismic upheaval. A catastrophic earthquake in 363 CE shattered major masonry aqueducts and cracked underground cistern linings at a moment when Roman maritime shipping had already eroded Petra's overland incense monopoly. Today, Jordanian hydrologists studying Nabataean check-dams have revived several ancient terraces to shield modern archaeological monuments from destructive flash floods."
+          }
+        ],
+        "diagrams": []
+      },
+      {
+        "passageNumber": 3,
+        "title": "Algorithmic Epistemology and the Illusion of Scientific Consensus",
+        "subtitle": "Reading Passage 3 — Questions 27–40",
+        "paragraphs": [
+          {
+            "id": "p3-1",
+            "label": null,
+            "text": "Automated literature-mining tools promise to rescue modern scholarship from information overload. Every day, biomedical and engineering repositories ingest thousands of preprints, far outstripping what any single specialist can verify. In response, research teams increasingly rely on machine-learning classifiers and citation-graph rankers to map emerging consensus. Yet Dr. Helena Lindqvist argues in her recent monograph that delegating epistemic synthesis to statistical models risks mistaking citation popularity for empirical truth."
+          },
+          {
+            "id": "p3-2",
+            "label": null,
+            "text": "At the root of Lindqvist's critique lies what she terms 'amplified corroboration'. When automated summarizers ingest a corpus, they weigh claims heavily if multiple papers cite the same foundational dataset. However, if ten subsequent papers all derive their conclusions from one flawed trial—without independently replicating the underlying experiment—an algorithm interprets that cluster as ten separate confirmations. Consequently, early methodological errors harden into machine-certified orthodoxy far faster than human peer review can dismantle them."
+          },
+          {
+            "id": "p3-3",
+            "label": null,
+            "text": "Supporters of computational synthesis, such as computational linguist Rajeev Subramanian, counter that human reviewers suffer from equally stubborn blind spots, particularly publication bias against null results. Properly audited pipelines, Subramanian contends, can actually expose negative findings buried in supplementary tables that busy journal editors overlook. He advocates 'adversarial provenance tracking', where every summary statement links directly to sample size, conflict-of-interest disclosures, and replication status rather than raw citation counts."
+          },
+          {
+            "id": "p3-4",
+            "label": null,
+            "text": "Even with transparent provenance, another distortion persists: linguistic homogenization. Because large language models prioritize high-probability phrasings, hedged qualifiers such as 'preliminary evidence suggests under restricted conditions' are routinely compressed into declarative headlines like 'Compound X reverses inflammation'. Over several generations of AI-assisted grant proposals and review articles, nuance evaporates while confidence scores rise."
+          },
+          {
+            "id": "p3-5",
+            "label": null,
+            "text": "The remedy is neither banning computational assistants nor trusting them blindly, Lindqvist concludes, but redesigning scientific interfaces around structured disagreement. Rather than presenting a single smoothed paragraph of pseudo-consensus, synthesis platforms should foreground unresolved contradictions, highlight methodological outliers, and penalize derivative citations that share an identical upstream data source."
+          }
+        ],
+        "diagrams": []
+      }
+    ],
+    "questionGroups": [
+      {
+        "groupId": "p1-g1-tfng",
+        "passageNumber": 1,
+        "questionType": "TRUE_FALSE_NOT_GIVEN",
+        "startQuestion": 1,
+        "endQuestion": 6,
+        "instruction": "Do the following statements agree with the information given in Reading Passage 1? Choose TRUE, FALSE, or NOT GIVEN.",
+        "wordLimitInstruction": null,
+        "sharedOptions": [],
+        "contentTemplate": null,
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 1,
+            "prompt": "Before 1953, most scientists believed the brain performed intense analytical processing throughout sleep."
+          },
+          {
+            "questionNumber": 2,
+            "prompt": "A complete sleep cycle combining NREM and REM states repeats roughly every one and a half to two hours."
+          },
+          {
+            "questionNumber": 3,
+            "prompt": "Melatonin acts directly on muscle tissue to force immediate unconsciousness like a sleeping pill."
+          },
+          {
+            "questionNumber": 4,
+            "prompt": "Caffeine removes accumulated adenosine from the basal forebrain within thirty minutes."
+          },
+          {
+            "questionNumber": 5,
+            "prompt": "Deep slow-wave sleep enlarges brain pathways that help clear waste proteins such as beta-amyloid."
+          },
+          {
+            "questionNumber": 6,
+            "prompt": "Delaying school start times in Seattle and Munich led to longer average sleep duration and fewer morning road accidents."
+          }
+        ]
+      },
+      {
+        "groupId": "p1-g2-note",
+        "passageNumber": 1,
+        "questionType": "NOTE_COMPLETION",
+        "startQuestion": 7,
+        "endQuestion": 13,
+        "instruction": "Complete the notes below. Choose ONE WORD ONLY from the passage for each answer.",
+        "wordLimitInstruction": "ONE WORD ONLY",
+        "sharedOptions": [],
+        "contentTemplate": "Biological Clock & Sleep Architecture Notes\n\n• Master circadian pacemaker: the SCN contains roughly 20,000 {{7}} above the optic chiasm.\n• Morning light detection: retinal cells carrying the photopigment {{8}} send signals to synchronize the clock.\n• Evening hormone signal: darkness allows the {{9}} gland to release melatonin into the blood.\n• Process S (Sleep pressure): waking brain activity generates {{10}} as an energy byproduct.\n• Caffeine effect: blocks sleepiness by sitting inside receptors without {{11}} them.\n• Individual differences: morning or night preferences are influenced by clock {{12}} including PER3.\n• Societal impact: forcing night owls onto early schedules creates social {{13}}, raising metabolic and heart risks.",
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 7,
+            "prompt": "SCN contains roughly 20,000 _____",
+            "wordLimit": 1
+          },
+          {
+            "questionNumber": 8,
+            "prompt": "Photopigment _____",
+            "wordLimit": 1
+          },
+          {
+            "questionNumber": 9,
+            "prompt": "_____ gland",
+            "wordLimit": 1
+          },
+          {
+            "questionNumber": 10,
+            "prompt": "Generates _____",
+            "wordLimit": 1
+          },
+          {
+            "questionNumber": 11,
+            "prompt": "Without _____ them",
+            "wordLimit": 1
+          },
+          {
+            "questionNumber": 12,
+            "prompt": "Clock _____ including PER3",
+            "wordLimit": 1
+          },
+          {
+            "questionNumber": 13,
+            "prompt": "Social _____",
+            "wordLimit": 1
+          }
+        ]
+      },
+      {
+        "groupId": "p2-g1-headings",
+        "passageNumber": 2,
+        "questionType": "MATCHING_HEADINGS",
+        "startQuestion": 14,
+        "endQuestion": 20,
+        "instruction": "Reading Passage 2 has seven paragraphs, A–G. Choose the correct heading for each paragraph from the list of headings below.",
+        "wordLimitInstruction": null,
+        "sharedOptions": [
+          {
+            "key": "i",
+            "text": "Using abundant water displays as a symbol of civic authority"
+          },
+          {
+            "key": "ii",
+            "text": "Precision gradients and mortar formulas in ceramic conduits"
+          },
+          {
+            "key": "iii",
+            "text": "Why ancient springs beneath Petra suddenly dried up"
+          },
+          {
+            "key": "iv",
+            "text": "Taming violent flash floods in an arid landscape"
+          },
+          {
+            "key": "v",
+            "text": "Cooperation between royal governance and local terrace caretakers"
+          },
+          {
+            "key": "vi",
+            "text": "Harvesting surface runoff to feed a desert city"
+          },
+          {
+            "key": "vii",
+            "text": "Natural disaster, economic shifts, and modern restoration"
+          },
+          {
+            "key": "viii",
+            "text": "Hidden underground networks shielding supplies from heat"
+          },
+          {
+            "key": "ix",
+            "text": "Importing timber aqueducts from Roman engineers"
+          }
+        ],
+        "contentTemplate": null,
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 14,
+            "prompt": "Paragraph A",
+            "placeholderLabel": "A"
+          },
+          {
+            "questionNumber": 15,
+            "prompt": "Paragraph B",
+            "placeholderLabel": "B"
+          },
+          {
+            "questionNumber": 16,
+            "prompt": "Paragraph C",
+            "placeholderLabel": "C"
+          },
+          {
+            "questionNumber": 17,
+            "prompt": "Paragraph D",
+            "placeholderLabel": "D"
+          },
+          {
+            "questionNumber": 18,
+            "prompt": "Paragraph E",
+            "placeholderLabel": "E"
+          },
+          {
+            "questionNumber": 19,
+            "prompt": "Paragraph F",
+            "placeholderLabel": "F"
+          },
+          {
+            "questionNumber": 20,
+            "prompt": "Paragraph G",
+            "placeholderLabel": "G"
+          }
+        ]
+      },
+      {
+        "groupId": "p2-g2-mcq-multi",
+        "passageNumber": 2,
+        "questionType": "MULTIPLE_CHOICE_MULTIPLE",
+        "startQuestion": 21,
+        "endQuestion": 22,
+        "instruction": "Choose TWO letters, A–E. Which TWO technical advantages did Petra's terraced water infrastructure provide?",
+        "wordLimitInstruction": null,
+        "sharedOptions": [],
+        "contentTemplate": null,
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 21,
+            "prompt": "First advantage (Questions 21–22: Choose TWO letters A–E)",
+            "maxSelections": 2,
+            "linkedQuestionNumbers": [
+              21,
+              22
+            ],
+            "options": [
+              {
+                "key": "A",
+                "text": "It pumped groundwater upward from deep volcanic caverns."
+              },
+              {
+                "key": "B",
+                "text": "It slowed dangerous flood torrents while capturing fertile silt."
+              },
+              {
+                "key": "C",
+                "text": "It prevented airlocks from rupturing ceramic pipelines on inclines."
+              },
+              {
+                "key": "D",
+                "text": "It relied exclusively on open-air pools to cool drinking water."
+              },
+              {
+                "key": "E",
+                "text": "It operated without any scheduled maintenance from local residents."
+              }
+            ]
+          },
+          {
+            "questionNumber": 22,
+            "prompt": "Second advantage (Questions 21–22)",
+            "maxSelections": 2,
+            "linkedQuestionNumbers": [
+              21,
+              22
+            ],
+            "options": []
+          }
+        ]
+      },
+      {
+        "groupId": "p2-g3-summary",
+        "passageNumber": 2,
+        "questionType": "SUMMARY_COMPLETION",
+        "startQuestion": 23,
+        "endQuestion": 26,
+        "instruction": "Complete the summary below. Choose ONE WORD ONLY from the passage for each answer.",
+        "wordLimitInstruction": "ONE WORD ONLY",
+        "sharedOptions": [],
+        "contentTemplate": "To survive dry seasons lasting up to eight months, Nabataean engineers carved more than 200 underground {{23}} lined with waterproof lime cement. Many were placed beneath courtyard floors or shaded overhangs to reduce evaporative {{24}}. Water control also enhanced Petra's reputation among visiting {{25}} from Rome and Arabia. Although a severe {{26}} in 363 CE damaged major conduits, modern Jordanian hydrologists now restore ancient check-dams to protect the site.",
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 23,
+            "prompt": "Underground _____",
+            "wordLimit": 1
+          },
+          {
+            "questionNumber": 24,
+            "prompt": "Evaporative _____",
+            "wordLimit": 1
+          },
+          {
+            "questionNumber": 25,
+            "prompt": "Visiting _____",
+            "wordLimit": 1
+          },
+          {
+            "questionNumber": 26,
+            "prompt": "Severe _____ in 363 CE",
+            "wordLimit": 1
+          }
+        ]
+      },
+      {
+        "groupId": "p3-g1-ynng",
+        "passageNumber": 3,
+        "questionType": "YES_NO_NOT_GIVEN",
+        "startQuestion": 27,
+        "endQuestion": 31,
+        "instruction": "Do the following statements agree with the claims of the writer in Reading Passage 3? Choose YES, NO, or NOT GIVEN.",
+        "wordLimitInstruction": null,
+        "sharedOptions": [],
+        "contentTemplate": null,
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 27,
+            "prompt": "The daily output of scientific preprints exceeds the reading capacity of any individual expert."
+          },
+          {
+            "questionNumber": 28,
+            "prompt": "Helena Lindqvist believes that frequent citations reliably indicate an experiment has been replicated."
+          },
+          {
+            "questionNumber": 29,
+            "prompt": "Rajeev Subramanian claims automated tools are completely free of the biases that affect human reviewers."
+          },
+          {
+            "questionNumber": 30,
+            "prompt": "Large language models tend to strip away cautious phrasing when summarizing tentative findings."
+          },
+          {
+            "questionNumber": 31,
+            "prompt": "Most leading medical journals already require adversarial provenance tracking before peer review."
+          }
+        ]
+      },
+      {
+        "groupId": "p3-g2-mcq-single",
+        "passageNumber": 3,
+        "questionType": "MULTIPLE_CHOICE_SINGLE",
+        "startQuestion": 32,
+        "endQuestion": 35,
+        "instruction": "Choose the correct letter, A, B, C, or D.",
+        "wordLimitInstruction": null,
+        "sharedOptions": [],
+        "contentTemplate": null,
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 32,
+            "prompt": "What does Lindqvist mean by 'amplified corroboration' in the second paragraph?",
+            "options": [
+              {
+                "key": "A",
+                "text": "Journals intentionally duplicate flawed studies to boost impact factors."
+              },
+              {
+                "key": "B",
+                "text": "Algorithms treat multiple studies citing one flawed dataset as independent proof."
+              },
+              {
+                "key": "C",
+                "text": "Peer reviewers rely too heavily on laboratory replication before publishing."
+              },
+              {
+                "key": "D",
+                "text": "Researchers fabricate extra datasets to trick citation rankers."
+              }
+            ]
+          },
+          {
+            "questionNumber": 33,
+            "prompt": "According to Rajeev Subramanian, how could audited computational pipelines improve literature reviews?",
+            "options": [
+              {
+                "key": "A",
+                "text": "By deleting all papers with negative or null experimental outcomes."
+              },
+              {
+                "key": "B",
+                "text": "By surfacing buried null findings and linking claims to study metadata."
+              },
+              {
+                "key": "C",
+                "text": "By replacing human journal editors with automated rankers."
+              },
+              {
+                "key": "D",
+                "text": "By prioritizing preprints with the shortest abstracts."
+              }
+            ]
+          },
+          {
+            "questionNumber": 34,
+            "prompt": "Why does 'linguistic homogenization' worry the author in the fourth paragraph?",
+            "options": [
+              {
+                "key": "A",
+                "text": "It translates non-English studies inaccurately."
+              },
+              {
+                "key": "B",
+                "text": "It lengthens academic grant proposals unnecessarily."
+              },
+              {
+                "key": "C",
+                "text": "It turns cautious scientific caveats into overly confident assertions."
+              },
+              {
+                "key": "D",
+                "text": "It forces researchers to cite older textbooks instead of preprints."
+              }
+            ]
+          },
+          {
+            "questionNumber": 35,
+            "prompt": "What final recommendation does Lindqvist offer for scientific synthesis tools?",
+            "options": [
+              {
+                "key": "A",
+                "text": "Prohibit machine-learning summarizers from biomedical repositories."
+              },
+              {
+                "key": "B",
+                "text": "Present a single polished summary paragraph for non-specialist readers."
+              },
+              {
+                "key": "C",
+                "text": "Highlight conflicting evidence and down-weight derivative citations."
+              },
+              {
+                "key": "D",
+                "text": "Require every grant proposal to include at least ten AI summaries."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "groupId": "p3-g3-word-bank",
+        "passageNumber": 3,
+        "questionType": "SUMMARY_COMPLETION_WORD_BANK",
+        "startQuestion": 36,
+        "endQuestion": 40,
+        "instruction": "Complete the summary using the list of words, A–H, below.",
+        "wordLimitInstruction": null,
+        "sharedOptions": [
+          {
+            "key": "A",
+            "text": "disagreement"
+          },
+          {
+            "key": "B",
+            "text": "popularity"
+          },
+          {
+            "key": "C",
+            "text": "replication"
+          },
+          {
+            "key": "D",
+            "text": "nuance"
+          },
+          {
+            "key": "E",
+            "text": "funding"
+          },
+          {
+            "key": "F",
+            "text": "disclosure"
+          },
+          {
+            "key": "G",
+            "text": "publication"
+          },
+          {
+            "key": "H",
+            "text": "orthodoxy"
+          }
+        ],
+        "contentTemplate": "While automated citation tools help manage rapid research output, critics warn they often confuse citation {{36}} with genuine scientific validity. Because multiple papers may cite one unverified study without independent {{37}}, errors quickly solidify into accepted {{38}}. Furthermore, AI text generators compress hedged caveats, stripping away vital {{39}}. Rather than forcing artificial consensus, future synthesis interfaces should explicitly display structured {{40}}.",
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 36,
+            "prompt": "Citation _____"
+          },
+          {
+            "questionNumber": 37,
+            "prompt": "Independent _____"
+          },
+          {
+            "questionNumber": 38,
+            "prompt": "Accepted _____"
+          },
+          {
+            "questionNumber": 39,
+            "prompt": "Vital _____"
+          },
+          {
+            "questionNumber": 40,
+            "prompt": "Structured _____"
+          }
+        ]
+      }
+    ],
+    "answerKey": [
+      {
+        "questionNumber": 1,
+        "correctAnswer": "FALSE",
+        "acceptableAnswers": [
+          "FALSE"
+        ],
+        "evidenceParagraphId": "p1-1",
+        "evidenceQuote": "human slumber was widely interpreted as a uniform period of passive shutdown during which the brain simply rested from daytime exertion",
+        "explanationVn": "Đoạn 1 nêu trước năm 1953, giấc ngủ được hiểu là giai đoạn 'passive shutdown' (tắt nguồn thụ động để nghỉ ngơi), trái ngược với khẳng định bộ não phân tích dữ dội.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 2,
+        "correctAnswer": "TRUE",
+        "acceptableAnswers": [
+          "TRUE"
+        ],
+        "evidenceParagraphId": "p1-1",
+        "evidenceQuote": "the sleeping brain cycles every 90 to 110 minutes through non-rapid eye movement (NREM) stages and rapid eye movement (REM) episodes",
+        "explanationVn": "Chu kỳ 90 đến 110 phút tương ứng với khoảng 1,5 đến 2 giờ (roughly one and a half to two hours).",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 3,
+        "correctAnswer": "FALSE",
+        "acceptableAnswers": [
+          "FALSE"
+        ],
+        "evidenceParagraphId": "p1-2",
+        "evidenceQuote": "Contrary to popular marketing claims, melatonin does not act as a heavy sedative; instead, it functions like a starting pistol that opens the biological gate for sleep onset.",
+        "explanationVn": "Bài đọc khẳng định melatonin KHÔNG hoạt động như thuốc an thần mạnh (heavy sedative) mà chỉ mở cổng sinh học cho giấc ngủ.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 4,
+        "correctAnswer": "NOT GIVEN",
+        "acceptableAnswers": [
+          "NOT GIVEN"
+        ],
+        "evidenceParagraphId": "p1-3",
+        "evidenceQuote": "Caffeine staves off fatigue precisely because its molecular geometry resembles adenosine closely enough to occupy adenosine receptors without activating them.",
+        "explanationVn": "Đoạn 3 chỉ nói caffeine chiếm giữ thụ thể adenosine chứ không hề đề cập việc loại bỏ adenosine trong vòng 30 phút.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 5,
+        "correctAnswer": "TRUE",
+        "acceptableAnswers": [
+          "TRUE"
+        ],
+        "evidenceParagraphId": "p1-3",
+        "evidenceQuote": "Once restorative deep slow-wave sleep begins, specialized glymphatic channels expand by up to 60 percent, flushing accumulated metabolic debris—including beta-amyloid peptides—from interstitial brain tissue.",
+        "explanationVn": "Các kênh glymphatic mở rộng tới 60% trong giấc ngủ sóng chậm sâu để rửa trôi chất thải chuyển hóa bao gồm beta-amyloid.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 6,
+        "correctAnswer": "TRUE",
+        "acceptableAnswers": [
+          "TRUE"
+        ],
+        "evidenceParagraphId": "p1-4",
+        "evidenceQuote": "documented not only an extra 34 minutes of nightly sleep per student, but also measurable declines in morning traffic accidents and truancy.",
+        "explanationVn": "Các chương trình thí điểm ở Seattle và Munich ghi nhận học sinh ngủ thêm 34 phút và giảm tai nạn giao thông buổi sáng.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 7,
+        "correctAnswer": "neurons",
+        "acceptableAnswers": [
+          "neurons"
+        ],
+        "evidenceParagraphId": "p1-2",
+        "evidenceQuote": "a pinhead-sized cluster of roughly 20,000 neurons situated directly above the optic chiasm",
+        "explanationVn": "Cụm SCN chứa khoảng 20.000 'neurons' nằm ngay trên giao thoa thị giác.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 8,
+        "correctAnswer": "melanopsin",
+        "acceptableAnswers": [
+          "melanopsin"
+        ],
+        "evidenceParagraphId": "p1-2",
+        "evidenceQuote": "Specialized retinal ganglion cells containing the photopigment melanopsin detect morning blue-wavelength light",
+        "explanationVn": "Sắc tố quang học được nhắc đến trực tiếp là 'melanopsin'.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 9,
+        "correctAnswer": "pineal",
+        "acceptableAnswers": [
+          "pineal"
+        ],
+        "evidenceParagraphId": "p1-2",
+        "evidenceQuote": "the SCN lifts its inhibitory brake on the pineal gland, prompting the secretion of melatonin into the bloodstream",
+        "explanationVn": "Tuyến tiết melatonin là 'pineal' gland (tuyến tùng).",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 10,
+        "correctAnswer": "adenosine",
+        "acceptableAnswers": [
+          "adenosine"
+        ],
+        "evidenceParagraphId": "p1-3",
+        "evidenceQuote": "Throughout waking hours, neurons consume cellular fuel and release adenosine as a metabolic byproduct.",
+        "explanationVn": "Hoạt động khi thức giải phóng 'adenosine' làm sản phẩm phụ chuyển hóa.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 11,
+        "correctAnswer": "activating",
+        "acceptableAnswers": [
+          "activating"
+        ],
+        "evidenceParagraphId": "p1-3",
+        "evidenceQuote": "occupy adenosine receptors without activating them",
+        "explanationVn": "Caffeine gắn vào thụ thể mà không kích hoạt chúng ('activating').",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 12,
+        "correctAnswer": "genes",
+        "acceptableAnswers": [
+          "genes"
+        ],
+        "evidenceParagraphId": "p1-4",
+        "evidenceQuote": "stem largely from variations in core clock genes such as PER3",
+        "explanationVn": "Biến thể ở các gen đồng hồ sinh học ('genes') như PER3 quyết định chronotype.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 13,
+        "correctAnswer": "jetlag",
+        "acceptableAnswers": [
+          "jetlag"
+        ],
+        "evidenceParagraphId": "p1-4",
+        "evidenceQuote": "forcing late chronotypes onto early industrial schedules induces 'social jetlag'",
+        "explanationVn": "Thuật ngữ trong đoạn 4 là 'social jetlag'.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 14,
+        "correctAnswer": "vi",
+        "acceptableAnswers": [
+          "vi"
+        ],
+        "evidenceParagraphId": "A",
+        "evidenceQuote": "by capturing almost every drop of seasonal flash-flood runoff across a 92-square-kilometre catchment area",
+        "explanationVn": "Đoạn A nói về cách người Nabataean thu gom nước mưa chảy tràn bề mặt để nuôi sống đô thị giữa sa mạc.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 15,
+        "correctAnswer": "iv",
+        "acceptableAnswers": [
+          "iv"
+        ],
+        "evidenceParagraphId": "B",
+        "evidenceQuote": "Nabataean builders erected staggered retention dams across tributary wadis, breaking flood momentum into manageable steps",
+        "explanationVn": "Đoạn B mô tả các đập bậc thang làm giảm sức công phá của lũ quét mùa đông.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 16,
+        "correctAnswer": "ii",
+        "acceptableAnswers": [
+          "ii"
+        ],
+        "evidenceParagraphId": "C",
+        "evidenceQuote": "sealed with hydraulic mortar mixed from volcanic ash and crushed limestone. Crucially, the pipes were laid at carefully calibrated gradients averaging two degrees",
+        "explanationVn": "Đoạn C trình bày độ dốc chuẩn 2 độ và công thức vữa thủy lực cho ống dẫn bằng gốm.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 17,
+        "correctAnswer": "viii",
+        "acceptableAnswers": [
+          "viii"
+        ],
+        "evidenceParagraphId": "D",
+        "evidenceQuote": "the city relied on subterranean rock-cut cisterns plastered with impermeable lime cement. Many reservoirs were deliberately carved beneath courtyard floors and shadowed cliff overhangs, cutting evaporative loss to near zero.",
+        "explanationVn": "Đoạn D nói về mạng lưới bể chứa ngầm chống bốc hơi dưới bóng râm và sân nhà.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 18,
+        "correctAnswer": "i",
+        "acceptableAnswers": [
+          "i"
+        ],
+        "evidenceParagraphId": "E",
+        "evidenceQuote": "Water control also served as an unmistakable instrument of political prestige.",
+        "explanationVn": "Đoạn E giải thích các công trình nước tráng lệ thể hiện uy quyền chính trị trước thương nhân ngoại quốc.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 19,
+        "correctAnswer": "v",
+        "acceptableAnswers": [
+          "v"
+        ],
+        "evidenceParagraphId": "F",
+        "evidenceQuote": "through a hybrid system of royal oversight and tribal water-sharing compacts",
+        "explanationVn": "Đoạn F nêu sự phối hợp giữa giám sát hoàng gia và giao ước chia nước của các bộ lạc.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 20,
+        "correctAnswer": "vii",
+        "acceptableAnswers": [
+          "vii"
+        ],
+        "evidenceParagraphId": "G",
+        "evidenceQuote": "A catastrophic earthquake in 363 CE shattered major masonry aqueducts and cracked underground cistern linings at a moment when Roman maritime shipping had already eroded Petra's overland incense monopoly. Today, Jordanian hydrologists studying Nabataean check-dams have revived several ancient terraces",
+        "explanationVn": "Đoạn G tổng hợp động đất năm 363, sự chuyển dịch thương mại và việc khôi phục hiện đại.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 21,
+        "correctAnswer": "B",
+        "acceptableAnswers": [
+          "B",
+          "C"
+        ],
+        "evidenceParagraphId": "B",
+        "evidenceQuote": "breaking flood momentum into manageable steps while trapping nutrient-rich silt behind curved stone barriers",
+        "explanationVn": "Đoạn B: hệ thống đập giảm tốc độ dòng lũ và giữ lại lớp phù sa màu mỡ.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 22,
+        "correctAnswer": "C",
+        "acceptableAnswers": [
+          "B",
+          "C"
+        ],
+        "evidenceParagraphId": "C",
+        "evidenceQuote": "preventing airlocks from bursting joints on steep slopes",
+        "explanationVn": "Đoạn C: độ dốc được tính toán kỹ giúp ngăn túi khí làm vỡ khớp nối ống trên sườn dốc.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 23,
+        "correctAnswer": "cisterns",
+        "acceptableAnswers": [
+          "cisterns"
+        ],
+        "evidenceParagraphId": "D",
+        "evidenceQuote": "Archaeological surveys have mapped over 200 connected cisterns linked by overflow sluices",
+        "explanationVn": "Khảo cổ học lập bản đồ hơn 200 bể chứa ngầm ('cisterns') nối thông nhau.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 24,
+        "correctAnswer": "loss",
+        "acceptableAnswers": [
+          "loss",
+          "evaporation"
+        ],
+        "evidenceParagraphId": "D",
+        "evidenceQuote": "cutting evaporative loss to near zero",
+        "explanationVn": "Đoạn D mô tả giảm thất thoát bay hơi ('evaporative loss') xuống gần bằng không.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 25,
+        "correctAnswer": "merchants",
+        "acceptableAnswers": [
+          "merchants"
+        ],
+        "evidenceParagraphId": "E",
+        "evidenceQuote": "signalled to caravan merchants from Arabia and Rome that Nabataean rulers commanded both technical mastery and civic stability",
+        "explanationVn": "Các thương nhân đoàn lữ hành ('merchants') từ Ả Rập và La Mã.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 26,
+        "correctAnswer": "earthquake",
+        "acceptableAnswers": [
+          "earthquake"
+        ],
+        "evidenceParagraphId": "G",
+        "evidenceQuote": "A catastrophic earthquake in 363 CE shattered major masonry aqueducts",
+        "explanationVn": "Trận động đất thảm khốc ('earthquake') năm 363 SCN.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 27,
+        "correctAnswer": "YES",
+        "acceptableAnswers": [
+          "YES"
+        ],
+        "evidenceParagraphId": "p3-1",
+        "evidenceQuote": "biomedical and engineering repositories ingest thousands of preprints, far outstripping what any single specialist can verify",
+        "explanationVn": "Tác giả khẳng định số lượng bản thảo hàng ngày vượt xa khả năng kiểm chứng của bất kỳ chuyên gia đơn lẻ nào.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 28,
+        "correctAnswer": "NO",
+        "acceptableAnswers": [
+          "NO"
+        ],
+        "evidenceParagraphId": "p3-2",
+        "evidenceQuote": "if ten subsequent papers all derive their conclusions from one flawed trial—without independently replicating the underlying experiment—an algorithm interprets that cluster as ten separate confirmations",
+        "explanationVn": "Lindqvist lập luận ngược lại: nhiều trích dẫn có thể chỉ là lặp lại một thử nghiệm lỗi mà không hề được tái lập độc lập.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 29,
+        "correctAnswer": "NO",
+        "acceptableAnswers": [
+          "NO"
+        ],
+        "evidenceParagraphId": "p3-3",
+        "evidenceQuote": "counter that human reviewers suffer from equally stubborn blind spots",
+        "explanationVn": "Subramanian chỉ nói thuật toán được kiểm toán kỹ có thể bộc lộ kết quả âm, chứ KHÔNG nói công cụ tự động hoàn toàn miễn nhiễm thiên kiến (mà còn nhấn mạnh cần kiểm toán và adversarial provenance tracking).",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 30,
+        "correctAnswer": "YES",
+        "acceptableAnswers": [
+          "YES"
+        ],
+        "evidenceParagraphId": "p3-4",
+        "evidenceQuote": "hedged qualifiers such as 'preliminary evidence suggests under restricted conditions' are routinely compressed into declarative headlines",
+        "explanationVn": "Các mô hình ngôn ngữ lớn thường nén bỏ từ ngữ dè dặt thành tiêu đề khẳng định chắc chắn.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 31,
+        "correctAnswer": "NOT GIVEN",
+        "acceptableAnswers": [
+          "NOT GIVEN"
+        ],
+        "evidenceParagraphId": "p3-3",
+        "evidenceQuote": "He advocates 'adversarial provenance tracking', where every summary statement links directly to sample size",
+        "explanationVn": "Bài viết chỉ nêu Subramanian đề xuất phương pháp này, không nói các tạp chí y khoa hàng đầu đã bắt buộc áp dụng hay chưa.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 32,
+        "correctAnswer": "B",
+        "acceptableAnswers": [
+          "B"
+        ],
+        "evidenceParagraphId": "p3-2",
+        "evidenceQuote": "if ten subsequent papers all derive their conclusions from one flawed trial—without independently replicating the underlying experiment—an algorithm interprets that cluster as ten separate confirmations",
+        "explanationVn": "Đáp án B diễn giải chính xác khái niệm 'amplified corroboration' ở đoạn 2.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 33,
+        "correctAnswer": "B",
+        "acceptableAnswers": [
+          "B"
+        ],
+        "evidenceParagraphId": "p3-3",
+        "evidenceQuote": "expose negative findings buried in supplementary tables that busy journal editors overlook. He advocates 'adversarial provenance tracking', where every summary statement links directly to sample size, conflict-of-interest disclosures, and replication status",
+        "explanationVn": "Subramanian cho rằng quy trình kiểm toán tốt giúp làm lộ các kết quả âm bị chôn vùi và gắn liền dữ liệu nguồn.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 34,
+        "correctAnswer": "C",
+        "acceptableAnswers": [
+          "C"
+        ],
+        "evidenceParagraphId": "p3-4",
+        "evidenceQuote": "nuance evaporates while confidence scores rise",
+        "explanationVn": "Sự đồng nhất hóa ngôn ngữ biến các lưu ý thận trọng thành khẳng định tự tin thái quá (mất sắc thái).",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 35,
+        "correctAnswer": "C",
+        "acceptableAnswers": [
+          "C"
+        ],
+        "evidenceParagraphId": "p3-5",
+        "evidenceQuote": "synthesis platforms should foreground unresolved contradictions, highlight methodological outliers, and penalize derivative citations that share an identical upstream data source",
+        "explanationVn": "Lindqvist khuyến nghị làm nổi bật mâu thuẫn chưa giải quyết và giảm trọng số các trích dẫn phái sinh chung một nguồn.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 36,
+        "correctAnswer": "B",
+        "acceptableAnswers": [
+          "B"
+        ],
+        "evidenceParagraphId": "p3-1",
+        "evidenceQuote": "delegating epistemic synthesis to statistical models risks mistaking citation popularity for empirical truth",
+        "explanationVn": "Khớp từ 'popularity' (B).",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 37,
+        "correctAnswer": "C",
+        "acceptableAnswers": [
+          "C"
+        ],
+        "evidenceParagraphId": "p3-2",
+        "evidenceQuote": "without independently replicating the underlying experiment",
+        "explanationVn": "Khớp khái niệm 'replication' (C).",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 38,
+        "correctAnswer": "H",
+        "acceptableAnswers": [
+          "H"
+        ],
+        "evidenceParagraphId": "p3-2",
+        "evidenceQuote": "early methodological errors harden into machine-certified orthodoxy",
+        "explanationVn": "Khớp từ 'orthodoxy' (H).",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 39,
+        "correctAnswer": "D",
+        "acceptableAnswers": [
+          "D"
+        ],
+        "evidenceParagraphId": "p3-4",
+        "evidenceQuote": "nuance evaporates while confidence scores rise",
+        "explanationVn": "Khớp từ 'nuance' (D).",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 40,
+        "correctAnswer": "A",
+        "acceptableAnswers": [
+          "A"
+        ],
+        "evidenceParagraphId": "p3-5",
+        "evidenceQuote": "redesigning scientific interfaces around structured disagreement",
+        "explanationVn": "Khớp từ 'disagreement' (A).",
+        "aiGenerated": false
+      }
+    ]
+  },
+  {
+    "seedSlug": "ielts-academic-marine-bioacoustics",
+    "title": "Marine Bioacoustics: Listening to Shifting Oceans",
+    "description": "Bài đọc lẻ Academic 1 Passage (13 câu - 20 phút) luyện Matching Information, Sentence Completion và Short Answer.",
+    "testType": "ACADEMIC",
+    "recommendedTimeMinutes": 20,
+    "passages": [
+      {
+        "passageNumber": 1,
+        "title": "Marine Bioacoustics: Listening to Shifting Oceans",
+        "subtitle": "Single Passage Practice — Questions 1–13",
+        "paragraphs": [
+          {
+            "id": "A",
+            "label": "A",
+            "text": "Light penetrates barely two hundred metres into clear ocean water, rendering optical cameras largely blind across the abyssal expanse. Sound, by contrast, travels nearly five times faster underwater than in air and propagates across entire ocean basins with minimal attenuation. Since the early 2000s, marine ecologists have deployed stationary hydrophone arrays on seafloors and autonomous gliders to eavesdrop on submarine ecosystems, transforming acoustics into a non-invasive census tool."
+          },
+          {
+            "id": "B",
+            "label": "B",
+            "text": "Healthy coral reefs emit a surprisingly raucous chorus. At dusk, snapping shrimp crackle like frying bacon while reef fish grunt and drum to defend territories. Field trials off Queensland demonstrated that larval damselfish use this rhythmic soundscape as an acoustic beacon, swimming kilometres toward vibrant reefs while steering clear of silent, bleached colonies. When underwater loudspeakers broadcast healthy reef recordings onto degraded rubble patches, juvenile fish settlement doubled within forty days."
+          },
+          {
+            "id": "C",
+            "label": "C",
+            "text": "Beyond charting biodiversity, acoustic monitoring reveals how human commerce reshapes marine communication. Commercial container shipping has doubled ambient low-frequency noise every decade since 1960 across busy North Atlantic lanes. Blue and fin whales, whose low-pitched calls overlap directly with propeller cavitation frequencies between 20 and 100 hertz, have responded by shrinking their calling range by up to 80 percent or shifting calls upward in pitch—a costly vocal adaptation that consumes extra metabolic energy."
+          },
+          {
+            "id": "D",
+            "label": "D",
+            "text": "Not all anthropogenic sounds are continuous. Offshore wind-farm pile driving and seismic airgun surveys produce impulsive blasts exceeding 230 decibels. Regulators in Denmark and Germany now mandate surrounding construction sites with 'bubble curtains'—perforated hoses encircling the seabed that release dense walls of rising air bubbles. Because sound waves scatter sharply whenever they cross boundaries between water and compressible gas, a well-tuned double bubble curtain slashes peak acoustic pressure by more than 90 percent."
+          },
+          {
+            "id": "E",
+            "label": "E",
+            "text": "Technological breakthroughs have also lowered barriers to global ocean listening. Whereas early cabled observatories required multi-million-dollar fibre links, today's solar-powered wave gliders carry solid-state recorders capable of logging terabytes of compressed audio for six months at a stretch. Open-source machine-learning libraries trained on labelled spectrograms can now distinguish among forty cetacean dialects in real time, flagging illegal dynamite fishing blasts to coastal patrol vessels within minutes."
+          },
+          {
+            "id": "F",
+            "label": "F",
+            "text": "Still, bioacoustics carries its own blind spots. Soft-bodied invertebrates such as jellyfish and many deep-sea sponges generate almost no detectable vocalizations, creating a deceptive silence even in dense habitats. Furthermore, underwater acoustics offers no simple universal baseline because natural noise fluctuates dramatically with wind speed, ice cracking, and seasonal plankton migrations. Ecologists therefore insist that listening stations supplement—rather than replace—visual dive transects and environmental DNA sampling."
+          }
+        ],
+        "diagrams": []
+      }
+    ],
+    "questionGroups": [
+      {
+        "groupId": "mb-g1-match-info",
+        "passageNumber": 1,
+        "questionType": "MATCHING_INFORMATION",
+        "startQuestion": 1,
+        "endQuestion": 5,
+        "instruction": "Reading Passage 1 has six paragraphs, A–F. Which paragraph contains the following information? NB: You may use any letter more than once.",
+        "wordLimitInstruction": null,
+        "sharedOptions": [
+          {
+            "key": "A",
+            "text": "Paragraph A"
+          },
+          {
+            "key": "B",
+            "text": "Paragraph B"
+          },
+          {
+            "key": "C",
+            "text": "Paragraph C"
+          },
+          {
+            "key": "D",
+            "text": "Paragraph D"
+          },
+          {
+            "key": "E",
+            "text": "Paragraph E"
+          },
+          {
+            "key": "F",
+            "text": "Paragraph F"
+          }
+        ],
+        "contentTemplate": null,
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 1,
+            "prompt": "An engineering technique that uses trapped gas to dampen loud underwater construction blasts."
+          },
+          {
+            "questionNumber": 2,
+            "prompt": "A reason why acoustic sensors alone fail to detect certain marine species."
+          },
+          {
+            "questionNumber": 3,
+            "prompt": "Evidence that replaying natural reef audio encourages young fish to colonize damaged habitats."
+          },
+          {
+            "questionNumber": 4,
+            "prompt": "A physical comparison explaining why acoustic waves outperform light across deep ocean distances."
+          },
+          {
+            "questionNumber": 5,
+            "prompt": "How artificial intelligence helps authorities detect unlawful destructive fishing practices."
+          }
+        ]
+      },
+      {
+        "groupId": "mb-g2-sent-comp",
+        "passageNumber": 1,
+        "questionType": "SENTENCE_COMPLETION",
+        "startQuestion": 6,
+        "endQuestion": 9,
+        "instruction": "Complete the sentences below. Choose NO MORE THAN TWO WORDS from the passage for each answer.",
+        "wordLimitInstruction": "NO MORE THAN TWO WORDS",
+        "sharedOptions": [],
+        "contentTemplate": "6. Larval damselfish navigate toward healthy reefs by treating the crackling chorus of snapping shrimp and fish as an {{6}}.\n7. Whale communication frequencies directly collide with noise produced by ship {{7}}.\n8. Rising air released through {{8}} shields nearby marine life from pile-driving shockwaves.\n9. Scientists recommend pairing acoustic sensors with visual surveys and {{9}} to overcome silent species blind spots.",
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 6,
+            "prompt": "Treats reef chorus as an _____",
+            "wordLimit": 2
+          },
+          {
+            "questionNumber": 7,
+            "prompt": "Noise from ship _____",
+            "wordLimit": 2
+          },
+          {
+            "questionNumber": 8,
+            "prompt": "Released through _____",
+            "wordLimit": 2
+          },
+          {
+            "questionNumber": 9,
+            "prompt": "Pair with visual surveys and _____",
+            "wordLimit": 2
+          }
+        ]
+      },
+      {
+        "groupId": "mb-g3-short-ans",
+        "passageNumber": 1,
+        "questionType": "SHORT_ANSWER",
+        "startQuestion": 10,
+        "endQuestion": 13,
+        "instruction": "Answer the questions below. Choose NO MORE THAN TWO WORDS AND/OR A NUMBER from the passage for each answer.",
+        "wordLimitInstruction": "NO MORE THAN TWO WORDS AND/OR A NUMBER",
+        "sharedOptions": [],
+        "contentTemplate": null,
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 10,
+            "prompt": "Within how many days did juvenile fish settlement double near loudspeakers?",
+            "wordLimit": 2,
+            "numberAllowed": true
+          },
+          {
+            "questionNumber": 11,
+            "prompt": "By up to what percentage has ship noise reduced blue and fin whale calling range?",
+            "wordLimit": 2,
+            "numberAllowed": true
+          },
+          {
+            "questionNumber": 12,
+            "prompt": "Which power source enables modern wave gliders to record continuously for six months?",
+            "wordLimit": 2,
+            "numberAllowed": false
+          },
+          {
+            "questionNumber": 13,
+            "prompt": "How many cetacean dialects can open-source models now recognize live?",
+            "wordLimit": 2,
+            "numberAllowed": true
+          }
+        ]
+      }
+    ],
+    "answerKey": [
+      {
+        "questionNumber": 1,
+        "correctAnswer": "D",
+        "acceptableAnswers": [
+          "D"
+        ],
+        "evidenceParagraphId": "D",
+        "evidenceQuote": "surrounding construction sites with 'bubble curtains'—perforated hoses encircling the seabed that release dense walls of rising air bubbles",
+        "explanationVn": "Đoạn D mô tả kỹ thuật màn bọt khí (bubble curtains) dùng khí nén làm suy giảm sóng âm khi đóng cọc.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 2,
+        "correctAnswer": "F",
+        "acceptableAnswers": [
+          "F"
+        ],
+        "evidenceParagraphId": "F",
+        "evidenceQuote": "Soft-bodied invertebrates such as jellyfish and many deep-sea sponges generate almost no detectable vocalizations",
+        "explanationVn": "Đoạn F giải thích các sinh vật thân mềm như sứa hầu như không phát âm thanh.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 3,
+        "correctAnswer": "B",
+        "acceptableAnswers": [
+          "B"
+        ],
+        "evidenceParagraphId": "B",
+        "evidenceQuote": "When underwater loudspeakers broadcast healthy reef recordings onto degraded rubble patches, juvenile fish settlement doubled within forty days.",
+        "explanationVn": "Đoạn B đưa dẫn chứng loa phát âm thanh rạn san hô khỏe mạnh giúp số cá con định cư tăng gấp đôi.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 4,
+        "correctAnswer": "A",
+        "acceptableAnswers": [
+          "A"
+        ],
+        "evidenceParagraphId": "A",
+        "evidenceQuote": "Light penetrates barely two hundred metres into clear ocean water, rendering optical cameras largely blind across the abyssal expanse. Sound, by contrast, travels nearly five times faster underwater than in air",
+        "explanationVn": "Đoạn A đối chiếu tầm xuyên thấu ngắn của ánh sáng với khả năng truyền xa của âm thanh dưới nước.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 5,
+        "correctAnswer": "E",
+        "acceptableAnswers": [
+          "E"
+        ],
+        "evidenceParagraphId": "E",
+        "evidenceQuote": "flagging illegal dynamite fishing blasts to coastal patrol vessels within minutes",
+        "explanationVn": "Đoạn E đề cập thư viện học máy báo hiệu các vụ đánh cá bằng thuốc nổ trái phép cho tàu tuần tra.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 6,
+        "correctAnswer": "acoustic beacon",
+        "acceptableAnswers": [
+          "acoustic beacon"
+        ],
+        "evidenceParagraphId": "B",
+        "evidenceQuote": "larval damselfish use this rhythmic soundscape as an acoustic beacon",
+        "explanationVn": "Đoạn B dùng nguyên cụm 'acoustic beacon' (ngọn hải đăng âm thanh).",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 7,
+        "correctAnswer": "propeller cavitation",
+        "acceptableAnswers": [
+          "propeller cavitation"
+        ],
+        "evidenceParagraphId": "C",
+        "evidenceQuote": "overlap directly with propeller cavitation frequencies between 20 and 100 hertz",
+        "explanationVn": "Đoạn C chỉ rõ tần số chồng lấn với 'propeller cavitation' (xâm thực chân vịt).",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 8,
+        "correctAnswer": "perforated hoses",
+        "acceptableAnswers": [
+          "perforated hoses",
+          "bubble curtains"
+        ],
+        "evidenceParagraphId": "D",
+        "evidenceQuote": "perforated hoses encircling the seabed that release dense walls of rising air bubbles",
+        "explanationVn": "Các ống đục lỗ ('perforated hoses') giải phóng bọt khí.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 9,
+        "correctAnswer": "environmental DNA",
+        "acceptableAnswers": [
+          "environmental DNA",
+          "DNA sampling"
+        ],
+        "evidenceParagraphId": "F",
+        "evidenceQuote": "supplement—rather than replace—visual dive transects and environmental DNA sampling",
+        "explanationVn": "Kết hợp khảo sát lặn trực quan và lấy mẫu ADN môi trường ('environmental DNA').",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 10,
+        "correctAnswer": "40 days / forty days",
+        "acceptableAnswers": [
+          "40",
+          "forty",
+          "40 days",
+          "forty days"
+        ],
+        "evidenceParagraphId": "B",
+        "evidenceQuote": "juvenile fish settlement doubled within forty days.",
+        "explanationVn": "Đoạn B: tăng gấp đôi trong vòng 40 ngày ('forty days').",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 11,
+        "correctAnswer": "80 percent / 80%",
+        "acceptableAnswers": [
+          "80%",
+          "80 percent"
+        ],
+        "evidenceParagraphId": "C",
+        "evidenceQuote": "shrinking their calling range by up to 80 percent",
+        "explanationVn": "Đoạn C: phạm vi gọi bị thu hẹp tới 80% ('80 percent').",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 12,
+        "correctAnswer": "solar",
+        "acceptableAnswers": [
+          "solar",
+          "solar power"
+        ],
+        "evidenceParagraphId": "E",
+        "evidenceQuote": "today's solar-powered wave gliders carry solid-state recorders capable of logging terabytes of compressed audio for six months",
+        "explanationVn": "Các tàu lượn sóng chạy bằng năng lượng mặt trời ('solar').",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 13,
+        "correctAnswer": "40 / forty",
+        "acceptableAnswers": [
+          "40",
+          "forty",
+          "40 dialects",
+          "forty dialects"
+        ],
+        "evidenceParagraphId": "E",
+        "evidenceQuote": "distinguish among forty cetacean dialects in real time",
+        "explanationVn": "Phân biệt được 40 phương ngữ cá voi/cá heo ('forty').",
+        "aiGenerated": false
+      }
+    ]
+  },
+  {
+    "seedSlug": "ielts-academic-geothermal-exchanger",
+    "title": "Closed-Loop Geothermal Heat Exchangers",
+    "description": "Bài đọc lẻ Academic 1 Passage (13 câu - 20 phút) có sơ đồ Diagram Label Completion kèm Matching Features và True/False/Not Given.",
+    "testType": "ACADEMIC",
+    "recommendedTimeMinutes": 20,
+    "passages": [
+      {
+        "passageNumber": 1,
+        "title": "Closed-Loop Geothermal Heat Exchangers in Urban Retrofits",
+        "subtitle": "Diagram & Feature Practice — Questions 1–13",
+        "paragraphs": [
+          {
+            "id": "p1",
+            "label": null,
+            "text": "Unlike volcanic geothermal power stations that require superheated steam fissures, shallow closed-loop ground-source heat systems exploit a far simpler thermal property: just a few metres beneath urban pavements, rock temperatures remain remarkably stable year-round at roughly 10 to 15 degrees Celsius. At the heart of a building's thermal plant sits the indoor heat pump, a compact compressor cabinet that transfers heat between indoor radiator circuits and an external fluid loop without burning fossil fuel."
+          },
+          {
+            "id": "p2",
+            "label": null,
+            "text": "Outside the building footprint, supply and return pipes converge inside a buried concrete vault housing a brass distribution hub called a manifold, which balances fluid flow evenly across multiple vertical shafts. Each vertical borehole—typically drilled 120 to 180 metres deep—holds a continuous loop of high-density polyethylene tubing shaped into a tight hairpin turn at the base, known to engineers as a U-bend collector. Because the antifreeze solution circulates strictly inside sealed pipes, it never mixes with groundwater aquifers."
+          },
+          {
+            "id": "p3",
+            "label": null,
+            "text": "Once the collector pipe is lowered into the drilled shaft, crews pump a high-conductivity mixture of bentonite clay and graphite sand—termed thermal grout—around the tubing from bottom to top. This filler eliminates insulating air pockets and locks the borehole wall against surface pollutant seepage. Below roughly 30 metres, the borehole enters dense crystalline bedrock, which acts as a vast natural heat sink in summer and a steady thermal battery throughout winter."
+          },
+          {
+            "id": "p4",
+            "label": null,
+            "text": "Recent comparative trials across Europe highlight why design details dictate long-term efficiency. Dr. Ingrid Lindholm of Uppsala University discovered that boreholes spaced closer than five metres suffer progressive 'thermal exhaustion' after eight winters, dropping seasonal performance by nearly 18 percent. Meanwhile, civil engineer Marco Bellini tested phase-change additives inside grout mixtures in Milan, finding they buffer peak afternoon cooling loads during Mediterranean heatwaves without widening borehole diameters."
+          },
+          {
+            "id": "p5",
+            "label": null,
+            "text": "Policy researchers warn that technical elegance alone rarely drives adoption. Economist Priya Nair analyzed municipal retrofits in Toronto and found that upfront drilling costs—accounting for almost 55 percent of capital outlay—deterred small apartment landlords despite 12-year utility savings. Conversely, acoustic specialist Kenji Takahashi demonstrated that swapping conventional rooftop chillers for buried geothermal loops reduced urban street-canyon ambient noise by six decibels across Kyoto's historic districts."
+          }
+        ],
+        "diagrams": [
+          {
+            "id": "geo-diagram-1",
+            "caption": "Schematic of a Vertical Closed-Loop Geothermal Borehole System",
+            "imageDataUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3NjAgNDYwIiB3aWR0aD0iNzYwIiBoZWlnaHQ9IjQ2MCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InNvaWwiIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iI2U5ZTJkMCIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjQ1JSIgc3RvcC1jb2xvcj0iI2Q0YzRhOCIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiNhODkzNzgiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImJlZHJvY2siIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iIzdjODc5MSIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiM1MzVkNjYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI3NjAiIGhlaWdodD0iMTQ1IiBmaWxsPSIjZjJmN2Y0Ii8+CiAgPHJlY3QgeD0iMCIgeT0iMTQ1IiB3aWR0aD0iNzYwIiBoZWlnaHQ9IjEyNSIgZmlsbD0idXJsKCNzb2lsKSIvPgogIDxyZWN0IHg9IjAiIHk9IjI3MCIgd2lkdGg9Ijc2MCIgaGVpZ2h0PSIxOTAiIGZpbGw9InVybCgjYmVkcm9jaykiLz4KICA8bGluZSB4MT0iMCIgeTE9IjE0NSIgeDI9Ijc2MCIgeTI9IjE0NSIgc3Ryb2tlPSIjM2I5ZTY2IiBzdHJva2Utd2lkdGg9IjQiLz4KCiAgPCEtLSBCdWlsZGluZyAvIEhlYXQgUHVtcCBVbml0IC0tPgogIDxyZWN0IHg9Ijg1IiB5PSI0MiIgd2lkdGg9IjE5MCIgaGVpZ2h0PSIxMDMiIHJ4PSIxMCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjMWUyOTNiIiBzdHJva2Utd2lkdGg9IjIuNSIvPgogIDxwb2x5Z29uIHBvaW50cz0iNzUsNDUgMTgwLDggMjg1LDQ1IiBmaWxsPSIjM2I5ZTY2IiBzdHJva2U9IiMxZTI5M2IiIHN0cm9rZS13aWR0aD0iMiIvPgogIDxyZWN0IHg9IjExMiIgeT0iNjgiIHdpZHRoPSIxMzYiIGhlaWdodD0iNTgiIHJ4PSI2IiBmaWxsPSIjZGNmY2U3IiBzdHJva2U9IiMwNDc4NTciIHN0cm9rZS13aWR0aD0iMiIvPgogIDx0ZXh0IHg9IjE4MCIgeT0iOTUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjEzIiBmb250LXdlaWdodD0iYm9sZCIgZmlsbD0iIzA2NGUzYiI+SU5ET09SIFVOSVQ8L3RleHQ+CiAgPHRleHQgeD0iMTgwIiB5PSIxMTQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjEyIiBmaWxsPSIjMDQ3ODU3Ij4oMSkgX19fX19fX19fX19fPC90ZXh0PgoKICA8IS0tIEhlYWRlciBNYW5pZm9sZCBWYXVsdCAtLT4KICA8cmVjdCB4PSIzMzUiIHk9IjE1MiIgd2lkdGg9IjExMCIgaGVpZ2h0PSI0NCIgcng9IjYiIGZpbGw9IiNmZWYzYzciIHN0cm9rZT0iI2I0NTMwOSIgc3Ryb2tlLXdpZHRoPSIyIi8+CiAgPHRleHQgeD0iMzkwIiB5PSIxNzkiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjEyIiBmb250LXdlaWdodD0iYm9sZCIgZmlsbD0iIzc4MzUwZiI+KDIpIF9fX19fX19fX19fXzwvdGV4dD4KCiAgPCEtLSBIb3Jpem9udGFsIHBpcGVzIC0tPgogIDxsaW5lIHgxPSIyNDgiIHkxPSI5MCIgeDI9IjM1NSIgeTI9IjkwIiBzdHJva2U9IiNlZjQ0NDQiIHN0cm9rZS13aWR0aD0iNSIvPgogIDxsaW5lIHgxPSIzNTUiIHkxPSI5MCIgeDI9IjM1NSIgeTI9IjE1MiIgc3Ryb2tlPSIjZWY0NDQ0IiBzdHJva2Utd2lkdGg9IjUiLz4KICA8bGluZSB4MT0iMjQ4IiB5MT0iMTEyIiB4Mj0iNDI1IiB5Mj0iMTEyIiBzdHJva2U9IiMyNTYzZWIiIHN0cm9rZS13aWR0aD0iNSIvPgogIDxsaW5lIHgxPSI0MjUiIHkxPSIxMTIiIHgyPSI0MjUiIHkyPSIxNTIiIHN0cm9rZT0iIzI1NjNlYiIgc3Ryb2tlLXdpZHRoPSI1Ii8+CgogIDwhLS0gQm9yZWhvbGUgJiBHcm91dCBTZWFsYW50IC0tPgogIDxyZWN0IHg9IjM1MiIgeT0iMTk2IiB3aWR0aD0iNzYiIGhlaWdodD0iMjM2IiByeD0iMTIiIGZpbGw9IiNjYmQ1ZTEiIHN0cm9rZT0iIzMzNDE1NSIgc3Ryb2tlLXdpZHRoPSIyIi8+CiAgPCEtLSBVLUJlbmQgQ29sbGVjdG9yIFBpcGVzIC0tPgogIDxwYXRoIGQ9Ik0gMzc0IDE5NiBMIDM3NCA0MDIgUSAzOTAgNDIyIDQwNiA0MDIgTCA0MDYgMTk2IiBmaWxsPSJub25lIiBzdHJva2U9IiMyNTYzZWIiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CgogIDwhLS0gQW5ub3RhdGlvbnMgLS0+CiAgPGxpbmUgeDE9IjQyOCIgeTE9IjIzNSIgeDI9IjUxNSIgeTI9IjIzNSIgc3Ryb2tlPSIjMWUyOTNiIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWRhc2hhcnJheT0iNCwzIi8+CiAgPHJlY3QgeD0iNTE1IiB5PSIyMTYiIHdpZHRoPSIyMTUiIGhlaWdodD0iMzgiIHJ4PSI2IiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiMzMzQxNTUiIHN0cm9rZS13aWR0aD0iMS41Ii8+CiAgPHRleHQgeD0iNjIyIiB5PSIyMzkiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjEyIiBmb250LXdlaWdodD0iYm9sZCIgZmlsbD0iIzFlMjkzYiI+Qm9yZWhvbGUgRmlsbDogKDMpIF9fX19fX19fX19fXzwvdGV4dD4KCiAgPGxpbmUgeDE9IjQwOCIgeTE9IjMzNSIgeDI9IjUxNSIgeTI9IjMzNSIgc3Ryb2tlPSIjMWUyOTNiIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWRhc2hhcnJheT0iNCwzIi8+CiAgPHJlY3QgeD0iNTE1IiB5PSIzMTYiIHdpZHRoPSIyMTUiIGhlaWdodD0iMzgiIHJ4PSI2IiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiMzMzQxNTUiIHN0cm9rZS13aWR0aD0iMS41Ii8+CiAgPHRleHQgeD0iNjIyIiB5PSIzMzkiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjEyIiBmb250LXdlaWdodD0iYm9sZCIgZmlsbD0iIzFlMjkzYiI+TG9vcCBQaXBlOiAoNCkgX19fX19fX19fX19fPC90ZXh0PgoKICA8cmVjdCB4PSI0MCIgeT0iMzE1IiB3aWR0aD0iMjQ1IiBoZWlnaHQ9IjYyIiByeD0iOCIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjkyIiBzdHJva2U9IiMzMzQxNTUiIHN0cm9rZS13aWR0aD0iMS41Ii8+CiAgPHRleHQgeD0iMTYyIiB5PSIzNDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjEyIiBmb250LXdlaWdodD0iYm9sZCIgZmlsbD0iIzFlMjkzYiI+RGVlcCBUaGVybWFsIExheWVyICgxNTBtKTwvdGV4dD4KICA8dGV4dCB4PSIxNjIiIHk9IjM2MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMzMzQxNTUiPig1KSBfX19fX19fX19fX188L3RleHQ+CgogIDx0ZXh0IHg9IjIwIiB5PSIxNjYiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjExIiBmb250LXdlaWdodD0iYm9sZCIgZmlsbD0iIzVjNDkzMiI+U1VCU09JTCBMQVlFUjwvdGV4dD4KICA8dGV4dCB4PSIyMCIgeT0iMjkwIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIxMSIgZm9udC13ZWlnaHQ9ImJvbGQiIGZpbGw9IiNmMWY1ZjkiPkJFRFJPQ0sgWk9ORTwvdGV4dD4KPC9zdmc+"
+          }
+        ]
+      }
+    ],
+    "questionGroups": [
+      {
+        "groupId": "geo-g1-diagram",
+        "passageNumber": 1,
+        "questionType": "DIAGRAM_LABEL_COMPLETION",
+        "startQuestion": 1,
+        "endQuestion": 5,
+        "instruction": "Label the diagram below. Choose NO MORE THAN TWO WORDS from the passage for each answer.",
+        "wordLimitInstruction": "NO MORE THAN TWO WORDS",
+        "sharedOptions": [],
+        "contentTemplate": null,
+        "tableData": null,
+        "diagramAssetId": "geo-diagram-1",
+        "questions": [
+          {
+            "questionNumber": 1,
+            "prompt": "Indoor thermal plant unit (1)",
+            "placeholderLabel": "Label (1)",
+            "wordLimit": 2
+          },
+          {
+            "questionNumber": 2,
+            "prompt": "Subsurface flow-balancing hub (2)",
+            "placeholderLabel": "Label (2)",
+            "wordLimit": 2
+          },
+          {
+            "questionNumber": 3,
+            "prompt": "High-conductivity borehole filler (3)",
+            "placeholderLabel": "Label (3)",
+            "wordLimit": 2
+          },
+          {
+            "questionNumber": 4,
+            "prompt": "Vertical polyethylene loop pipe (4)",
+            "placeholderLabel": "Label (4)",
+            "wordLimit": 2
+          },
+          {
+            "questionNumber": 5,
+            "prompt": "Deep 150m thermal rock zone (5)",
+            "placeholderLabel": "Label (5)",
+            "wordLimit": 2
+          }
+        ]
+      },
+      {
+        "groupId": "geo-g2-features",
+        "passageNumber": 1,
+        "questionType": "MATCHING_FEATURES",
+        "startQuestion": 6,
+        "endQuestion": 9,
+        "instruction": "Look at the following findings (Questions 6–9) and the list of researchers below. Match each finding with the correct researcher, A–D.",
+        "wordLimitInstruction": null,
+        "sharedOptions": [
+          {
+            "key": "A",
+            "text": "Ingrid Lindholm"
+          },
+          {
+            "key": "B",
+            "text": "Marco Bellini"
+          },
+          {
+            "key": "C",
+            "text": "Priya Nair"
+          },
+          {
+            "key": "D",
+            "text": "Kenji Takahashi"
+          }
+        ],
+        "contentTemplate": null,
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 6,
+            "prompt": "Replacing noisy rooftop air-conditioning equipment noticeably quieted city streets."
+          },
+          {
+            "questionNumber": 7,
+            "prompt": "Placing vertical shafts too close together gradually degrades winter heating output."
+          },
+          {
+            "questionNumber": 8,
+            "prompt": "High initial drilling fees discourage building owners even when long-term bills drop."
+          },
+          {
+            "questionNumber": 9,
+            "prompt": "Specialized borehole fillers can absorb extreme summer heat spikes without wider drilling."
+          }
+        ]
+      },
+      {
+        "groupId": "geo-g3-tfng",
+        "passageNumber": 1,
+        "questionType": "TRUE_FALSE_NOT_GIVEN",
+        "startQuestion": 10,
+        "endQuestion": 13,
+        "instruction": "Do the following statements agree with the information given in the passage? Choose TRUE, FALSE, or NOT GIVEN.",
+        "wordLimitInstruction": null,
+        "sharedOptions": [],
+        "contentTemplate": null,
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 10,
+            "prompt": "Shallow closed-loop systems depend on volcanic steam reservoirs beneath cities."
+          },
+          {
+            "questionNumber": 11,
+            "prompt": "Antifreeze inside closed-loop tubes comes into direct contact with underground drinking water."
+          },
+          {
+            "questionNumber": 12,
+            "prompt": "Thermal grout helps stop pollutants near the surface from leaking down the borehole."
+          },
+          {
+            "questionNumber": 13,
+            "prompt": "Kyoto has mandated that all historic hotels install geothermal loops by 2030."
+          }
+        ]
+      }
+    ],
+    "answerKey": [
+      {
+        "questionNumber": 1,
+        "correctAnswer": "heat pump",
+        "acceptableAnswers": [
+          "heat pump"
+        ],
+        "evidenceParagraphId": "p1",
+        "evidenceQuote": "At the heart of a building's thermal plant sits the indoor heat pump",
+        "explanationVn": "Thiết bị trung tâm trong nhà là máy bơm nhiệt ('heat pump').",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 2,
+        "correctAnswer": "manifold",
+        "acceptableAnswers": [
+          "manifold"
+        ],
+        "evidenceParagraphId": "p2",
+        "evidenceQuote": "a brass distribution hub called a manifold, which balances fluid flow evenly across multiple vertical shafts",
+        "explanationVn": "Bộ chia dòng bằng đồng nằm trong hố kỹ thuật là 'manifold'.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 3,
+        "correctAnswer": "thermal grout",
+        "acceptableAnswers": [
+          "thermal grout",
+          "grout"
+        ],
+        "evidenceParagraphId": "p3",
+        "evidenceQuote": "mixture of bentonite clay and graphite sand—termed thermal grout—around the tubing",
+        "explanationVn": "Vật liệu lấp lỗ khoan dẫn nhiệt gọi là 'thermal grout'.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 4,
+        "correctAnswer": "U-bend collector",
+        "acceptableAnswers": [
+          "U-bend collector",
+          "collector pipe"
+        ],
+        "evidenceParagraphId": "p2",
+        "evidenceQuote": "shaped into a tight hairpin turn at the base, known to engineers as a U-bend collector",
+        "explanationVn": "Ống thu nhiệt uốn chữ U dưới đáy giếng là 'U-bend collector'.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 5,
+        "correctAnswer": "bedrock",
+        "acceptableAnswers": [
+          "bedrock",
+          "crystalline bedrock"
+        ],
+        "evidenceParagraphId": "p3",
+        "evidenceQuote": "the borehole enters dense crystalline bedrock, which acts as a vast natural heat sink",
+        "explanationVn": "Tầng đá gốc sâu bên dưới là 'bedrock' / 'crystalline bedrock'.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 6,
+        "correctAnswer": "D",
+        "acceptableAnswers": [
+          "D"
+        ],
+        "evidenceParagraphId": "p5",
+        "evidenceQuote": "Kenji Takahashi demonstrated that swapping conventional rooftop chillers for buried geothermal loops reduced urban street-canyon ambient noise by six decibels",
+        "explanationVn": "Kenji Takahashi chứng minh việc thay dàn nóng trên mái giúp giảm 6 dB tiếng ồn đường phố.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 7,
+        "correctAnswer": "A",
+        "acceptableAnswers": [
+          "A"
+        ],
+        "evidenceParagraphId": "p4",
+        "evidenceQuote": "Dr. Ingrid Lindholm of Uppsala University discovered that boreholes spaced closer than five metres suffer progressive 'thermal exhaustion'",
+        "explanationVn": "Ingrid Lindholm phát hiện khoan các giếng gần hơn 5m gây suy kiệt nhiệt sau 8 mùa đông.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 8,
+        "correctAnswer": "C",
+        "acceptableAnswers": [
+          "C"
+        ],
+        "evidenceParagraphId": "p5",
+        "evidenceQuote": "Priya Nair analyzed municipal retrofits in Toronto and found that upfront drilling costs—accounting for almost 55 percent of capital outlay—deterred small apartment landlords",
+        "explanationVn": "Priya Nair phân tích chi phí khoan ban đầu khiến chủ nhà nhỏ ngần ngại.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 9,
+        "correctAnswer": "B",
+        "acceptableAnswers": [
+          "B"
+        ],
+        "evidenceParagraphId": "p4",
+        "evidenceQuote": "Marco Bellini tested phase-change additives inside grout mixtures in Milan, finding they buffer peak afternoon cooling loads",
+        "explanationVn": "Marco Bellini thử nghiệm phụ gia chuyển pha trong vữa giúp giảm tải làm mát đỉnh điểm mùa hè.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 10,
+        "correctAnswer": "FALSE",
+        "acceptableAnswers": [
+          "FALSE"
+        ],
+        "evidenceParagraphId": "p1",
+        "evidenceQuote": "Unlike volcanic geothermal power stations that require superheated steam fissures, shallow closed-loop ground-source heat systems exploit a far simpler thermal property",
+        "explanationVn": "Hệ thống vòng kín nông KHÔNG cần mạch hơi núi lửa siêu nhiệt như nhà máy địa nhiệt truyền thống.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 11,
+        "correctAnswer": "FALSE",
+        "acceptableAnswers": [
+          "FALSE"
+        ],
+        "evidenceParagraphId": "p2",
+        "evidenceQuote": "Because the antifreeze solution circulates strictly inside sealed pipes, it never mixes with groundwater aquifers.",
+        "explanationVn": "Dung dịch chống đông tuần hoàn khép kín trong ống và không bao giờ hòa lẫn vào tầng nước ngầm.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 12,
+        "correctAnswer": "TRUE",
+        "acceptableAnswers": [
+          "TRUE"
+        ],
+        "evidenceParagraphId": "p3",
+        "evidenceQuote": "This filler eliminates insulating air pockets and locks the borehole wall against surface pollutant seepage.",
+        "explanationVn": "Vữa nhiệt bịt kín lỗ khoan ngăn chất ô nhiễm từ bề mặt thấm xuống.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 13,
+        "correctAnswer": "NOT GIVEN",
+        "acceptableAnswers": [
+          "NOT GIVEN"
+        ],
+        "evidenceParagraphId": "p5",
+        "evidenceQuote": "reduced urban street-canyon ambient noise by six decibels across Kyoto's historic districts",
+        "explanationVn": "Bài đọc chỉ nhắc kết quả giảm ồn ở Kyoto chứ không hề đề cập quy định bắt buộc đến năm 2030.",
+        "aiGenerated": false
+      }
+    ]
+  },
+  {
+    "seedSlug": "ielts-gt-workplace-ergonomics-charter",
+    "title": "General Training: Workplace Ergonomics & Sabbatical Charter",
+    "description": "Bài đọc General Training (14 câu - 20 phút) luyện Table Completion, True/False/Not Given và Multiple Choice Single.",
+    "testType": "GENERAL_TRAINING",
+    "recommendedTimeMinutes": 20,
+    "passages": [
+      {
+        "passageNumber": 1,
+        "title": "Meridian Logistics Group: Updated Workplace Ergonomics & Sabbatical Charter",
+        "subtitle": "General Training Reading — Questions 1–14",
+        "paragraphs": [
+          {
+            "id": "gt-1",
+            "label": null,
+            "text": "Effective from 1 October, Meridian Logistics Group is revising both its hybrid workstation equipment policy and its paid sabbatical leave scheme. All permanent employees working at least 24 hours per week are eligible immediately upon completing their six-month probationary period; fixed-term contractors on assignments shorter than twelve months are excluded from the sabbatical allowance, though they qualify for desk assessments."
+          },
+          {
+            "id": "gt-2",
+            "label": null,
+            "text": "Under the Ergonomics Support Tier, staff split into three workspace bands. Home-Primary employees (working remotely three or more days weekly) receive a one-off voucher worth £450 to purchase an adjustable mesh chair and monitor riser, whereas Hybrid Flex staff (one to two remote days) qualify for a £250 ergonomic peripheral kit. On-Site Operational employees remain stationed at our regional hubs and receive custom anti-fatigue floor mats alongside annual physiotherapy screening. Vouchers expire 90 days after issuance and cannot be redeemed for cash or laptop hardware."
+          },
+          {
+            "id": "gt-3",
+            "label": null,
+            "text": "To claim reimbursement for an external ergonomic item, employees must upload an itemized VAT receipt to the HR portal within 30 calendar days of purchase. Line managers are no longer required to sign paper claim forms; instead, the Health & Safety coordinator conducts a ten-minute remote video posture check before releasing funds. Equipment valued above £150 remains company property for the first 24 months, meaning departing staff must return chairs in serviceable condition or pay the depreciated balance."
+          },
+          {
+            "id": "gt-4",
+            "label": null,
+            "text": "Meridian's expanded Sabbatical Charter rewards sustained service with protected extended breaks. Staff completing five continuous years earn a four-week paid break at 80 percent base salary, while ten-year veterans unlock an eight-week leave paid at full salary. Applications must be lodged at least four months prior to the proposed departure date, and no more than one member from any five-person project pod may take sabbatical leave simultaneously."
+          }
+        ],
+        "diagrams": []
+      }
+    ],
+    "questionGroups": [
+      {
+        "groupId": "gt-g1-tfng",
+        "passageNumber": 1,
+        "questionType": "TRUE_FALSE_NOT_GIVEN",
+        "startQuestion": 1,
+        "endQuestion": 6,
+        "instruction": "Do the following statements agree with the information given in the text? Choose TRUE, FALSE, or NOT GIVEN.",
+        "wordLimitInstruction": null,
+        "sharedOptions": [],
+        "contentTemplate": null,
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 1,
+            "prompt": "Part-time permanent employees working 20 hours per week are eligible for the sabbatical scheme."
+          },
+          {
+            "questionNumber": 2,
+            "prompt": "Short-term contractors working under one year can still request a workstation ergonomics evaluation."
+          },
+          {
+            "questionNumber": 3,
+            "prompt": "Employees may apply their ergonomic voucher toward upgrading their work laptop."
+          },
+          {
+            "questionNumber": 4,
+            "prompt": "Staff must wait for written signature approval from their line manager before submitting an equipment claim."
+          },
+          {
+            "questionNumber": 5,
+            "prompt": "An employee leaving the company after 18 months must return a £400 company-funded chair or cover its remaining value."
+          },
+          {
+            "questionNumber": 6,
+            "prompt": "Meridian plans to increase the £450 home-office voucher in line with inflation next year."
+          }
+        ]
+      },
+      {
+        "groupId": "gt-g2-table",
+        "passageNumber": 1,
+        "questionType": "TABLE_COMPLETION",
+        "startQuestion": 7,
+        "endQuestion": 11,
+        "instruction": "Complete the table below. Choose NO MORE THAN TWO WORDS AND/OR A NUMBER from the passage for each answer.",
+        "wordLimitInstruction": "NO MORE THAN TWO WORDS AND/OR A NUMBER",
+        "sharedOptions": [],
+        "contentTemplate": null,
+        "tableData": {
+          "headers": [
+            "Program Tier",
+            "Eligibility / Schedule",
+            "Entitlement / Allowance",
+            "Key Condition"
+          ],
+          "rows": [
+            [
+              "Home-Primary Ergonomics",
+              "Remote 3+ days/week",
+              "£450 voucher for chair & {{7}}",
+              "Expires after {{8}}; no cash"
+            ],
+            [
+              "Hybrid Flex Ergonomics",
+              "Remote 1–2 days/week",
+              "£250 peripheral kit",
+              "Requires 10-minute {{9}}"
+            ],
+            [
+              "On-Site Operational",
+              "Regional hub staff",
+              "Floor mats & annual {{10}} screening",
+              "Provided on site"
+            ],
+            [
+              "Five-Year Sabbatical",
+              "5 continuous years",
+              "4 weeks at {{11}} salary",
+              "Apply 4 months ahead"
+            ]
+          ]
+        },
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 7,
+            "prompt": "Chair and _____",
+            "wordLimit": 2,
+            "numberAllowed": false
+          },
+          {
+            "questionNumber": 8,
+            "prompt": "Expires after _____",
+            "wordLimit": 2,
+            "numberAllowed": true
+          },
+          {
+            "questionNumber": 9,
+            "prompt": "10-minute _____",
+            "wordLimit": 2,
+            "numberAllowed": false
+          },
+          {
+            "questionNumber": 10,
+            "prompt": "Annual _____ screening",
+            "wordLimit": 2,
+            "numberAllowed": false
+          },
+          {
+            "questionNumber": 11,
+            "prompt": "4 weeks at _____ salary",
+            "wordLimit": 2,
+            "numberAllowed": true
+          }
+        ]
+      },
+      {
+        "groupId": "gt-g3-mcq",
+        "passageNumber": 1,
+        "questionType": "MULTIPLE_CHOICE_SINGLE",
+        "startQuestion": 12,
+        "endQuestion": 14,
+        "instruction": "Choose the correct letter, A, B, C, or D.",
+        "wordLimitInstruction": null,
+        "sharedOptions": [],
+        "contentTemplate": null,
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 12,
+            "prompt": "What is the deadline for uploading a VAT receipt after purchasing approved ergonomic gear?",
+            "options": [
+              {
+                "key": "A",
+                "text": "Within 10 working days"
+              },
+              {
+                "key": "B",
+                "text": "Within 30 calendar days"
+              },
+              {
+                "key": "C",
+                "text": "Within 90 calendar days"
+              },
+              {
+                "key": "D",
+                "text": "Within 4 months"
+              }
+            ]
+          },
+          {
+            "questionNumber": 13,
+            "prompt": "How is a ten-year employee compensated during an eight-week sabbatical?",
+            "options": [
+              {
+                "key": "A",
+                "text": "Unpaid leave with guaranteed job return"
+              },
+              {
+                "key": "B",
+                "text": "Half of standard monthly pay"
+              },
+              {
+                "key": "C",
+                "text": "80 percent of base salary"
+              },
+              {
+                "key": "D",
+                "text": "100 percent of full salary"
+              }
+            ]
+          },
+          {
+            "questionNumber": 14,
+            "prompt": "Which scheduling restriction applies to sabbatical approvals?",
+            "options": [
+              {
+                "key": "A",
+                "text": "Sabbaticals cannot overlap with peak October logistics weeks."
+              },
+              {
+                "key": "B",
+                "text": "Only one person in a five-person pod can be away on sabbatical at once."
+              },
+              {
+                "key": "C",
+                "text": "Employees must finish their posture check before applying for sabbatical."
+              },
+              {
+                "key": "D",
+                "text": "Ten-year veterans must split their eight weeks into two separate months."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "groupId": "gt-g4-match-endings",
+        "passageNumber": 1,
+        "questionType": "MATCHING_SENTENCE_ENDINGS",
+        "startQuestion": 15,
+        "endQuestion": 16,
+        "instruction": "Complete each sentence with the correct ending, A–D, below.",
+        "wordLimitInstruction": null,
+        "sharedOptions": [
+          {
+            "key": "A",
+            "text": "must be uploaded within thirty calendar days of purchase."
+          },
+          {
+            "key": "B",
+            "text": "take effect immediately upon finishing the probationary period."
+          },
+          {
+            "key": "C",
+            "text": "can be exchanged for cash after ninety days."
+          },
+          {
+            "key": "D",
+            "text": "must be submitted at least four months prior to departure."
+          }
+        ],
+        "contentTemplate": null,
+        "tableData": null,
+        "diagramAssetId": null,
+        "questions": [
+          {
+            "questionNumber": 15,
+            "prompt": "Permanent staff working at least 24 hours per week qualify for benefits that"
+          },
+          {
+            "questionNumber": 16,
+            "prompt": "Formal applications for an extended sabbatical"
+          }
+        ]
+      }
+    ],
+    "answerKey": [
+      {
+        "questionNumber": 1,
+        "correctAnswer": "FALSE",
+        "acceptableAnswers": [
+          "FALSE"
+        ],
+        "evidenceParagraphId": "gt-1",
+        "evidenceQuote": "All permanent employees working at least 24 hours per week are eligible",
+        "explanationVn": "Chính sách yêu cầu làm tối thiểu 24 giờ/tuần, vì vậy nhân viên làm 20 giờ/tuần không đủ điều kiện.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 2,
+        "correctAnswer": "TRUE",
+        "acceptableAnswers": [
+          "TRUE"
+        ],
+        "evidenceParagraphId": "gt-1",
+        "evidenceQuote": "excluded from the sabbatical allowance, though they qualify for desk assessments",
+        "explanationVn": "Nhân viên hợp đồng ngắn hạn không được nghỉ sabbatical nhưng vẫn đủ tiêu chuẩn đánh giá bàn làm việc.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 3,
+        "correctAnswer": "FALSE",
+        "acceptableAnswers": [
+          "FALSE"
+        ],
+        "evidenceParagraphId": "gt-2",
+        "evidenceQuote": "cannot be redeemed for cash or laptop hardware",
+        "explanationVn": "Voucher không được dùng để đổi tiền mặt hoặc phần cứng laptop.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 4,
+        "correctAnswer": "FALSE",
+        "acceptableAnswers": [
+          "FALSE"
+        ],
+        "evidenceParagraphId": "gt-3",
+        "evidenceQuote": "Line managers are no longer required to sign paper claim forms",
+        "explanationVn": "Quản lý trực tiếp không còn cần ký đơn giấy nữa.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 5,
+        "correctAnswer": "TRUE",
+        "acceptableAnswers": [
+          "TRUE"
+        ],
+        "evidenceParagraphId": "gt-3",
+        "evidenceQuote": "Equipment valued above £150 remains company property for the first 24 months, meaning departing staff must return chairs in serviceable condition or pay the depreciated balance.",
+        "explanationVn": "Ghế trị giá trên £150 thuộc tài sản công ty trong 24 tháng đầu; nghỉ việc sau 18 tháng phải trả lại hoặc thanh toán giá trị khấu hao.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 6,
+        "correctAnswer": "NOT GIVEN",
+        "acceptableAnswers": [
+          "NOT GIVEN"
+        ],
+        "evidenceParagraphId": "gt-2",
+        "evidenceQuote": "receive a one-off voucher worth £450",
+        "explanationVn": "Văn bản không đề cập kế hoạch tăng mức voucher theo lạm phát vào năm tới.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 7,
+        "correctAnswer": "monitor riser",
+        "acceptableAnswers": [
+          "monitor riser"
+        ],
+        "evidenceParagraphId": "gt-2",
+        "evidenceQuote": "purchase an adjustable mesh chair and monitor riser",
+        "explanationVn": "Voucher £450 dùng cho ghế lưới và giá nâng màn hình ('monitor riser').",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 8,
+        "correctAnswer": "90 days",
+        "acceptableAnswers": [
+          "90 days"
+        ],
+        "evidenceParagraphId": "gt-2",
+        "evidenceQuote": "Vouchers expire 90 days after issuance",
+        "explanationVn": "Voucher hết hạn sau 90 ngày ('90 days').",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 9,
+        "correctAnswer": "posture check",
+        "acceptableAnswers": [
+          "posture check"
+        ],
+        "evidenceParagraphId": "gt-3",
+        "evidenceQuote": "conducts a ten-minute remote video posture check before releasing funds",
+        "explanationVn": "Kiểm tra tư thế trực tuyến 10 phút ('posture check').",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 10,
+        "correctAnswer": "physiotherapy",
+        "acceptableAnswers": [
+          "physiotherapy"
+        ],
+        "evidenceParagraphId": "gt-2",
+        "evidenceQuote": "alongside annual physiotherapy screening",
+        "explanationVn": "Sàng lọc vật lý trị liệu hàng năm ('physiotherapy').",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 11,
+        "correctAnswer": "80 percent / 80%",
+        "acceptableAnswers": [
+          "80 percent",
+          "80%",
+          "80 percent base"
+        ],
+        "evidenceParagraphId": "gt-4",
+        "evidenceQuote": "a four-week paid break at 80 percent base salary",
+        "explanationVn": "Nhận 80% mức lương cơ bản ('80 percent').",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 12,
+        "correctAnswer": "B",
+        "acceptableAnswers": [
+          "B"
+        ],
+        "evidenceParagraphId": "gt-3",
+        "evidenceQuote": "upload an itemized VAT receipt to the HR portal within 30 calendar days of purchase",
+        "explanationVn": "Tải hóa đơn VAT trong vòng 30 ngày lịch.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 13,
+        "correctAnswer": "D",
+        "acceptableAnswers": [
+          "D"
+        ],
+        "evidenceParagraphId": "gt-4",
+        "evidenceQuote": "ten-year veterans unlock an eight-week leave paid at full salary",
+        "explanationVn": "Nhân viên thâm niên 10 năm được nghỉ 8 tuần hưởng nguyên lương (100%).",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 14,
+        "correctAnswer": "B",
+        "acceptableAnswers": [
+          "B"
+        ],
+        "evidenceParagraphId": "gt-4",
+        "evidenceQuote": "no more than one member from any five-person project pod may take sabbatical leave simultaneously",
+        "explanationVn": "Mỗi nhóm 5 người chỉ tối đa 1 người được nghỉ sabbatical cùng lúc.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 15,
+        "correctAnswer": "B",
+        "acceptableAnswers": [
+          "B"
+        ],
+        "evidenceParagraphId": "gt-1",
+        "evidenceQuote": "eligible immediately upon completing their six-month probationary period",
+        "explanationVn": "Đủ điều kiện ngay sau khi hoàn thành thời gian thử việc 6 tháng.",
+        "aiGenerated": false
+      },
+      {
+        "questionNumber": 16,
+        "correctAnswer": "D",
+        "acceptableAnswers": [
+          "D"
+        ],
+        "evidenceParagraphId": "gt-4",
+        "evidenceQuote": "Applications must be lodged at least four months prior to the proposed departure date",
+        "explanationVn": "Đơn xin nghỉ phải nộp trước ngày dự kiến ít nhất 4 tháng.",
+        "aiGenerated": false
+      }
+    ]
+  }
+]
