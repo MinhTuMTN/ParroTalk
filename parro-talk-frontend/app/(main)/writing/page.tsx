@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   BookOpenCheck,
+  GraduationCap,
   Lightbulb,
   Menu,
   PenTool,
@@ -233,6 +235,13 @@ export default function WritingAssistantPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          <Link
+            href="/ielts-writing"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 dark:border-emerald-700/60 bg-brand-50 dark:bg-emerald-950/60 px-3 py-1.5 text-xs font-bold text-brand-700 dark:text-emerald-300 hover:bg-brand-100 dark:hover:bg-emerald-900/60 transition-colors"
+          >
+            <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>IELTS Writing →</span>
+          </Link>
           <UserMenu />
         </div>
       </header>

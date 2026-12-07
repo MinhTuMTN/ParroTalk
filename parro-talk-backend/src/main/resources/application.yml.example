@@ -118,6 +118,28 @@ application:
     api-token: ${CLOUDFLARE_API_TOKEN:}
     embedding-model: ${CLOUDFLARE_EMBEDDING_MODEL:@cf/baai/bge-m3}
     min-similarity: ${CLOUDFLARE_MIN_SIMILARITY:0.30}
+  ielts-writing:
+    seed-enabled: ${IELTS_WRITING_SEED_ENABLED:true}
+    anthropic:
+      base-url: ${ANTHROPIC_BASE_URL:https://api.anthropic.com}
+      api-keys: ${ANTHROPIC_API_KEYS:}
+      model: ${ANTHROPIC_IELTS_MODEL:claude-haiku-4-5}
+      vision-model: ${ANTHROPIC_IELTS_VISION_MODEL:claude-haiku-4-5}
+      api-version: 2023-06-01
+      max-tokens: ${ANTHROPIC_IELTS_MAX_TOKENS:4096}
+      timeout-seconds: ${ANTHROPIC_IELTS_TIMEOUT_SECONDS:60}
+      prompt-caching-enabled: ${ANTHROPIC_PROMPT_CACHING_ENABLED:true}
+      fallback-to-ai-core: ${IELTS_FALLBACK_TO_AI_CORE:false}
+    nlp:
+      pool-size: ${IELTS_NLP_POOL_SIZE:1}
+      executor-threads: ${IELTS_NLP_THREADS:1}
+      executor-queue-capacity: 32
+      timeout-seconds: 15
+    quota:
+      timezone: ${IELTS_QUOTA_TIMEZONE:Asia/Bangkok}
+      user-daily-limit: ${IELTS_QUOTA_USER_DAILY:5}
+      pro-user-daily-limit: ${IELTS_QUOTA_PRO_DAILY:20}
+      admin-daily-limit: -1
 
 settings:
   default-time-zone: Asia/Bangkok

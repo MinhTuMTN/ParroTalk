@@ -17,7 +17,8 @@ import {
   Tags,
   UsersRound,
   BookType,
-  Layers
+  Layers,
+  GraduationCap
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -94,6 +95,12 @@ export default function Sidebar({
       label: "Vocabularies",
       path: "/admin/vocabularies",
       active: pathname.startsWith("/admin/vocabularies"),
+    },
+    {
+      icon: GraduationCap,
+      label: "IELTS Prompts",
+      path: "/admin/ielts-writing",
+      active: pathname.startsWith("/admin/ielts-writing"),
     },
     {
       icon: KeyRound,

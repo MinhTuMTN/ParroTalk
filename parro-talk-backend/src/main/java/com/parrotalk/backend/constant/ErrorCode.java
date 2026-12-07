@@ -52,6 +52,17 @@ public enum ErrorCode {
     WRITING_AI_ANALYSIS_FAILED(2202, "Unable to analyze the text right now. Please try again shortly.", HttpStatus.BAD_GATEWAY),
     WRITING_INVALID_LEVEL(2203, "Invalid proficiency scale or target level.", HttpStatus.BAD_REQUEST),
 
+    // IELTS Writing
+    IELTS_PROMPT_NOT_FOUND(2301, "IELTS writing prompt not found.", HttpStatus.NOT_FOUND),
+    IELTS_SUBMISSION_NOT_FOUND(2302, "IELTS writing submission not found.", HttpStatus.NOT_FOUND),
+    IELTS_TEST_NOT_FOUND(2303, "IELTS writing test not found.", HttpStatus.NOT_FOUND),
+    IELTS_DAILY_QUOTA_EXCEEDED(2304, "You have reached your daily IELTS grading quota.", HttpStatus.TOO_MANY_REQUESTS),
+    IELTS_GRADING_IN_PROGRESS(2305, "An IELTS grading request is already in progress for you. Please wait.", HttpStatus.CONFLICT),
+    IELTS_GRADING_FAILED(2306, "Unable to grade your IELTS essay right now. Please try again shortly.", HttpStatus.BAD_GATEWAY),
+    IELTS_VISION_EXTRACTION_FAILED(2307, "Unable to extract chart data from the uploaded image.", HttpStatus.BAD_GATEWAY),
+    IELTS_INVALID_IMAGE(2308, "Invalid chart image. Only PNG, JPEG, or WebP files up to 10MB are supported.", HttpStatus.BAD_REQUEST),
+    IELTS_NLP_BUSY(2309, "Text analysis engine is busy. Please try again in a few seconds.", HttpStatus.SERVICE_UNAVAILABLE),
+
     INTERNAL_SERVER_ERROR(1500, "Internal server error.", HttpStatus.INTERNAL_SERVER_ERROR);
 
     /** Numeric application error code */
