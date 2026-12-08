@@ -67,6 +67,7 @@ export default function PracticePage() {
   const [fileUrl, setFileUrl] = useState("");
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
   const [toastError, setToastError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'practice' | 'transcript'>('practice');
   const [awaitingAdvance, setAwaitingAdvance] = useState(false);
@@ -154,6 +155,7 @@ export default function PracticePage() {
   ) => {
     if (!lessonId) return;
     const payload = {
+      segmentIds: segments.map((s) => String(s.id)),
       completed: Array.from(completed),
       skipped: Array.from(skipped),
       inputs: dict,
@@ -162,7 +164,7 @@ export default function PracticePage() {
       activeIndex: idx,
     };
     localStorage.setItem(getProgressStorageKey(lessonId, mode), JSON.stringify(payload));
-  }, [blankDrafts, lessonId, mode]);
+  }, [blankDrafts, lessonId, mode, segments]);
 
   const saveProgressToDb = useCallback(async (isFinished: boolean = false) => {
     if (!lessonId) return;
@@ -226,11 +228,82 @@ export default function PracticePage() {
       }
     } catch (e) {
       console.error("Failed to save progress", e);
-      setToastError("Failed to submit lesson. Please check your network and try again.");
+      const backendMessage = (
+        e as { response?: { data?: { message?: unknown } } }
+      )?.response?.data?.message;
+      setToastError(
+        typeof backendMessage === "string" && backendMessage.trim()
+          ? backendMessage
+          : "Failed to submit lesson. Please check your network and try again."
+      );
     } finally {
       setIsSubmitting(false);
     }
   }, [completedIndices.size, lessonId, mode, router, segments.length]);
+
+  const handleResetProgress = useCallback(async () => {
+    if (!lessonId || isResetting) return;
+    setIsResetting(true);
+    setToastError(null);
+    try {
+      const modePrefix = `${mode}:`;
+      const pendingForMode = [
+        ...Array.from(pendingInteractionsRef.current.entries())
+          .filter(([key]) => key.startsWith(modePrefix))
+          .map(([, promise]) => promise),
+        ...Array.from(pendingSubmissionsRef.current.entries())
+          .filter(([key]) => key.startsWith(modePrefix))
+          .map(([, promise]) => promise),
+      ];
+      if (pendingForMode.length > 0) {
+        await Promise.allSettled(pendingForMode);
+      }
+
+      await lessonService.resetProgress(lessonId, mode);
+      for (const key of Array.from(pendingSubmissionsRef.current.keys())) {
+        if (key.startsWith(modePrefix)) {
+          pendingSubmissionsRef.current.delete(key);
+        }
+      }
+      for (const key of Array.from(failedSubmissionsRef.current.keys())) {
+        if (key.startsWith(modePrefix)) {
+          failedSubmissionsRef.current.delete(key);
+        }
+      }
+      for (const key of Array.from(pendingInteractionsRef.current.keys())) {
+        if (key.startsWith(modePrefix)) {
+          pendingInteractionsRef.current.delete(key);
+        }
+      }
+
+      localStorage.removeItem(getProgressStorageKey(lessonId, mode));
+      if (mode === "FULL") {
+        localStorage.removeItem(`parrotalk_progress_${lessonId}`);
+      }
+
+      setCompletedIndices(new Set());
+      setSkippedIndices(new Set());
+      setInputs({});
+      setBlankDrafts({});
+      setSegmentStats({});
+      setActiveIndex(0);
+      setAwaitingAdvance(false);
+      setToastError(null);
+      activeStudySecondsRef.current = 0;
+    } catch (e) {
+      console.error("Failed to reset lesson progress", e);
+      const backendMessage = (
+        e as { response?: { data?: { message?: unknown } } }
+      )?.response?.data?.message;
+      setToastError(
+        typeof backendMessage === "string" && backendMessage.trim()
+          ? backendMessage
+          : "Failed to reset lesson progress. Please try again."
+      );
+    } finally {
+      setIsResetting(false);
+    }
+  }, [isResetting, lessonId, mode]);
 
   const consumeStudySeconds = useCallback(() => {
     const seconds = activeStudySecondsRef.current;
@@ -310,36 +383,63 @@ export default function PracticePage() {
         // For FULL mode, also fall back to legacy parrotalk_progress_${lessonId} key for backward compatibility
         const initialSkipped = new Set<number>();
         try {
-          const modeScopedRaw = localStorage.getItem(getProgressStorageKey(lessonId, mode));
+          const storageKey = getProgressStorageKey(lessonId, mode);
+          const legacyKey = `parrotalk_progress_${lessonId}`;
+          const modeScopedRaw = localStorage.getItem(storageKey);
           const legacyRaw =
             !modeScopedRaw && mode === "FULL"
-              ? localStorage.getItem(`parrotalk_progress_${lessonId}`)
+              ? localStorage.getItem(legacyKey)
               : null;
           const cached = modeScopedRaw ?? legacyRaw;
           if (cached) {
             const parsed = JSON.parse(cached);
-            if (Array.isArray(parsed.skipped)) {
-              parsed.skipped.forEach((idx: number) => {
-                if (!initialCompleted.has(idx)) {
-                  initialSkipped.add(idx);
-                }
-              });
-            }
-            if (parsed.inputs && typeof parsed.inputs === "object") {
-              Object.entries(parsed.inputs as Record<string, string>).forEach(([k, v]) => {
-                const idx = Number(k);
-                if (!Number.isNaN(idx) && initialInputs[idx] === undefined && typeof v === "string") {
-                  initialInputs[idx] = v;
-                }
-              });
-            }
-            if (parsed.blankDrafts && typeof parsed.blankDrafts === "object") {
-              Object.entries(parsed.blankDrafts as Record<string, FillInBlanksDraftState>).forEach(([k, v]) => {
-                const idx = Number(k);
-                if (!Number.isNaN(idx) && v && typeof v === "object") {
-                  initialBlankDrafts[idx] = v;
-                }
-              });
+            const expectedSegmentIds = sentences.map((s) => String(s.id));
+            const cachedSegmentIds = Array.isArray(parsed?.segmentIds)
+              ? parsed.segmentIds.map((id: unknown) => String(id))
+              : null;
+            const segmentsMatch =
+              cachedSegmentIds !== null &&
+              cachedSegmentIds.length === expectedSegmentIds.length &&
+              cachedSegmentIds.every(
+                (id: string, idx: number) => id === expectedSegmentIds[idx]
+              );
+
+            if (!segmentsMatch) {
+              if (modeScopedRaw) {
+                localStorage.removeItem(storageKey);
+              }
+              if (legacyRaw) {
+                localStorage.removeItem(legacyKey);
+              }
+            } else {
+              if (Array.isArray(parsed.skipped)) {
+                parsed.skipped.forEach((idx: number) => {
+                  if (
+                    typeof idx === "number" &&
+                    idx >= 0 &&
+                    idx < sentences.length &&
+                    !initialCompleted.has(idx)
+                  ) {
+                    initialSkipped.add(idx);
+                  }
+                });
+              }
+              if (parsed.inputs && typeof parsed.inputs === "object") {
+                Object.entries(parsed.inputs as Record<string, string>).forEach(([k, v]) => {
+                  const idx = Number(k);
+                  if (!Number.isNaN(idx) && initialInputs[idx] === undefined && typeof v === "string") {
+                    initialInputs[idx] = v;
+                  }
+                });
+              }
+              if (parsed.blankDrafts && typeof parsed.blankDrafts === "object") {
+                Object.entries(parsed.blankDrafts as Record<string, FillInBlanksDraftState>).forEach(([k, v]) => {
+                  const idx = Number(k);
+                  if (!Number.isNaN(idx) && v && typeof v === "object") {
+                    initialBlankDrafts[idx] = v;
+                  }
+                });
+              }
             }
           }
         } catch (e) {
@@ -616,7 +716,15 @@ export default function PracticePage() {
         percent={percent}
         mode={mode}
         onModeChange={handleModeChange}
-        modeDisabled={isSubmitting}
+        modeDisabled={isSubmitting || isResetting}
+        onResetProgress={handleResetProgress}
+        isResetting={isResetting}
+        canReset={
+          completedIndices.size > 0 ||
+          skippedIndices.size > 0 ||
+          Object.keys(inputs).length > 0 ||
+          Object.keys(blankDrafts).length > 0
+        }
       />
 
       <div className="flex-1 overflow-hidden relative flex flex-col min-h-0">
@@ -625,7 +733,7 @@ export default function PracticePage() {
           <PracticeModeSelector
             mode={mode}
             onChange={handleModeChange}
-            disabled={isSubmitting}
+            disabled={isSubmitting || isResetting}
           />
           <div
             role="tablist"

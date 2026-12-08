@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Settings, Menu, SlidersHorizontal, ArrowUpRight, Keyboard } from "lucide-react";
+import { Settings, Menu, SlidersHorizontal, ArrowUpRight, Keyboard, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import Switch from "@/components/ui/Switch";
@@ -22,6 +22,9 @@ interface PracticeHeaderProps {
   mode?: DictationMode;
   onModeChange?: (mode: DictationMode) => void;
   modeDisabled?: boolean;
+  onResetProgress?: () => void | Promise<void>;
+  isResetting?: boolean;
+  canReset?: boolean;
 }
 
 export default function PracticeHeader({
@@ -31,15 +34,20 @@ export default function PracticeHeader({
   mode,
   onModeChange,
   modeDisabled,
+  onResetProgress,
+  isResetting = false,
+  canReset = true,
 }: PracticeHeaderProps) {
   const { user } = useAuth();
   const { openMobileMenu } = useUI();
   const { settings, updateSettings } = useUserSettings();
   const [isQuickSettingsOpen, setIsQuickSettingsOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const shortcutsRef = useRef<HTMLDivElement>(null);
+  const resetPopoverRef = useRef<HTMLDivElement>(null);
 
   const avatarSrc = user?.avatarUrl?.trim() || "";
   const showAvatarImage = Boolean(avatarSrc) && failedAvatarUrl !== avatarSrc;
@@ -49,7 +57,7 @@ export default function PracticeHeader({
       ?.shortLabel ?? "Esc";
 
   useEffect(() => {
-    if (!isQuickSettingsOpen && !isShortcutsOpen) {
+    if (!isQuickSettingsOpen && !isShortcutsOpen && !isResetConfirmOpen) {
       return;
     }
     const closeOutsideContainers = (target: Node | null) => {
@@ -67,6 +75,13 @@ export default function PracticeHeader({
       ) {
         setIsShortcutsOpen(false);
       }
+      if (
+        isResetConfirmOpen &&
+        resetPopoverRef.current &&
+        (!target || !resetPopoverRef.current.contains(target))
+      ) {
+        setIsResetConfirmOpen(false);
+      }
     };
     const handleOutsideClick = (event: MouseEvent) => {
       closeOutsideContainers(event.target as Node | null);
@@ -81,6 +96,7 @@ export default function PracticeHeader({
         event.stopImmediatePropagation();
         setIsQuickSettingsOpen(false);
         setIsShortcutsOpen(false);
+        setIsResetConfirmOpen(false);
       }
     };
     document.addEventListener("mousedown", handleOutsideClick);
@@ -91,7 +107,7 @@ export default function PracticeHeader({
       document.removeEventListener("focusin", handleFocusIn);
       window.removeEventListener("keydown", handleEscapeCapture, true);
     };
-  }, [isQuickSettingsOpen, isShortcutsOpen]);
+  }, [isQuickSettingsOpen, isShortcutsOpen, isResetConfirmOpen]);
 
   return (
     <header className="h-16 bg-white/90 dark:bg-slate-900/95 border-b border-gray-100 dark:border-slate-800 px-4 md:px-6 flex items-center justify-between sticky top-0 z-50 backdrop-blur-md">
@@ -131,6 +147,89 @@ export default function PracticeHeader({
       </div>
 
       <div className="flex items-center gap-1 sm:gap-3">
+        {onResetProgress && (
+          <div
+            className="relative"
+            ref={resetPopoverRef}
+            data-reset-confirm-open={isResetConfirmOpen ? "true" : undefined}
+          >
+            <button
+              type="button"
+              aria-label={isEn ? "Reset lesson" : "Làm lại bài"}
+              title={isEn ? "Reset lesson" : "Làm lại bài"}
+              aria-expanded={isResetConfirmOpen}
+              aria-controls="practice-reset-popover"
+              disabled={!canReset || isResetting}
+              onClick={() => {
+                setIsQuickSettingsOpen(false);
+                setIsShortcutsOpen(false);
+                setIsResetConfirmOpen((prev) => !prev);
+              }}
+              className={`flex p-2 rounded-xl transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                isResetConfirmOpen
+                  ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300"
+                  : "text-gray-400 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-100 hover:bg-gray-50 dark:hover:bg-slate-800"
+              }`}
+            >
+              <RotateCcw
+                size={18}
+                className={isResetting ? "animate-spin" : ""}
+                aria-hidden="true"
+              />
+            </button>
+
+            {isResetConfirmOpen && (
+              <div
+                id="practice-reset-popover"
+                role="dialog"
+                aria-label={isEn ? "Reset lesson" : "Làm lại bài"}
+                className="absolute right-0 mt-2 w-72 rounded-2xl bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-700 shadow-2xl p-4 z-50 space-y-3 text-slate-900 dark:text-slate-100"
+              >
+                <div className="space-y-1">
+                  <p className="text-xs font-extrabold text-gray-800 dark:text-slate-100">
+                    {isEn ? "Reset lesson progress?" : "Làm lại bài học này?"}
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-gray-500 dark:text-slate-400">
+                    {isEn
+                      ? "Your current draft answers and progress for this mode will be cleared."
+                      : "Các câu trả lời nháp và tiến độ hiện tại ở chế độ này sẽ bị xóa."}
+                  </p>
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={isResetting}
+                    onClick={() => setIsResetConfirmOpen(false)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-gray-600 dark:text-slate-300 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {isEn ? "Cancel" : "Hủy"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isResetting}
+                    onClick={async () => {
+                      try {
+                        await onResetProgress();
+                      } finally {
+                        setIsResetConfirmOpen(false);
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {isResetting
+                      ? isEn
+                        ? "Resetting..."
+                        : "Đang đặt lại..."
+                      : isEn
+                        ? "Reset"
+                        : "Làm lại"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         <div
           className="relative hidden sm:block"
           ref={shortcutsRef}
@@ -143,6 +242,7 @@ export default function PracticeHeader({
             aria-controls="practice-shortcuts-popover"
             onClick={() => {
               setIsQuickSettingsOpen(false);
+              setIsResetConfirmOpen(false);
               setIsShortcutsOpen((prev) => !prev);
             }}
             className={`hidden sm:inline-flex p-2 rounded-xl transition-all cursor-pointer ${
@@ -251,6 +351,7 @@ export default function PracticeHeader({
             aria-expanded={isQuickSettingsOpen}
             onClick={() => {
               setIsShortcutsOpen(false);
+              setIsResetConfirmOpen(false);
               setIsQuickSettingsOpen((prev) => !prev);
             }}
             className={`flex p-2 rounded-xl transition-all cursor-pointer ${

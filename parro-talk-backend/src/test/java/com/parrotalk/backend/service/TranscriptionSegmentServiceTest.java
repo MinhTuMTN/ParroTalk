@@ -1,7 +1,6 @@
 package com.parrotalk.backend.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
@@ -14,7 +13,6 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -51,7 +49,7 @@ class TranscriptionSegmentServiceTest {
     private TranscriptionSegmentService transcriptionSegmentService;
 
     @Test
-    void replaceLessonSegments_softDeletesOldSegmentsAndMigratesInProgressAndCompletedUsers() {
+    void replaceLessonSegments_softDeletesOldSegmentsDeletesDraftsAndResetsInProgressUsers() {
         UUID lessonId = UUID.randomUUID();
         Lesson lesson = Lesson.builder().id(lessonId).fileUrl("https://res.cloudinary.com/test.mp3").build();
 
@@ -80,9 +78,16 @@ class TranscriptionSegmentServiceTest {
                 .lastProgress(0.5)
                 .build();
 
-        UserLessonDraftSegment activeDraft1 = UserLessonDraftSegment.builder()
-                .id(new UserLessonDraftSegmentId(activeUserId, lessonId, oldSeg1Id, DictationMode.FULL))
-                .userAnswer("Old one")
+        UUID unsubmittedFullUserId = UUID.randomUUID();
+        UserLessonProgress unsubmittedFullProgress = UserLessonProgress.builder()
+                .id(new UserLessonProgressId(unsubmittedFullUserId, lessonId, DictationMode.FULL))
+                .currentSegmentId(oldSeg2Id)
+                .totalSegmentsCompleted(2)
+                .lastProgress(1.0)
+                .build();
+        UserLessonDraftSegment unsubmittedDraft = UserLessonDraftSegment.builder()
+                .id(new UserLessonDraftSegmentId(unsubmittedFullUserId, lessonId, oldSeg2Id, DictationMode.FULL))
+                .userAnswer("Old two")
                 .score(100)
                 .isCorrect(true)
                 .build();
@@ -99,10 +104,10 @@ class TranscriptionSegmentServiceTest {
                 .thenReturn(List.of(oldSeg1, oldSeg2));
         when(transcriptionSegmentRepository.saveAll(anyList()))
                 .thenReturn(List.of(newSeg1, newSeg2, newSeg3));
-        when(userLessonProgressRepository.findAllByLessonId(lessonId))
-                .thenReturn(List.of(activeProgress, completedProgress));
         when(userLessonDraftSegmentRepository.findAllByLessonId(lessonId))
-                .thenReturn(List.of(activeDraft1));
+                .thenReturn(List.of(unsubmittedDraft));
+        when(userLessonProgressRepository.findAllByLessonId(lessonId))
+                .thenReturn(List.of(activeProgress, unsubmittedFullProgress, completedProgress));
         when(transcriptionSegmentRepository.softDeleteByIdIn(List.of(oldSeg1Id, oldSeg2Id)))
                 .thenReturn(2);
 
@@ -116,25 +121,27 @@ class TranscriptionSegmentServiceTest {
         verify(transcriptionSegmentRepository).softDeleteByIdIn(List.of(oldSeg1Id, oldSeg2Id));
         verify(segmentTranslationRepository).deleteBySegmentIdIn(List.of(oldSeg1Id, oldSeg2Id));
 
-        // Active user's draft is remapped to newSeg1Id and progress pointer to newSeg2Id
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<UserLessonDraftSegment>> draftCaptor = ArgumentCaptor.forClass(List.class);
+        // Deletes all draft segments and never remaps/saves drafts
         verify(userLessonDraftSegmentRepository).deleteAllByLessonId(lessonId);
-        verify(userLessonDraftSegmentRepository).saveAll(draftCaptor.capture());
+        verify(userLessonDraftSegmentRepository).flush();
+        verify(userLessonDraftSegmentRepository, never()).saveAll(anyList());
 
-        List<UserLessonDraftSegment> savedDrafts = draftCaptor.getValue();
-        assertEquals(1, savedDrafts.size());
-        assertEquals(newSeg1Id, savedDrafts.get(0).getId().getSegmentId());
-        assertTrue(savedDrafts.get(0).isCorrect());
+        // In-progress user is reset to first new segment with 0 progress
+        assertEquals(newSeg1Id, activeProgress.getCurrentSegmentId());
+        assertEquals(0, activeProgress.getTotalSegmentsCompleted());
+        assertEquals(0.0, activeProgress.getLastProgress(), 1e-6);
 
-        assertEquals(newSeg2Id, activeProgress.getCurrentSegmentId());
-        assertEquals(1, activeProgress.getTotalSegmentsCompleted());
-        assertEquals(1.0 / 3.0, activeProgress.getLastProgress(), 1e-6);
+        // User at 1.0 with unsubmitted drafts is also reset to 0 progress
+        assertEquals(newSeg1Id, unsubmittedFullProgress.getCurrentSegmentId());
+        assertEquals(0, unsubmittedFullProgress.getTotalSegmentsCompleted());
+        assertEquals(0.0, unsubmittedFullProgress.getLastProgress(), 1e-6);
 
-        // Completed user without active drafts keeps lastProgress = 1.0 and updated totalSegmentsCompleted
-        assertEquals(newSeg2Id, completedProgress.getCurrentSegmentId());
+        // Completed user without drafts preserves lastProgress = 1.0, updated totalSegmentsCompleted, and first new segment pointer
+        assertEquals(newSeg1Id, completedProgress.getCurrentSegmentId());
         assertEquals(1.0, completedProgress.getLastProgress(), 1e-6);
         assertEquals(3, completedProgress.getTotalSegmentsCompleted());
+
+        verify(userLessonProgressRepository).saveAll(List.of(activeProgress, unsubmittedFullProgress, completedProgress));
     }
 
     @Test

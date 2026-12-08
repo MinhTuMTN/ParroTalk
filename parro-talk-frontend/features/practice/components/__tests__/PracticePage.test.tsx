@@ -8,6 +8,7 @@ const mockGetLessonById = vi.fn();
 const mockGetLessonProgress = vi.fn();
 const mockSubmitAnswer = vi.fn();
 const mockFinalLessonSubmit = vi.fn();
+const mockResetProgress = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({ lessonId: "lesson-1" }),
@@ -35,6 +36,7 @@ vi.mock("@/features/lesson/services/lessonService", () => ({
     getLessonProgress: (...args: unknown[]) => mockGetLessonProgress(...args),
     submitAnswer: (...args: unknown[]) => mockSubmitAnswer(...args),
     finalLessonSubmit: (...args: unknown[]) => mockFinalLessonSubmit(...args),
+    resetProgress: (...args: unknown[]) => mockResetProgress(...args),
     incrementReplay: vi.fn().mockResolvedValue(undefined),
     incrementHint: vi.fn().mockResolvedValue(undefined),
   },
@@ -69,14 +71,22 @@ vi.mock("@/features/practice/components/TranscriptList", () => ({
 vi.mock("@/features/practice/components/WordDictation", () => ({
   default: ({
     sentence,
+    fullInput,
+    onInputChange,
     onSentenceComplete,
   }: {
     sentence: string;
+    fullInput?: string;
+    onInputChange?: (val: string) => void;
     onSentenceComplete: () => void;
   }) => (
     <div data-testid="word-dictation">
       <span>{sentence}</span>
-      <textarea aria-label="Dictation input" />
+      <textarea
+        aria-label="Dictation input"
+        value={fullInput ?? ""}
+        onChange={(e) => onInputChange?.(e.target.value)}
+      />
       <button type="button" onClick={onSentenceComplete}>
         Complete Current
       </button>
@@ -112,6 +122,7 @@ describe("PracticePage UX flows", () => {
     mockGetLessonProgress.mockResolvedValue(null);
     mockSubmitAnswer.mockResolvedValue({});
     mockFinalLessonSubmit.mockResolvedValue({ score: 100, passed: true });
+    mockResetProgress.mockResolvedValue(undefined);
   });
 
   it("removes Skip & top-right Submit buttons, merges Skip into Next, and enforces 100% completion before submitting", async () => {
@@ -338,5 +349,105 @@ describe("PracticePage UX flows", () => {
     expect(document.activeElement).toBe(replayBtn);
     fireEvent.click(replayBtn);
     expect(document.activeElement).toBe(replayBtn);
+  });
+
+  it("resets lesson progress, clears state and localStorage when confirmed in PracticeHeader", async () => {
+    localStorage.setItem(
+      "parrotalk_progress_lesson-1",
+      JSON.stringify({ segmentIds: ["s1", "s2", "s3"], inputs: { 0: "legacy" } })
+    );
+
+    render(<PracticePage />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Sentence 1/3")).toBeInTheDocument();
+    });
+
+    // Type an answer and complete sentence 1
+    const textarea = screen.getByLabelText("Dictation input") as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: "Sentence one." } });
+    fireEvent.click(screen.getByRole("button", { name: /complete current/i }));
+    expect(screen.getByText("33%")).toBeInTheDocument();
+    expect(
+      localStorage.getItem("parrotalk_progress_lesson-1_FULL")
+    ).not.toBeNull();
+
+    // Trigger reset via header button -> confirmation popover
+    fireEvent.click(screen.getByRole("button", { name: /reset lesson/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^reset$/i }));
+
+    await waitFor(() => {
+      expect(mockResetProgress).toHaveBeenCalledWith("lesson-1", "FULL");
+      expect(screen.getByText("0%")).toBeInTheDocument();
+      expect(screen.getByText("Sentence 1/3")).toBeInTheDocument();
+    });
+
+    expect(
+      localStorage.getItem("parrotalk_progress_lesson-1_FULL")
+    ).toBeNull();
+    expect(localStorage.getItem("parrotalk_progress_lesson-1")).toBeNull();
+    expect(
+      (screen.getByLabelText("Dictation input") as HTMLTextAreaElement).value
+    ).toBe("");
+  });
+
+  it("ignores and removes stale localStorage progress when segmentIds do not match loaded segments", async () => {
+    localStorage.setItem(
+      "parrotalk_progress_lesson-1_FULL",
+      JSON.stringify({
+        segmentIds: ["old-s1", "old-s2", "old-s3"],
+        skipped: [0],
+        inputs: { 0: "stale cached answer" },
+        activeIndex: 1,
+      })
+    );
+
+    render(<PracticePage />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Sentence 1/3")).toBeInTheDocument();
+    });
+
+    expect(
+      screen.queryByText(/sentence skipped in this session/i)
+    ).not.toBeInTheDocument();
+    expect(
+      (screen.getByLabelText("Dictation input") as HTMLTextAreaElement).value
+    ).toBe("");
+    expect(
+      localStorage.getItem("parrotalk_progress_lesson-1_FULL")
+    ).toBeNull();
+  });
+
+  it("surfaces backend error message when finalLessonSubmit fails with response message", async () => {
+    mockGetLessonProgress.mockResolvedValue({
+      currentSegmentId: "s1",
+      draftSegments: [
+        { segmentId: "s2", userAnswer: "Sentence two.", hintCount: 0, replayCount: 0, correct: true },
+        { segmentId: "s3", userAnswer: "Sentence three.", hintCount: 0, replayCount: 0, correct: true },
+      ],
+    });
+    mockFinalLessonSubmit.mockRejectedValueOnce({
+      response: {
+        data: {
+          message: "Lesson segments were updated. Please reset and try again.",
+        },
+      },
+    });
+
+    render(<PracticePage />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Sentence 1/3")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /complete current/i }));
+    fireEvent.click(screen.getByRole("button", { name: /submit lesson/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Lesson segments were updated. Please reset and try again.")
+      ).toBeInTheDocument();
+    });
   });
 });

@@ -44,6 +44,65 @@ describe("PracticeHeader", () => {
     expect(
       screen.getByRole("button", { name: /keyboard shortcuts/i })
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /reset lesson/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens reset confirmation popover, supports cancel and confirm, and respects canReset/isResetting", async () => {
+    mockSettings = { ...DEFAULT_USER_SETTINGS, uiLanguage: "en" };
+    const onReset = vi.fn().mockResolvedValue(undefined);
+
+    const { rerender } = render(
+      <PracticeHeader
+        currentSentence={2}
+        totalSentences={4}
+        percent={50}
+        mode="FULL"
+        onModeChange={vi.fn()}
+        onResetProgress={onReset}
+        canReset={false}
+      />
+    );
+
+    const disabledBtn = screen.getByRole("button", { name: /reset lesson/i });
+    expect(disabledBtn).toBeDisabled();
+
+    rerender(
+      <PracticeHeader
+        currentSentence={2}
+        totalSentences={4}
+        percent={50}
+        mode="FULL"
+        onModeChange={vi.fn()}
+        onResetProgress={onReset}
+        canReset={true}
+      />
+    );
+
+    const resetBtn = screen.getByRole("button", { name: /reset lesson/i });
+    expect(resetBtn).toBeEnabled();
+    fireEvent.click(resetBtn);
+
+    const dialog = screen.getByRole("dialog", { name: /reset lesson/i });
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByText(/reset lesson progress\?/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+    expect(
+      screen.queryByRole("dialog", { name: /reset lesson/i })
+    ).not.toBeInTheDocument();
+    expect(onReset).not.toHaveBeenCalled();
+
+    fireEvent.click(resetBtn);
+    fireEvent.click(screen.getByRole("button", { name: /^reset$/i }));
+
+    expect(onReset).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: /reset lesson/i })
+      ).not.toBeInTheDocument();
+    });
   });
 
   it("toggles keyboard shortcuts popover, closes quick settings, displays mode-specific shortcuts, and closes on Escape without bubbling", () => {
