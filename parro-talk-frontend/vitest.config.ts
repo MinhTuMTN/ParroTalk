@@ -12,6 +12,7 @@ export default defineConfig({
       "lib/__tests__/**/*.test.ts",
       "features/practice/**/__tests__/**/*.test.tsx",
       "features/practice/**/__tests__/**/*.test.ts",
+      "features/vocabulary/components/custom-lists/**/__tests__/**/*.test.tsx",
     ],
   },
   resolve: {

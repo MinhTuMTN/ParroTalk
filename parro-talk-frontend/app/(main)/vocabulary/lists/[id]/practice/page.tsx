@@ -1,55 +1,303 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
-  ArrowRight,
   CheckCircle2,
+  Clock,
+  Flame,
+  RefreshCw,
   RotateCcw,
   Sparkles,
-  XCircle,
 } from "lucide-react";
-import type { CustomListMcqResponse } from "@/features/vocabulary/types/customList";
+import type {
+  CustomListPracticeCardResponse,
+  CustomListPracticeMode,
+  CustomListPracticeSessionResponse,
+  Sm2Rating,
+  SubmitCustomListAnswerResponse,
+} from "@/features/vocabulary/types/customList";
 import {
-  fetchCustomListPracticeQuestions,
+  completeCustomListPracticeSession,
+  fetchCustomListPracticeSession,
   submitCustomListAnswer,
 } from "@/features/vocabulary/services/customVocabularyListService";
 import {
-  formatGenerationSourceBadge,
+  formatPracticeModeLabel,
   formatQuestionCategoryLabel,
 } from "@/features/vocabulary/components/custom-lists/customListUtils";
+import {
+  CustomFillBlankView,
+  CustomFlashcardView,
+  CustomListenTypeView,
+  CustomMcqView,
+  CustomTypeWordView,
+} from "@/features/vocabulary/components/custom-lists/practice";
 
-export default function CustomListMcqPracticePage() {
+const PRACTICE_MODES: CustomListPracticeMode[] = [
+  "SMART_MIX",
+  "FLASHCARD",
+  "MULTIPLE_CHOICE",
+  "FILL_BLANK",
+  "TYPE_WORD",
+  "LISTEN_TYPE",
+];
+
+function parseInitialMode(raw: string | null): CustomListPracticeMode {
+  const upper = (raw || "SMART_MIX").toUpperCase();
+  if (PRACTICE_MODES.includes(upper as CustomListPracticeMode)) {
+    return upper as CustomListPracticeMode;
+  }
+  return "SMART_MIX";
+}
+
+export default function CustomListHybridPracticePage() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const listId = params.id;
   const shareToken = searchParams.get("shareToken") || undefined;
 
-  const [questions, setQuestions] = useState<CustomListMcqResponse[]>([]);
+  const [mode, setMode] = useState<CustomListPracticeMode>(() =>
+    parseInitialMode(searchParams.get("mode"))
+  );
+  const [dueOnly, setDueOnly] = useState<boolean>(
+    () => searchParams.get("dueOnly") === "true"
+  );
+  const [category, setCategory] = useState<string>("ALL");
+  const [sessionNonce, setSessionNonce] = useState(0);
+
+  const [session, setSession] =
+    useState<CustomListPracticeSessionResponse | null>(null);
+  const [queue, setQueue] = useState<CustomListPracticeCardResponse[]>([]);
+  const [retryQueue, setRetryQueue] = useState<CustomListPracticeCardResponse[]>(
+    []
+  );
+  const [isRetryPass, setIsRetryPass] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
   const [index, setIndex] = useState(0);
-  const [selectedOption, setSelectedOption] = useState<string | null>(null);
-  const [score, setScore] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] =
+    useState<SubmitCustomListAnswerResponse | null>(null);
+
+  const [mainAnswered, setMainAnswered] = useState(0);
+  const [mainCorrect, setMainCorrect] = useState(0);
   const [completed, setCompleted] = useState(false);
+  const [streakUpdated, setStreakUpdated] = useState(false);
+
+  const startedAtRef = useRef<number>(Date.now());
+  const completionSentRef = useRef<boolean>(false);
+
+  const detailHref = useMemo(() => {
+    return `/vocabulary/lists/${listId}${
+      shareToken ? `?shareToken=${encodeURIComponent(shareToken)}` : ""
+    }`;
+  }, [listId, shareToken]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+
+    setLoading(true);
     setLoadError(null);
-    fetchCustomListPracticeQuestions(listId, shareToken)
-      .then((res) => setQuestions(res))
-      .catch((err: unknown) => {
-        const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-        setLoadError(msg || "Không thể tải câu hỏi luyện tập.");
+    setSubmitError(null);
+    setFeedback(null);
+    setIndex(0);
+    setMainAnswered(0);
+    setMainCorrect(0);
+    setRetryQueue([]);
+    setIsRetryPass(false);
+    setCompleted(false);
+    setStreakUpdated(false);
+    startedAtRef.current = Date.now();
+    completionSentRef.current = false;
+
+    fetchCustomListPracticeSession(
+      listId,
+      {
+        shareToken,
+        mode,
+        category: mode === "MULTIPLE_CHOICE" ? category : undefined,
+        dueOnly,
+        limit: 15,
+      },
+      controller.signal
+    )
+      .then((res) => {
+        if (cancelled) return;
+        setSession(res);
+        setQueue(res.cards ?? []);
       })
-      .finally(() => setLoading(false));
-  }, [listId, shareToken]);
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        const code = (err as { code?: string; name?: string })?.code;
+        const name = (err as { name?: string })?.name;
+        if (code === "ERR_CANCELED" || name === "CanceledError" || name === "AbortError") {
+          return;
+        }
+        const msg = (
+          err as { response?: { data?: { message?: string } } }
+        )?.response?.data?.message;
+        setLoadError(msg || "Không thể tải phiên luyện tập.");
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [listId, shareToken, mode, category, dueOnly, sessionNonce]);
+
+  const finishSession = useCallback(
+    (finalAnswered: number, finalCorrect: number) => {
+      setCompleted(true);
+      if (completionSentRef.current || finalAnswered <= 0) {
+        return;
+      }
+      completionSentRef.current = true;
+      const durationSeconds = Math.max(
+        1,
+        Math.round((Date.now() - startedAtRef.current) / 1000)
+      );
+      completeCustomListPracticeSession(
+        listId,
+        {
+          totalAnswered: finalAnswered,
+          correctCount: finalCorrect,
+          durationSeconds,
+        },
+        shareToken
+      )
+        .then((res) => {
+          setStreakUpdated(Boolean(res?.streakUpdated));
+        })
+        .catch(() => {
+          // Non-blocking streak sync
+        });
+    },
+    [listId, shareToken]
+  );
+
+  const currentCard = queue[index] ?? null;
+  const isLastInQueue = index + 1 >= queue.length;
+
+  const advanceCard = useCallback(
+    (
+      nextRetryQueue: CustomListPracticeCardResponse[] = retryQueue,
+      finalAnswered: number = mainAnswered,
+      finalCorrect: number = mainCorrect
+    ) => {
+      setFeedback(null);
+      setSubmitError(null);
+      if (index + 1 < queue.length) {
+        setIndex((i) => i + 1);
+        return;
+      }
+      if (!isRetryPass && nextRetryQueue.length > 0) {
+        setQueue(nextRetryQueue);
+        setRetryQueue([]);
+        setIsRetryPass(true);
+        setIndex(0);
+        return;
+      }
+      finishSession(finalAnswered, finalCorrect);
+    },
+    [
+      index,
+      queue.length,
+      isRetryPass,
+      retryQueue,
+      mainAnswered,
+      mainCorrect,
+      finishSession,
+    ]
+  );
+
+  const handleSubmitCardAnswer = useCallback(
+    async (opts: {
+      userAnswer?: string;
+      selfRating?: Sm2Rating;
+      usedHint?: boolean;
+    }) => {
+      if (!currentCard || submitting) return;
+      setSubmitting(true);
+      setSubmitError(null);
+      try {
+        const res = await submitCustomListAnswer(
+          listId,
+          {
+            listItemId: currentCard.listItemId,
+            questionId: currentCard.mcqQuestionId,
+            senseId: currentCard.senseId,
+            idiomId: currentCard.idiomId,
+            phrasalVerbId: currentCard.phrasalVerbId,
+            cardType: currentCard.cardType,
+            source: currentCard.source,
+            deterministicSubtype: currentCard.deterministicSubtype ?? undefined,
+            userAnswer: opts.userAnswer,
+            selfRating: opts.selfRating,
+            usedHint: opts.usedHint ?? false,
+            retryAttempt: isRetryPass,
+          },
+          shareToken
+        );
+
+        let updatedRetry = retryQueue;
+        let nextAnswered = mainAnswered;
+        let nextCorrect = mainCorrect;
+
+        if (!isRetryPass) {
+          nextAnswered = mainAnswered + 1;
+          setMainAnswered(nextAnswered);
+          if (res.isCorrect) {
+            nextCorrect = mainCorrect + 1;
+            setMainCorrect(nextCorrect);
+          } else {
+            updatedRetry = [...retryQueue, currentCard];
+            setRetryQueue(updatedRetry);
+          }
+        }
+
+        if (currentCard.cardType === "FLASHCARD") {
+          advanceCard(updatedRetry, nextAnswered, nextCorrect);
+        } else {
+          setFeedback(res);
+        }
+      } catch (err: unknown) {
+        const msg = (
+          err as { response?: { data?: { message?: string } } }
+        )?.response?.data?.message;
+        setSubmitError(msg || "Không thể chấm câu trả lời. Vui lòng thử lại.");
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [
+      currentCard,
+      submitting,
+      listId,
+      shareToken,
+      isRetryPass,
+      retryQueue,
+      mainAnswered,
+      mainCorrect,
+      advanceCard,
+    ]
+  );
 
   if (loading) {
     return (
       <div className="mx-auto max-w-3xl p-8 text-center text-sm text-ink-500">
-        Đang tải bộ câu hỏi Multiple Choice 8 dạng...
+        Đang chuẩn bị phiên ôn tập thông minh...
       </div>
     );
   }
@@ -59,7 +307,7 @@ export default function CustomListMcqPracticePage() {
       <div className="mx-auto max-w-2xl space-y-4 p-8 text-center">
         <p className="text-base font-bold text-rose-600">{loadError}</p>
         <Link
-          href={`/vocabulary/lists/${listId}`}
+          href={detailHref}
           className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white"
         >
           <ArrowLeft className="h-4 w-4" /> Quay lại danh sách
@@ -68,56 +316,121 @@ export default function CustomListMcqPracticePage() {
     );
   }
 
-  if (questions.length === 0) {
+  // Empty due-only or empty list state
+  if (queue.length === 0 && !completed) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4 p-8 text-center">
-        <p className="text-base font-bold text-ink-900">
-          Chưa có câu hỏi nào cho danh sách này.
-        </p>
-        <p className="text-xs text-ink-500">
-          Hãy quay lại trang chi tiết danh sách và bấm &ldquo;Chốt từ vựng &amp;
-          Tạo câu hỏi AI (Batch)&rdquo;.
-        </p>
-        <Link
-          href={`/vocabulary/lists/${listId}`}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white"
-        >
-          <ArrowLeft className="h-4 w-4" /> Quay lại danh sách
-        </Link>
+      <div className="min-h-full bg-ink-50 py-10 px-4">
+        <div className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-ink-200 bg-white p-8 text-center shadow-card">
+          {dueOnly && (session?.totalItems ?? 0) > 0 ? (
+            <>
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+              <h1 className="text-xl font-extrabold text-ink-900">
+                Tuyệt vời! Hôm nay bạn không còn từ nào đến hạn ôn
+              </h1>
+              <p className="text-xs text-ink-500">
+                Danh sách <strong>{session?.listTitle}</strong> hiện có{" "}
+                {session?.totalItems} từ vựng và tất cả đã được lên lịch ôn lại
+                trong các ngày tới.
+              </p>
+              <div className="flex flex-wrap justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDueOnly(false)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-brand-700"
+                >
+                  <RefreshCw className="h-4 w-4" /> Ôn tự do toàn bộ từ (
+                  {session?.totalItems})
+                </button>
+                <Link
+                  href={detailHref}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 px-4 py-2.5 text-xs font-bold text-ink-700 hover:bg-ink-50"
+                >
+                  <ArrowLeft className="h-4 w-4" /> Về chi tiết danh sách
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-base font-bold text-ink-900">
+                Chưa có từ vựng khả dụng để luyện tập trong chế độ này.
+              </p>
+              <p className="text-xs text-ink-500">
+                Hãy thêm từ vựng vào danh sách hoặc chuyển sang chế độ Smart Mix
+                / bỏ bộ lọc chuyên đề.
+              </p>
+              <div className="flex flex-wrap justify-center gap-3">
+                {category !== "ALL" && (
+                  <button
+                    type="button"
+                    onClick={() => setCategory("ALL")}
+                    className="rounded-xl bg-ocean-600 px-4 py-2 text-xs font-bold text-white"
+                  >
+                    Bỏ lọc dạng câu hỏi
+                  </button>
+                )}
+                {mode !== "SMART_MIX" && (
+                  <button
+                    type="button"
+                    onClick={() => setMode("SMART_MIX")}
+                    className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white"
+                  >
+                    Chuyển sang Smart Mix
+                  </button>
+                )}
+                <Link
+                  href={detailHref}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 px-4 py-2 text-xs font-bold text-ink-700"
+                >
+                  <ArrowLeft className="h-4 w-4" /> Quay lại danh sách
+                </Link>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     );
   }
 
   if (completed) {
+    const accuracy =
+      mainAnswered > 0 ? Math.round((mainCorrect * 100) / mainAnswered) : 0;
     return (
-      <div className="mx-auto max-w-xl py-12 px-4">
-        <div className="rounded-2xl border border-ink-200 bg-white p-8 text-center shadow-card">
-          <h1 className="text-2xl font-extrabold text-ink-900">
-            Hoàn thành phiên luyện tập!
+      <div className="min-h-full bg-ink-50 px-4 py-12">
+        <div className="mx-auto max-w-xl rounded-2xl border border-ink-200 bg-white p-8 text-center shadow-card">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+            <Sparkles className="h-7 w-7" />
+          </div>
+          <h1 className="mt-4 text-2xl font-extrabold text-ink-900">
+            Hoàn thành phiên ôn tập!
           </h1>
           <p className="mt-2 text-sm text-ink-600">
             Bạn trả lời đúng{" "}
             <strong className="text-brand-600">
-              {score} / {questions.length}
+              {mainCorrect} / {mainAnswered}
             </strong>{" "}
-            câu hỏi.
+            từ ({accuracy}%) trong bộ{" "}
+            <strong>{session?.listTitle || "Custom List"}</strong>.
           </p>
-          <div className="mt-6 flex justify-center gap-3">
+
+          {streakUpdated && (
+            <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-coral-200 bg-coral-50 px-3.5 py-1.5 text-xs font-bold text-coral-700">
+              <Flame className="h-4 w-4" /> Đã ghi nhận chuỗi học hôm nay!
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button
               type="button"
-              onClick={() => {
-                setIndex(0);
-                setScore(0);
-                setSelectedOption(null);
-                setCompleted(false);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 px-4 py-2 text-xs font-bold text-ink-700 hover:bg-ink-50"
+              onClick={() => setSessionNonce((n) => n + 1)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-xs font-bold text-brand-700 hover:bg-brand-100"
             >
-              <RotateCcw className="h-4 w-4" /> Làm lại
+              <RotateCcw className="h-4 w-4" /> Ôn phiên mới
             </button>
             <Link
-              href={`/vocabulary/lists/${listId}`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700"
+              href={detailHref}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-brand-700"
             >
               Về chi tiết danh sách
             </Link>
@@ -127,156 +440,194 @@ export default function CustomListMcqPracticePage() {
     );
   }
 
-  const current = questions[index];
-  const isAnswered = selectedOption !== null;
-  const isCorrect = selectedOption === current.correctAnswer;
-
-  const handleSelect = (opt: string) => {
-    if (isAnswered) return;
-    setSelectedOption(opt);
-    const correct = opt === current.correctAnswer;
-    if (correct) {
-      setScore((s) => s + 1);
-    }
-    submitCustomListAnswer(listId, {
-      questionId: current.id,
-      isCorrect: correct,
-    }).catch(() => {
-      // background sync
-    });
-  };
-
-  const handleNext = () => {
-    if (index + 1 >= questions.length) {
-      setCompleted(true);
-    } else {
-      setIndex((i) => i + 1);
-      setSelectedOption(null);
-    }
-  };
+  const progressPercent =
+    queue.length > 0
+      ? Math.round(((index + (feedback ? 1 : 0)) * 100) / queue.length)
+      : 0;
 
   return (
     <div className="min-h-full bg-ink-50 py-8 px-4">
-      <div className="mx-auto max-w-3xl space-y-6">
-        <div className="flex items-center justify-between">
+      <div className="mx-auto max-w-3xl space-y-5">
+        {/* Top Navigation & Session Summary */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
-            href={`/vocabulary/lists/${listId}`}
+            href={detailHref}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-500 hover:text-brand-600"
           >
             <ArrowLeft className="h-4 w-4" /> Thoát luyện tập
           </Link>
-          <span className="text-xs font-bold text-ink-600">
-            Câu {index + 1} / {questions.length} • Đúng: {score}
-          </span>
-        </div>
 
-        <div className="rounded-2xl border border-ink-200 bg-white p-6 shadow-card">
-          {/* Category & Source Badges */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-brand-100 px-3 py-0.5 text-xs font-bold text-brand-700">
-                {formatQuestionCategoryLabel(current.questionCategory)}
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-ink-600">
+            {isRetryPass && (
+              <span className="rounded-full bg-coral-100 px-2.5 py-0.5 text-[11px] font-bold text-coral-700">
+                Ôn lại {queue.length} câu làm sai
               </span>
-              {current.cefrLevel && (
-                <span className="rounded-md bg-ink-100 px-2 py-0.5 text-xs font-bold text-ink-700">
-                  {current.cefrLevel}
-                </span>
-              )}
-              <span className="text-xs text-ink-500">
-                Từ mục tiêu: <strong>{current.targetWord}</strong>
-              </span>
-            </div>
-
-            <span className="inline-flex items-center gap-1 rounded-full bg-ocean-50 px-2.5 py-0.5 text-[11px] font-semibold text-ocean-700 border border-ocean-200">
-              <Sparkles className="h-3 w-3" />
-              Nguồn câu hỏi:{" "}
-              {formatGenerationSourceBadge(current.generationSource)}
+            )}
+            <span>
+              Thẻ {index + 1} / {queue.length} • Đúng: {mainCorrect}/
+              {mainAnswered}
             </span>
           </div>
+        </div>
 
-          <h2 className="mt-4 text-lg font-bold leading-relaxed text-ink-900">
-            {current.questionText}
-          </h2>
-
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {current.options.map((opt) => {
-              let style =
-                "border-ink-200 bg-white text-ink-800 hover:border-brand-400";
-              if (isAnswered) {
-                if (opt === current.correctAnswer) {
-                  style =
-                    "border-emerald-500 bg-emerald-50 text-emerald-900 font-bold";
-                } else if (opt === selectedOption) {
-                  style = "border-red-400 bg-red-50 text-red-800";
-                } else {
-                  style = "border-ink-100 bg-ink-50/40 text-ink-400";
-                }
-              }
-
-              return (
+        {/* Mode Switcher & Due Filter Bar */}
+        <div className="space-y-3 rounded-2xl border border-ink-200/80 bg-white p-4 shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {PRACTICE_MODES.map((m) => (
                 <button
-                  key={opt}
+                  key={m}
                   type="button"
-                  disabled={isAnswered}
-                  onClick={() => handleSelect(opt)}
-                  className={`flex items-center justify-between rounded-xl border p-4 text-left text-sm transition-all ${style}`}
+                  onClick={() => setMode(m)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                    mode === m
+                      ? "bg-brand-600 text-white shadow-xs"
+                      : "bg-ink-50 text-ink-600 hover:bg-ink-100"
+                  }`}
                 >
-                  <span>{opt}</span>
-                  {isAnswered && opt === current.correctAnswer && (
-                    <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-600" />
-                  )}
-                  {isAnswered &&
-                    opt === selectedOption &&
-                    opt !== current.correctAnswer && (
-                      <XCircle className="h-4.5 w-4.5 shrink-0 text-red-600" />
-                    )}
+                  {formatPracticeModeLabel(m)}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDueOnly((d) => !d)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                dueOnly
+                  ? "border-coral-300 bg-coral-50 text-coral-700"
+                  : "border-ink-200 bg-white text-ink-600 hover:bg-ink-50"
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5" />
+              Chỉ từ đến hạn ({session?.dueCount ?? 0})
+            </button>
           </div>
 
-          {isAnswered && (
-            <div className="mt-6 space-y-2 rounded-xl border border-ink-100 bg-ink-50 p-4 text-xs">
-              <div
-                className={`font-bold ${
-                  isCorrect ? "text-emerald-700" : "text-red-700"
-                }`}
-              >
-                {isCorrect
-                  ? "Chính xác!"
-                  : `Chưa đúng. Đáp án đúng là: ${current.correctAnswer}`}
-              </div>
-              {current.completedSentence && (
-                <p className="italic text-ink-700">
-                  Câu hoàn chỉnh: &ldquo;{current.completedSentence}&rdquo;
-                </p>
-              )}
-              {current.explanationVn && (
-                <p className="text-ink-800">
-                  <strong>Giải thích (VN):</strong> {current.explanationVn}
-                </p>
-              )}
-              {current.explanationEn && (
-                <p className="text-ink-500">
-                  <strong>Explanation (EN):</strong> {current.explanationEn}
-                </p>
-              )}
-
-              <div className="pt-2 text-right">
+          {mode === "MULTIPLE_CHOICE" &&
+            session &&
+            session.availableCategories.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 border-t border-ink-100 pt-2.5">
+                <span className="text-[11px] font-semibold text-ink-500">
+                  Dạng AI:
+                </span>
                 <button
                   type="button"
-                  onClick={handleNext}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700"
+                  onClick={() => setCategory("ALL")}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                    category === "ALL"
+                      ? "bg-ocean-600 text-white"
+                      : "bg-ink-50 text-ink-600 hover:bg-ink-100"
+                  }`}
                 >
-                  {index + 1 >= questions.length
-                    ? "Xem kết quả"
-                    : "Câu tiếp theo"}{" "}
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  Tất cả
                 </button>
+                {session.availableCategories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategory(cat)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                      category === cat
+                        ? "bg-ocean-600 text-white"
+                        : "bg-ink-50 text-ink-600 hover:bg-ink-100"
+                    }`}
+                  >
+                    {formatQuestionCategoryLabel(cat)}
+                  </button>
+                ))}
               </div>
-            </div>
-          )}
+            )}
+
+          {/* Linear progress bar */}
+          <div className="h-2 w-full overflow-hidden rounded-full bg-ink-100">
+            <div
+              className="h-full rounded-full bg-brand-500 transition-all duration-300"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
         </div>
+
+        {submitError && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+            {submitError}
+          </div>
+        )}
+
+        {/* Active Practice Card View */}
+        {currentCard && (() => {
+          const cardKey = `${currentCard.cardId}-${isRetryPass ? "retry" : "main"}-${index}`;
+          return (
+          <>
+            {currentCard.cardType === "FLASHCARD" && (
+              <CustomFlashcardView
+                key={cardKey}
+                card={currentCard}
+                submitting={submitting}
+                onRate={(rating) =>
+                  handleSubmitCardAnswer({ selfRating: rating })
+                }
+              />
+            )}
+            {currentCard.cardType === "MULTIPLE_CHOICE" && (
+              <CustomMcqView
+                key={cardKey}
+                card={currentCard}
+                submitting={submitting}
+                feedback={feedback}
+                isLastCard={isLastInQueue && retryQueue.length === 0}
+                retryAttempt={isRetryPass}
+                onSubmitAnswer={(opt) =>
+                  handleSubmitCardAnswer({ userAnswer: opt })
+                }
+                onNext={() => advanceCard()}
+              />
+            )}
+            {currentCard.cardType === "FILL_BLANK" && (
+              <CustomFillBlankView
+                key={cardKey}
+                card={currentCard}
+                submitting={submitting}
+                feedback={feedback}
+                isLastCard={isLastInQueue && retryQueue.length === 0}
+                retryAttempt={isRetryPass}
+                onSubmitAnswer={(ans, usedHint) =>
+                  handleSubmitCardAnswer({ userAnswer: ans, usedHint })
+                }
+                onNext={() => advanceCard()}
+              />
+            )}
+            {currentCard.cardType === "TYPE_WORD" && (
+              <CustomTypeWordView
+                key={cardKey}
+                card={currentCard}
+                submitting={submitting}
+                feedback={feedback}
+                isLastCard={isLastInQueue && retryQueue.length === 0}
+                retryAttempt={isRetryPass}
+                onSubmitAnswer={(ans, usedHint) =>
+                  handleSubmitCardAnswer({ userAnswer: ans, usedHint })
+                }
+                onNext={() => advanceCard()}
+              />
+            )}
+            {currentCard.cardType === "LISTEN_TYPE" && (
+              <CustomListenTypeView
+                key={cardKey}
+                card={currentCard}
+                submitting={submitting}
+                feedback={feedback}
+                isLastCard={isLastInQueue && retryQueue.length === 0}
+                retryAttempt={isRetryPass}
+                onSubmitAnswer={(ans, usedHint) =>
+                  handleSubmitCardAnswer({ userAnswer: ans, usedHint })
+                }
+                onNext={() => advanceCard()}
+              />
+            )}
+          </>
+          );
+        })()}
       </div>
     </div>
   );

@@ -10,7 +10,18 @@ export type QuestionGenerationSource =
   | "PIPELINE_BATCH"
   | "USER_LIST_FINALIZE_AI"
   | "USER_LIST_MORE_AI"
-  | "ADMIN_MANUAL";
+  | "ADMIN_MANUAL"
+  | "DETERMINISTIC_CURATED";
+
+export type CustomListPracticeMode =
+  | "SMART_MIX"
+  | "FLASHCARD"
+  | "MULTIPLE_CHOICE"
+  | "FILL_BLANK"
+  | "TYPE_WORD"
+  | "LISTEN_TYPE";
+
+export type Sm2Rating = "AGAIN" | "HARD" | "GOOD" | "EASY";
 
 export type McqQuestionCategory =
   | "CONTEXTUAL_CLOZE"
@@ -86,6 +97,7 @@ export interface SenseItemDto {
   antonyms?: string[];
   synonymItems?: SenseRelatedWordItemDto[];
   antonymItems?: SenseRelatedWordItemDto[];
+  relatedWords?: SenseRelatedWordItemDto[];
   collocations?: string[];
   collocationItems?: SenseCollocationItemDto[];
   topic?: string;
@@ -107,6 +119,7 @@ export interface IdiomItemDto {
   exampleVn?: string;
   dataSource?: VocabularyDataSource;
   selected?: boolean;
+  questionCount?: number;
 }
 
 export interface PhrasalVerbItemDto {
@@ -122,6 +135,7 @@ export interface PhrasalVerbItemDto {
   exampleVn?: string;
   dataSource?: VocabularyDataSource;
   selected?: boolean;
+  questionCount?: number;
 }
 
 export interface VocabularyListItemResponse {
@@ -151,6 +165,12 @@ export interface VocabularyListItemResponse {
   masteryLevel?: string;
   correctCount?: number;
   wrongCount?: number;
+  easeFactor?: number;
+  intervalDays?: number;
+  repetitions?: number;
+  lapses?: number;
+  nextReviewAt?: string | null;
+  isDue?: boolean;
 }
 
 export interface ShareEntryDto {
@@ -166,6 +186,7 @@ export interface FinalizeListResponse {
   listId: string;
   status: VocabularyListStatus;
   message: string;
+  remainingTargets?: number;
 }
 
 export interface ShareListResponse {
@@ -189,6 +210,12 @@ export interface VocabularyListSummaryResponse {
   wordCount: number;
   selectedSenseCount?: number;
   updatedAt?: string;
+  dueCount?: number;
+  newCount?: number;
+  masteredCount?: number;
+  masteryPercent?: number;
+  coveredTargetCount?: number;
+  totalTargetCount?: number;
 }
 
 export interface VocabularyListDetailResponse {
@@ -206,6 +233,12 @@ export interface VocabularyListDetailResponse {
   items: VocabularyListItemResponse[];
   shares: ShareEntryDto[];
   updatedAt?: string;
+  dueCount?: number;
+  newCount?: number;
+  learningCount?: number;
+  reviewingCount?: number;
+  masteredCount?: number;
+  masteryPercent?: number;
 }
 
 export interface CustomListMcqResponse {
@@ -224,6 +257,159 @@ export interface CustomListMcqResponse {
   completedSentence?: string;
   explanationEn?: string;
   explanationVn?: string;
+}
+
+export interface CustomListGenerationStatusResponse {
+  listId: string;
+  listStatus: VocabularyListStatus;
+  totalSelectedTargets: number;
+  coveredTargets: number;
+  remainingTargets: number;
+  totalAiQuestions: number;
+  coveragePercent: number;
+  minQuestionsPerSense: number;
+  minQuestionsPerPhrase: number;
+  maxQuestionsPerSense: number;
+  maxQuestionsPerPhrase: number;
+  targetsPerCall: number;
+  maxCallsPerTrigger: number;
+  maxTargetsPerTrigger: number;
+  dailyCallsUsed: number;
+  dailyCallsLimit: number;
+  dailyCallsRemaining: number;
+  cooldownRemainingSeconds: number;
+  running: boolean;
+  jobState: "IDLE" | "RUNNING" | "COMPLETED" | "PARTIAL" | "FAILED";
+  plannedCalls: number;
+  completedCalls: number;
+  plannedTargets: number;
+  processedTargets: number;
+  lastRunGeneratedCount: number;
+  lastProviderModel?: string | null;
+  message?: string | null;
+  lastError?: string | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+}
+
+export interface FlashcardBackDto {
+  targetWord: string;
+  definitionEn?: string;
+  definitionVn?: string;
+  exampleEn?: string;
+  exampleVn?: string;
+  extraExamples?: SenseExampleItemDto[];
+  usageContextVn?: string;
+  collocations?: SenseCollocationItemDto[];
+  synonyms?: SenseRelatedWordItemDto[];
+  antonyms?: SenseRelatedWordItemDto[];
+  relatedWords?: SenseRelatedWordItemDto[];
+  userNote?: string;
+  projectedIntervals?: Record<string, string>;
+}
+
+export interface CustomListPracticeCardResponse {
+  cardId: string;
+  listItemId: string;
+  vocabularyId?: string;
+  senseId?: string;
+  idiomId?: string;
+  phrasalVerbId?: string;
+  mcqQuestionId?: string;
+  cardType: Exclude<CustomListPracticeMode, "SMART_MIX">;
+  source: "AI_BANK" | "DETERMINISTIC";
+  deterministicSubtype?:
+    | "DEF_TO_WORD"
+    | "WORD_TO_DEF"
+    | "EXAMPLE_CLOZE"
+    | "TYPE_WORD"
+    | "LISTEN_TYPE"
+    | "FLASHCARD"
+    | null;
+  questionCategory?: McqQuestionCategory | string | null;
+  generationSource?: QuestionGenerationSource | string | null;
+  difficulty?: string;
+  partOfSpeech?: string;
+  phoneticUk?: string;
+  phoneticUs?: string;
+  audioUkUrl?: string;
+  audioUsUrl?: string;
+  promptText: string;
+  promptMeaningVn?: string;
+  promptMeaningEn?: string;
+  options: string[];
+  maskedWordHint?: string;
+  exampleHintEn?: string;
+  usageContextVn?: string;
+  userNote?: string;
+  masteryLevel?: string;
+  flashcardBack?: FlashcardBackDto | null;
+}
+
+export interface CustomListPracticeSessionResponse {
+  listId: string;
+  listTitle: string;
+  mode: CustomListPracticeMode;
+  dueOnly: boolean;
+  totalItems: number;
+  dueCount: number;
+  newCount: number;
+  learningCount: number;
+  reviewingCount: number;
+  masteredCount: number;
+  masteryPercent: number;
+  aiQuestionCount: number;
+  availableCategories: string[];
+  cards: CustomListPracticeCardResponse[];
+}
+
+export interface SubmitCustomListAnswerPayload {
+  listItemId?: string;
+  questionId?: string;
+  senseId?: string;
+  idiomId?: string;
+  phrasalVerbId?: string;
+  cardType?: string;
+  source?: string;
+  deterministicSubtype?: string | null;
+  userAnswer?: string;
+  selfRating?: Sm2Rating;
+  usedHint?: boolean;
+  retryAttempt?: boolean;
+  isCorrect?: boolean;
+}
+
+export interface SubmitCustomListAnswerResponse {
+  isCorrect: boolean;
+  listItemId?: string;
+  targetWord: string;
+  correctAnswer: string;
+  completedSentence?: string;
+  explanationEn?: string;
+  explanationVn?: string;
+  usageContextVn?: string;
+  userNote?: string;
+  phoneticUk?: string;
+  phoneticUs?: string;
+  audioUkUrl?: string;
+  audioUsUrl?: string;
+  masteryLevel: string;
+  easeFactor: number;
+  intervalDays: number;
+  repetitions: number;
+  lapses: number;
+  correctCount: number;
+  wrongCount: number;
+  nextReviewAt?: string | null;
+  nextReviewLabel: string;
+  srsUpdated: boolean;
+}
+
+export interface CompleteCustomListSessionResponse {
+  streakUpdated: boolean;
+  totalAnswered: number;
+  correctCount: number;
+  accuracyPercent: number;
 }
 
 export interface UserNotificationDto {

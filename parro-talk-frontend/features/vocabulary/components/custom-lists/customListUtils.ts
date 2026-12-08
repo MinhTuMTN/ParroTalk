@@ -59,6 +59,8 @@ export function formatGenerationSourceBadge(source?: string): string {
       return "Kho câu hỏi chung";
     case "ADMIN_MANUAL":
       return "Biên tập viên";
+    case "DETERMINISTIC_CURATED":
+      return "Từ điển hệ thống (0-AI)";
     default:
       return "AI Question";
   }
@@ -186,4 +188,76 @@ export function playPronunciationWithFallback(
   audio.onerror = triggerFallback;
   audio.play().catch(triggerFallback);
 }
+
+export function formatMasteryLabel(level?: string): {
+  label: string;
+  badgeClass: string;
+} {
+  switch ((level || "NEW").toUpperCase()) {
+    case "MASTERED":
+      return {
+        label: "Đã thuộc",
+        badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      };
+    case "REVIEWING":
+      return {
+        label: "Đang ôn",
+        badgeClass: "bg-ocean-50 text-ocean-700 border-ocean-200",
+      };
+    case "LEARNING":
+      return {
+        label: "Đang học",
+        badgeClass: "bg-amber-50 text-amber-700 border-amber-200",
+      };
+    default:
+      return {
+        label: "Mới",
+        badgeClass: "bg-ink-100 text-ink-600 border-ink-200",
+      };
+  }
+}
+
+export function formatRelativeNextReview(
+  nextReviewAt?: string | null,
+  isDue?: boolean
+): string {
+  if (isDue) {
+    return "Đến hạn ôn ngay";
+  }
+  if (!nextReviewAt) {
+    return "Chưa ôn lần nào";
+  }
+  const targetMs = new Date(nextReviewAt).getTime();
+  if (Number.isNaN(targetMs)) {
+    return "Chưa lên lịch";
+  }
+  const diffMs = targetMs - Date.now();
+  if (diffMs <= 0) {
+    return "Đến hạn ôn ngay";
+  }
+  const diffHours = Math.round(diffMs / 3_600_000);
+  if (diffHours < 24) {
+    return `Ôn lại sau ${Math.max(1, diffHours)} giờ`;
+  }
+  const diffDays = Math.max(1, Math.round(diffMs / 86_400_000));
+  return `Ôn lại sau ${diffDays} ngày`;
+}
+
+export function formatPracticeModeLabel(mode?: string): string {
+  switch ((mode || "SMART_MIX").toUpperCase()) {
+    case "FLASHCARD":
+      return "Flashcard";
+    case "MULTIPLE_CHOICE":
+      return "Trắc nghiệm";
+    case "FILL_BLANK":
+      return "Điền chỗ trống";
+    case "TYPE_WORD":
+      return "Gõ từ (Active Recall)";
+    case "LISTEN_TYPE":
+      return "Nghe & Gõ";
+    default:
+      return "Smart Mix";
+  }
+}
+
 

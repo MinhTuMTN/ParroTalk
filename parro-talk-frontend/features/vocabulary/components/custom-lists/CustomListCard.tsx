@@ -80,6 +80,10 @@ export function CustomListCard({
                 <>
                   <Lock className="h-3 w-3" /> Riêng tư
                 </>
+              ) : list.visibility === "PUBLIC" ? (
+                <>
+                  <Globe className="h-3 w-3" /> Công khai
+                </>
               ) : (
                 <>
                   <Globe className="h-3 w-3" /> Có link chia sẻ
@@ -111,40 +115,81 @@ export function CustomListCard({
         </Link>
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-ink-100 pt-3 text-xs text-ink-500">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1 font-medium text-ink-700">
-            <BookOpen className="h-3.5 w-3.5 text-brand-600" />
-            {list.wordCount} từ
-          </span>
-          {list.selectedSenseCount != null ? (
-            <span className="inline-flex items-center gap-1">
-              <Layers className="h-3.5 w-3.5 text-ocean-600" />
-              {list.selectedSenseCount} nét nghĩa
-            </span>
-          ) : list.targetCefr ? (
-            <span className="inline-flex items-center gap-1 font-medium text-brand-700">
-              <Layers className="h-3.5 w-3.5 text-brand-600" />
-              Trình độ: {list.targetCefr}
-            </span>
-          ) : null}
-        </div>
+      <div className="mt-4 space-y-3 border-t border-ink-100 pt-3 text-xs text-ink-500">
+        {/* SRS & AI Coverage Metrics */}
+        {list.wordCount > 0 && (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 font-medium text-ink-700">
+                  <BookOpen className="h-3.5 w-3.5 text-brand-600" />
+                  {list.wordCount} từ
+                </span>
+                {(list.dueCount ?? 0) > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-coral-200 bg-coral-50 px-2 py-0.5 text-[11px] font-bold text-coral-700">
+                    {list.dueCount} từ đến hạn
+                  </span>
+                )}
+                {(list.totalTargetCount ?? 0) > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-ocean-50 px-2 py-0.5 text-[11px] font-semibold text-ocean-700">
+                    <Sparkles className="h-3 w-3" />
+                    AI: {list.coveredTargetCount ?? 0}/{list.totalTargetCount}
+                  </span>
+                )}
+              </div>
+              <span className="text-[11px] font-semibold text-ink-600">
+                Đã thuộc {list.masteredCount ?? 0}/{list.wordCount} • {list.masteryPercent ?? 0}%
+              </span>
+            </div>
 
-        <div className="flex items-center gap-2">
-          <Link
-            href={`/vocabulary/lists/${list.id}`}
-            className="rounded-lg px-2.5 py-1 text-xs font-semibold text-ink-700 hover:bg-ink-100"
-          >
-            Chi tiết
-          </Link>
-          {list.status === "ACTIVE" && (
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-100">
+              <div
+                className="h-full rounded-full bg-brand-500 transition-all"
+                style={{ width: `${Math.min(100, Math.max(0, list.masteryPercent ?? 0))}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            {list.wordCount === 0 && (
+              <span className="inline-flex items-center gap-1 font-medium text-ink-500">
+                <BookOpen className="h-3.5 w-3.5 text-brand-600" />0 từ
+              </span>
+            )}
+            {list.selectedSenseCount != null && (
+              <span className="inline-flex items-center gap-1">
+                <Layers className="h-3.5 w-3.5 text-ocean-600" />
+                {list.selectedSenseCount} nét nghĩa
+              </span>
+            )}
+          </div>
+
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <Link
-              href={`/vocabulary/lists/${list.id}/practice`}
-              className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700"
+              href={`/vocabulary/lists/${list.id}`}
+              className="rounded-lg px-2.5 py-1 text-xs font-semibold text-ink-700 hover:bg-ink-100"
             >
-              <Play className="h-3 w-3" /> Luyện tập
+              Chi tiết
             </Link>
-          )}
+            {(list.dueCount ?? 0) > 0 && (
+              <Link
+                href={`/vocabulary/lists/${list.id}/practice?dueOnly=true`}
+                className="inline-flex items-center gap-1 rounded-lg bg-coral-500 px-3 py-1 text-xs font-bold text-white hover:bg-coral-600"
+              >
+                <Play className="h-3 w-3" /> Ôn đến hạn ({list.dueCount})
+              </Link>
+            )}
+            {list.wordCount > 0 && (
+              <Link
+                href={`/vocabulary/lists/${list.id}/practice`}
+                className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700"
+              >
+                <Play className="h-3 w-3" /> Luyện tập
+              </Link>
+            )}
+          </div>
         </div>
       </div>
     </div>

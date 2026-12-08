@@ -5,6 +5,9 @@ import {
   formatQuestionCategoryLabel,
   formatGenerationSourceBadge,
   formatDataSourceBadge,
+  formatMasteryLabel,
+  formatRelativeNextReview,
+  formatPracticeModeLabel,
   resolveIsOwner,
   resolveItemDisplayWord,
 } from "../customListUtils.ts";
@@ -36,10 +39,11 @@ test("formatQuestionCategoryLabel returns readable label for all 8 MCQ categorie
   assert.equal(formatQuestionCategoryLabel("USAGE_ERROR_DETECTION"), "Ứng dụng câu chuẩn");
 });
 
-test("formatGenerationSourceBadge and formatDataSourceBadge distinguish AI/Crawler sources", () => {
+test("formatGenerationSourceBadge and formatDataSourceBadge distinguish AI/Crawler/Deterministic sources", () => {
   assert.equal(formatGenerationSourceBadge("USER_LIST_FINALIZE_AI"), "Chốt List AI");
   assert.equal(formatGenerationSourceBadge("USER_LIST_MORE_AI"), "Tạo thêm AI");
   assert.equal(formatGenerationSourceBadge("PIPELINE_BATCH"), "Kho câu hỏi chung");
+  assert.equal(formatGenerationSourceBadge("DETERMINISTIC_CURATED"), "Từ điển hệ thống (0-AI)");
   assert.equal(formatDataSourceBadge("OXFORD_MW_HYBRID"), "Oxford + Merriam-Webster");
   assert.equal(formatDataSourceBadge("OXFORD_CRAWLER"), "Oxford Dictionary");
 });
@@ -59,5 +63,24 @@ test("resolveItemDisplayWord falls back from word -> normalizedWord -> rawWord -
   assert.equal(resolveItemDisplayWord({ rawWord: "Cherry" }), "Cherry");
   assert.equal(resolveItemDisplayWord({ rawInputWord: "durian" }), "durian");
   assert.equal(resolveItemDisplayWord(null), "");
+});
+
+test("formatMasteryLabel, formatRelativeNextReview, and formatPracticeModeLabel return expected Vietnamese labels", () => {
+  assert.equal(formatMasteryLabel("MASTERED").label, "Đã thuộc");
+  assert.equal(formatMasteryLabel("REVIEWING").label, "Đang ôn");
+  assert.equal(formatMasteryLabel("LEARNING").label, "Đang học");
+  assert.equal(formatMasteryLabel("NEW").label, "Mới");
+
+  assert.equal(formatRelativeNextReview(null, true), "Đến hạn ôn ngay");
+  assert.equal(formatRelativeNextReview(null, false), "Chưa ôn lần nào");
+  const threeDaysLater = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  assert.equal(formatRelativeNextReview(threeDaysLater, false), "Ôn lại sau 3 ngày");
+
+  assert.equal(formatPracticeModeLabel("SMART_MIX"), "Smart Mix");
+  assert.equal(formatPracticeModeLabel("FLASHCARD"), "Flashcard");
+  assert.equal(formatPracticeModeLabel("MULTIPLE_CHOICE"), "Trắc nghiệm");
+  assert.equal(formatPracticeModeLabel("FILL_BLANK"), "Điền chỗ trống");
+  assert.equal(formatPracticeModeLabel("TYPE_WORD"), "Gõ từ (Active Recall)");
+  assert.equal(formatPracticeModeLabel("LISTEN_TYPE"), "Nghe & Gõ");
 });
 

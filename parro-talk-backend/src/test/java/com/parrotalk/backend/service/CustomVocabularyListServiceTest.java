@@ -3,11 +3,13 @@ package com.parrotalk.backend.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.parrotalk.backend.config.CustomListQuestionProperties;
 import com.parrotalk.backend.constant.VocabularyCrawlStatus;
 import com.parrotalk.backend.constant.VocabularyListStatus;
 import com.parrotalk.backend.constant.VocabularyListVisibility;
@@ -78,11 +80,15 @@ class CustomVocabularyListServiceTest {
     @Mock
     private UserNotificationService notificationService;
 
+    private CustomListQuestionProperties questionProperties;
+    private CustomListQuestionQuotaService quotaService;
     private CustomVocabularyListReadService readService;
     private CustomVocabularyListService service;
 
     @BeforeEach
     void setUp() {
+        questionProperties = new CustomListQuestionProperties();
+        quotaService = new CustomListQuestionQuotaService(questionProperties, new ObjectMapper(), null);
         readService = new CustomVocabularyListReadService(listRepository, itemRepository);
         service = new CustomVocabularyListService(
                 listRepository,
@@ -97,6 +103,10 @@ class CustomVocabularyListServiceTest {
                 notificationService,
                 readService,
                 new ObjectMapper(),
+                null,
+                new CustomListSrsService(),
+                quotaService,
+                questionProperties,
                 null
         );
     }
@@ -309,33 +319,143 @@ class CustomVocabularyListServiceTest {
         VocabularyList list = VocabularyList.builder().id(listId).owner(owner).title("List").build();
 
         when(listRepository.findById(listId)).thenReturn(Optional.of(list));
+        when(questionBatchService.computeCoverage(listId))
+                .thenReturn(new CustomListQuestionBatchService.CoverageSummary(2, 0, 2, 0L, 0));
 
         Map<String, Object> result = service.finalizeAndGenerateQuestions(owner, listId);
 
         assertThat(list.getStatus()).isEqualTo(VocabularyListStatus.GENERATING_QUESTIONS);
         assertThat(result.get("status")).isEqualTo("GENERATING_QUESTIONS");
         verify(listRepository).save(list);
-        verify(questionBatchService).triggerFinalizeBatchAsync(listId, owner.getId());
+        verify(questionBatchService).triggerFinalizeBatchAsync(eq(listId), eq(owner.getId()), anyString());
     }
 
     @Test
     void generateMoreQuestions_shouldResolveSenseIdsAndGenerateOutsideTransaction() {
         UUID listId = UUID.randomUUID();
-        UUID senseId = UUID.randomUUID();
         User owner = User.builder().id(UUID.randomUUID()).email("owner@test.com").fullName("Owner").build();
         VocabularyList list = VocabularyList.builder().id(listId).owner(owner).title("List").build();
-        VocabularyListItem item = VocabularyListItem.builder().id(UUID.randomUUID()).vocabularyList(list).build();
-        item.setSelectedSenseIds(List.of(senseId));
 
         when(listRepository.findById(listId)).thenReturn(Optional.of(list));
         when(itemRepository.findByVocabularyListIdOrderByDisplayOrderAscCreatedAtAsc(listId))
-                .thenReturn(List.of(item));
-        when(questionBatchService.generateMoreForSenseSync(listId, owner.getId(), senseId, 2)).thenReturn(2);
+                .thenReturn(List.of());
+        when(questionBatchService.runGenerateMoreBulkSync(listId, owner.getId())).thenReturn(2);
 
         Map<String, Object> result = service.generateMoreQuestions(
                 owner, listId, new GenerateMoreQuestionsRequest(null, null, null, null));
 
         assertThat(result.get("generatedCount")).isEqualTo(2);
-        verify(questionBatchService).generateMoreForSenseSync(listId, owner.getId(), senseId, 2);
+        verify(questionBatchService).runGenerateMoreBulkSync(listId, owner.getId());
+    }
+
+    @Test
+    void getListDetail_shouldExcludeDuplicateSensesAndComputeSrsMetrics() {
+        UUID listId = UUID.randomUUID();
+        User owner = User.builder().id(UUID.randomUUID()).email("owner@test.com").fullName("Owner").build();
+        Vocabulary vocab = Vocabulary.builder().id(UUID.randomUUID()).word("quick").normalizedWord("quick").build();
+        UUID canonicalId = UUID.randomUUID();
+        VocabularySense canonical = VocabularySense.builder()
+                .id(canonicalId).vocabulary(vocab).cefrLevel("A1").definitionEn("fast").build();
+        VocabularySense duplicate = VocabularySense.builder()
+                .id(UUID.randomUUID()).vocabulary(vocab).cefrLevel("A1").definitionEn("fast dup")
+                .duplicateOfSenseId(canonicalId).build();
+        vocab.getSenses().add(canonical);
+        vocab.getSenses().add(duplicate);
+
+        VocabularyList list = VocabularyList.builder().id(listId).owner(owner).title("List").build();
+        VocabularyListItem item = VocabularyListItem.builder()
+                .id(UUID.randomUUID()).vocabularyList(list).vocabulary(vocab)
+                .rawWord("quick").normalizedWord("quick").crawlStatus(VocabularyCrawlStatus.COMPLETED).build();
+        item.setSelectedSenseIds(List.of(canonicalId));
+
+        when(listRepository.findById(listId)).thenReturn(Optional.of(list));
+        when(itemRepository.findByVocabularyListIdOrderByDisplayOrderAscCreatedAtAsc(listId)).thenReturn(List.of(item));
+        when(shareRepository.findByVocabularyListIdOrderByCreatedAtDesc(listId)).thenReturn(List.of());
+        when(progressRepository.findByUserIdAndVocabularyListId(owner.getId(), listId)).thenReturn(List.of());
+
+        VocabularyListDetailDto detail = service.getListDetail(owner, listId, null);
+        assertThat(detail.newCount()).isEqualTo(1);
+        assertThat(detail.items().get(0).availableSenses()).hasSize(1);
+        assertThat(detail.items().get(0).availableSenses().get(0).id()).isEqualTo(canonicalId);
+    }
+
+    @Test
+    void generateMoreQuestions_shouldRejectForeignSenseAndDuplicateSenseWithoutConsumingCooldown() {
+        UUID listId = UUID.randomUUID();
+        User owner = User.builder().id(UUID.randomUUID()).email("owner@test.com").fullName("Owner").build();
+        VocabularyList list = VocabularyList.builder().id(listId).owner(owner).title("List").build();
+
+        UUID ownedSenseId = UUID.randomUUID();
+        UUID duplicateSenseId = UUID.randomUUID();
+        UUID foreignSenseId = UUID.randomUUID();
+
+        Vocabulary vocab = Vocabulary.builder().id(UUID.randomUUID()).word("quick").normalizedWord("quick").build();
+        VocabularySense canonical = VocabularySense.builder()
+                .id(ownedSenseId).vocabulary(vocab).cefrLevel("A1").definitionEn("fast").build();
+        VocabularySense dup = VocabularySense.builder()
+                .id(duplicateSenseId).vocabulary(vocab).cefrLevel("A1").definitionEn("fast dup")
+                .duplicateOfSenseId(ownedSenseId).build();
+        vocab.getSenses().add(canonical);
+        vocab.getSenses().add(dup);
+
+        VocabularyListItem item = VocabularyListItem.builder()
+                .id(UUID.randomUUID()).vocabularyList(list).vocabulary(vocab)
+                .rawWord("quick").normalizedWord("quick").build();
+        item.setSelectedSenseIds(List.of(ownedSenseId));
+
+        when(listRepository.findById(listId)).thenReturn(Optional.of(list));
+        when(itemRepository.findByVocabularyListIdOrderByDisplayOrderAscCreatedAtAsc(listId))
+                .thenReturn(List.of(item));
+
+        assertThatThrownBy(() -> service.generateMoreQuestions(
+                owner, listId, new GenerateMoreQuestionsRequest(foreignSenseId, null, null, 3)))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("403 FORBIDDEN");
+
+        assertThatThrownBy(() -> service.generateMoreQuestions(
+                owner, listId, new GenerateMoreQuestionsRequest(duplicateSenseId, null, null, 3)))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("400 BAD_REQUEST");
+
+        assertThat(quotaService.getCooldownRemainingSeconds(owner.getId(), listId)).isZero();
+    }
+
+    @Test
+    void getMyLists_shouldExcludeDuplicateSensesAndFailedItemsFromSummaryMetrics() {
+        UUID listId = UUID.randomUUID();
+        User owner = User.builder().id(UUID.randomUUID()).email("owner@test.com").fullName("Owner").build();
+        VocabularyList list = VocabularyList.builder().id(listId).owner(owner).title("Summary List").build();
+
+        UUID canonicalId = UUID.randomUUID();
+        UUID duplicateId = UUID.randomUUID();
+        Vocabulary vocab = Vocabulary.builder().id(UUID.randomUUID()).word("quick").normalizedWord("quick").build();
+        vocab.getSenses().add(VocabularySense.builder().id(canonicalId).vocabulary(vocab).build());
+        vocab.getSenses().add(VocabularySense.builder().id(duplicateId).vocabulary(vocab).duplicateOfSenseId(canonicalId).build());
+
+        VocabularyListItem playableItem = VocabularyListItem.builder()
+                .id(UUID.randomUUID()).vocabularyList(list).vocabulary(vocab)
+                .rawWord("quick").normalizedWord("quick").crawlStatus(VocabularyCrawlStatus.COMPLETED).build();
+        playableItem.setSelectedSenseIds(List.of(canonicalId, duplicateId));
+
+        VocabularyListItem failedItem = VocabularyListItem.builder()
+                .id(UUID.randomUUID()).vocabularyList(list).vocabulary(null)
+                .rawWord("badword").normalizedWord("badword").crawlStatus(VocabularyCrawlStatus.FAILED).build();
+
+        when(listRepository.findByOwnerIdOrderByCreatedAtDesc(owner.getId())).thenReturn(List.of(list));
+        when(itemRepository.countGroupedByVocabularyListIdIn(Set.of(listId)))
+                .thenReturn(Collections.singletonList(new Object[]{listId, 2L}));
+        when(itemRepository.findByVocabularyListIdIn(Set.of(listId)))
+                .thenReturn(List.of(playableItem, failedItem));
+        when(progressRepository.findByUserIdAndVocabularyListIdIn(owner.getId(), Set.of(listId)))
+                .thenReturn(List.of());
+        when(mcqRepository.countGroupedBySenseIdIn(Set.of(canonicalId)))
+                .thenReturn(Collections.singletonList(new Object[]{canonicalId, 3L}));
+
+        List<VocabularyListSummaryDto> summaries = service.getMyLists(owner);
+        assertThat(summaries).hasSize(1);
+        VocabularyListSummaryDto summary = summaries.get(0);
+        assertThat(summary.newCount()).isEqualTo(1);
+        assertThat(summary.totalTargetCount()).isEqualTo(1);
+        assertThat(summary.coveredTargetCount()).isEqualTo(1);
     }
 }

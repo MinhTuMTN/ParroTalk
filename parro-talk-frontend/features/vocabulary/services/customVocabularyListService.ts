@@ -1,9 +1,15 @@
 import axiosInstance from "@/lib/axios";
 import type {
+  CompleteCustomListSessionResponse,
+  CustomListGenerationStatusResponse,
   CustomListMcqResponse,
+  CustomListPracticeMode,
+  CustomListPracticeSessionResponse,
   FinalizeListResponse,
   ShareEntryDto,
   ShareListResponse,
+  SubmitCustomListAnswerPayload,
+  SubmitCustomListAnswerResponse,
   UserNotificationDto,
   VocabularyListDetailResponse,
   VocabularyListItemResponse,
@@ -16,8 +22,33 @@ interface ApiResponse<T> {
   result: T;
 }
 
+interface RawShareEntry {
+  id?: string;
+  userId?: string;
+  sharedWithEmail?: string;
+  email?: string;
+  username?: string;
+  sharedWithName?: string;
+  fullName?: string;
+  permission?: string;
+  role?: string;
+  createdAt?: string;
+}
+
+type RawVocabularyListDetailResponse = Omit<
+  VocabularyListDetailResponse,
+  "shares"
+> & {
+  shares?: RawShareEntry[];
+  sharedUsers?: RawShareEntry[];
+};
+
+type NotificationsApiPayload =
+  | UserNotificationDto[]
+  | { items?: UserNotificationDto[]; unreadCount?: number };
+
 function normalizeSummary(raw: VocabularyListSummaryResponse): VocabularyListSummaryResponse {
-  const isOwner = Boolean((raw as any).isOwner ?? raw.owner);
+  const isOwner = Boolean(raw.isOwner ?? raw.owner);
   return {
     ...raw,
     isOwner,
@@ -58,11 +89,11 @@ export async function fetchCustomVocabularyListDetail(
   shareToken?: string
 ): Promise<VocabularyListDetailResponse> {
   const res = await axiosInstance.get<
-    ApiResponse<VocabularyListDetailResponse>
+    ApiResponse<RawVocabularyListDetailResponse>
   >(`/vocabulary/lists/${listId}`, {
     params: shareToken ? { shareToken } : undefined,
   });
-  const raw = res.data.result as any;
+  const raw = res.data.result;
   const isOwner = Boolean(raw.isOwner ?? raw.owner);
   const items = (raw.items ?? []).map((it: VocabularyListItemResponse) => ({
     ...it,
@@ -71,7 +102,7 @@ export async function fetchCustomVocabularyListDetail(
     rawWord: it.rawWord || it.rawInputWord || it.word || "",
     normalizedWord: it.normalizedWord || it.word?.toLowerCase() || "",
   }));
-  const rawShares: any[] = raw.shares ?? raw.sharedUsers ?? [];
+  const rawShares: RawShareEntry[] = raw.shares ?? raw.sharedUsers ?? [];
   const shares: ShareEntryDto[] = rawShares.map((s) => ({
     id: s.id ?? s.userId ?? s.email ?? "",
     userId: s.userId,
@@ -178,6 +209,26 @@ export async function finalizeCustomListAndGenerateQuestions(
   return res.data.result;
 }
 
+export async function triggerCustomListQuestionGeneration(
+  listId: string
+): Promise<FinalizeListResponse> {
+  return finalizeCustomListAndGenerateQuestions(listId);
+}
+
+export async function fetchCustomListGenerationStatus(
+  listId: string,
+  shareToken?: string,
+  signal?: AbortSignal
+): Promise<CustomListGenerationStatusResponse> {
+  const res = await axiosInstance.get<
+    ApiResponse<CustomListGenerationStatusResponse>
+  >(`/vocabulary/lists/${listId}/generation-status`, {
+    params: shareToken ? { shareToken } : undefined,
+    signal,
+  });
+  return res.data.result;
+}
+
 export async function generateMoreQuestionsForSense(
   listId: string,
   senseId: string,
@@ -186,6 +237,30 @@ export async function generateMoreQuestionsForSense(
   const res = await axiosInstance.post<ApiResponse<number>>(
     `/vocabulary/lists/${listId}/generate-more`,
     { senseId, count }
+  );
+  return res.data?.result ?? 0;
+}
+
+export async function generateMoreQuestionsForIdiom(
+  listId: string,
+  idiomId: string,
+  count: number = 2
+): Promise<number> {
+  const res = await axiosInstance.post<ApiResponse<number>>(
+    `/vocabulary/lists/${listId}/generate-more`,
+    { idiomId, count }
+  );
+  return res.data?.result ?? 0;
+}
+
+export async function generateMoreQuestionsForPhrasalVerb(
+  listId: string,
+  phrasalVerbId: string,
+  count: number = 2
+): Promise<number> {
+  const res = await axiosInstance.post<ApiResponse<number>>(
+    `/vocabulary/lists/${listId}/generate-more`,
+    { phrasalVerbId, count }
   );
   return res.data?.result ?? 0;
 }
@@ -201,6 +276,36 @@ export async function fetchCustomListPracticeQuestions(
     }
   );
   return res.data?.result ?? [];
+}
+
+export async function fetchCustomListPracticeSession(
+  listId: string,
+  params: {
+    shareToken?: string;
+    mode?: CustomListPracticeMode;
+    category?: string;
+    dueOnly?: boolean;
+    limit?: number;
+  } = {},
+  signal?: AbortSignal
+): Promise<CustomListPracticeSessionResponse> {
+  const queryParams: Record<string, string | number | boolean> = {
+    mode: params.mode ?? "SMART_MIX",
+    dueOnly: Boolean(params.dueOnly),
+    limit: params.limit ?? 15,
+  };
+  if (params.shareToken) queryParams.shareToken = params.shareToken;
+  if (params.category && params.category !== "ALL") {
+    queryParams.category = params.category;
+  }
+
+  const res = await axiosInstance.get<
+    ApiResponse<CustomListPracticeSessionResponse>
+  >(`/vocabulary/lists/${listId}/practice/session`, {
+    params: queryParams,
+    signal,
+  });
+  return res.data.result;
 }
 
 export async function shareCustomVocabularyList(
@@ -225,13 +330,32 @@ export async function shareCustomVocabularyList(
 
 export async function submitCustomListAnswer(
   listId: string,
+  payload: SubmitCustomListAnswerPayload,
+  shareToken?: string
+): Promise<SubmitCustomListAnswerResponse> {
+  const res = await axiosInstance.post<
+    ApiResponse<SubmitCustomListAnswerResponse>
+  >(`/vocabulary/lists/${listId}/practice/answer`, payload, {
+    params: shareToken ? { shareToken } : undefined,
+  });
+  return res.data.result;
+}
+
+export async function completeCustomListPracticeSession(
+  listId: string,
   payload: {
-    listItemId?: string;
-    questionId?: string;
-    isCorrect: boolean;
-  }
-): Promise<void> {
-  await axiosInstance.post(`/vocabulary/lists/${listId}/practice/answer`, payload);
+    totalAnswered: number;
+    correctCount: number;
+    durationSeconds: number;
+  },
+  shareToken?: string
+): Promise<CompleteCustomListSessionResponse> {
+  const res = await axiosInstance.post<
+    ApiResponse<CompleteCustomListSessionResponse>
+  >(`/vocabulary/lists/${listId}/practice/complete`, payload, {
+    params: shareToken ? { shareToken } : undefined,
+  });
+  return res.data.result;
 }
 
 export async function cloneCustomVocabularyList(
@@ -251,7 +375,7 @@ export async function fetchUserNotifications(): Promise<{
   unreadCount: number;
 }> {
   try {
-    const listRes = await axiosInstance.get<ApiResponse<any>>("/notifications");
+    const listRes = await axiosInstance.get<ApiResponse<NotificationsApiPayload>>("/notifications");
     const result = listRes.data?.result;
     if (result && typeof result === "object" && !Array.isArray(result) && "items" in result) {
       return {
