@@ -69,5 +69,21 @@ public class UserVocabularyListProgress extends BaseEntity {
 
     @Column(name = "next_review_at")
     private LocalDateTime nextReviewAt;
+
+    @Column(name = "ease_factor", nullable = false)
+    @Builder.Default
+    private Double easeFactor = 2.5;
+
+    @Column(name = "interval_days", nullable = false)
+    @Builder.Default
+    private Integer intervalDays = 0;
+
+    @Column(name = "repetitions", nullable = false)
+    @Builder.Default
+    private Integer repetitions = 0;
+
+    @Column(name = "lapses", nullable = false)
+    @Builder.Default
+    private Integer lapses = 0;
 }
 

@@ -188,6 +188,19 @@ application:
       min-interval-ms: ${VOCAB_LOOKUP_GROQ_MIN_INTERVAL_MS:3000}
       max-rpm: ${VOCAB_LOOKUP_GROQ_MAX_RPM:12}
       max-wait-ms: ${VOCAB_LOOKUP_GROQ_MAX_WAIT_MS:8000}
+  custom-list-questions:
+    provider-order: ${CUSTOM_LIST_QUESTION_PROVIDER_ORDER:groq,gemini-vocab,gemini}
+    targets-per-call: ${CUSTOM_LIST_QUESTION_TARGETS_PER_CALL:4}
+    max-calls-per-trigger: ${CUSTOM_LIST_QUESTION_MAX_CALLS_PER_TRIGGER:1}
+    max-concurrency: ${CUSTOM_LIST_QUESTION_MAX_CONCURRENCY:1}
+    delay-between-calls-ms: ${CUSTOM_LIST_QUESTION_DELAY_BETWEEN_CALLS_MS:6000}
+    cooldown-seconds-between-triggers: ${CUSTOM_LIST_QUESTION_COOLDOWN_SECONDS:15}
+    daily-call-limit-per-user: ${CUSTOM_LIST_QUESTION_DAILY_CALL_LIMIT:20}
+    consecutive-failures-to-abort: ${CUSTOM_LIST_QUESTION_CONSECUTIVE_FAILURES_TO_ABORT:2}
+    min-questions-per-sense: ${CUSTOM_LIST_QUESTION_MIN_PER_SENSE:3}
+    min-questions-per-phrase: ${CUSTOM_LIST_QUESTION_MIN_PER_PHRASE:2}
+    max-questions-per-sense: ${CUSTOM_LIST_QUESTION_MAX_PER_SENSE:9}
+    max-questions-per-phrase: ${CUSTOM_LIST_QUESTION_MAX_PER_PHRASE:5}
   cloudflare:
     enabled: ${CLOUDFLARE_EMBEDDING_ENABLED:true}
     account-id: ${CLOUDFLARE_ACCOUNT_ID:}

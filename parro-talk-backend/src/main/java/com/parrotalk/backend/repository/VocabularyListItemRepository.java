@@ -27,6 +27,14 @@ public interface VocabularyListItemRepository extends JpaRepository<VocabularyLi
     List<VocabularyListItem> findByVocabularyListIdOrderByDisplayOrderAscCreatedAtAsc(UUID listId);
 
     /**
+     * Batch-loads items belonging to any of the specified vocabulary lists.
+     *
+     * @param listIds collection of vocabulary list UUIDs
+     * @return matching list items
+     */
+    List<VocabularyListItem> findByVocabularyListIdIn(Collection<UUID> listIds);
+
+    /**
      * Finds a single item in a vocabulary list by its normalized word.
      *
      * @param listId         vocabulary list UUID

@@ -32,5 +32,10 @@ public interface GrammarMultipleChoiceQuestionRepository extends JpaRepository<G
     List<Object[]> countGroupedByPhrasalVerbIdIn(@org.springframework.data.repository.query.Param("phrasalVerbIds") Collection<UUID> phrasalVerbIds);
 
     boolean existsByContentHash(String contentHash);
+
+    @org.springframework.data.jpa.repository.Query(
+            value = "SELECT COUNT(*) FROM grammar_multiple_choice_questions WHERE content_hash = :contentHash",
+            nativeQuery = true)
+    long countAnyByContentHashNative(@org.springframework.data.repository.query.Param("contentHash") String contentHash);
 }
 

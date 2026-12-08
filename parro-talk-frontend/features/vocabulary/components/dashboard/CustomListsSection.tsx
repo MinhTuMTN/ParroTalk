@@ -168,11 +168,18 @@ export function CustomListsSection({ className = "" }: Props) {
                           "My list"
                         )}
                       </span>
-                      {list.status === "ACTIVE" && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                          <Sparkles className="h-3 w-3" /> Ready
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        {(list.dueCount ?? 0) > 0 && (
+                          <span className="inline-flex items-center rounded-md bg-coral-50 px-2 py-0.5 text-[10px] font-bold text-coral-700">
+                            {list.dueCount} đến hạn
+                          </span>
+                        )}
+                        {list.status === "ACTIVE" && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                            <Sparkles className="h-3 w-3" /> Ready
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <Link
@@ -188,28 +195,49 @@ export function CustomListsSection({ className = "" }: Props) {
                     </Link>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-ink-100 pt-3 text-xs">
-                    <span className="font-medium text-ink-500">
-                      <b className="font-bold text-ink-900">
-                        {list.wordCount}
-                      </b>{" "}
-                      từ vựng
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <Link
-                        href={`/vocabulary/lists/${list.id}`}
-                        className="rounded-lg px-2.5 py-1 font-semibold text-ink-600 hover:bg-ink-100"
-                      >
-                        Chi tiết
-                      </Link>
-                      {list.status === "ACTIVE" && (
+                  <div className="mt-4 space-y-2.5 border-t border-ink-100 pt-3 text-xs">
+                    {list.wordCount > 0 && (
+                      <div className="flex items-center justify-between text-[11px] text-ink-500">
+                        <span>
+                          Thuộc {list.masteredCount ?? 0}/{list.wordCount} ({list.masteryPercent ?? 0}%)
+                        </span>
+                        {(list.totalTargetCount ?? 0) > 0 && (
+                          <span className="text-ocean-700 font-medium">
+                            AI {list.coveredTargetCount ?? 0}/{list.totalTargetCount}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-ink-500">
+                        <b className="font-bold text-ink-900">
+                          {list.wordCount}
+                        </b>{" "}
+                        từ vựng
+                      </span>
+                      <div className="flex items-center gap-2">
                         <Link
-                          href={`/vocabulary/lists/${list.id}/practice`}
-                          className="rounded-lg bg-brand-50 px-2.5 py-1 font-semibold text-brand-700 transition hover:bg-brand-100"
+                          href={`/vocabulary/lists/${list.id}`}
+                          className="rounded-lg px-2.5 py-1 font-semibold text-ink-600 hover:bg-ink-100"
                         >
-                          Luyện tập
+                          Chi tiết
                         </Link>
-                      )}
+                        {(list.dueCount ?? 0) > 0 ? (
+                          <Link
+                            href={`/vocabulary/lists/${list.id}/practice?dueOnly=true`}
+                            className="rounded-lg bg-coral-50 px-2.5 py-1 font-semibold text-coral-700 transition hover:bg-coral-100"
+                          >
+                            Ôn đến hạn
+                          </Link>
+                        ) : list.wordCount > 0 ? (
+                          <Link
+                            href={`/vocabulary/lists/${list.id}/practice`}
+                            className="rounded-lg bg-brand-50 px-2.5 py-1 font-semibold text-brand-700 transition hover:bg-brand-100"
+                          >
+                            Luyện tập
+                          </Link>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                 </div>

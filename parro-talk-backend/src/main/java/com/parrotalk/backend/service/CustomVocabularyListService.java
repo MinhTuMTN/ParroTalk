@@ -2,16 +2,19 @@ package com.parrotalk.backend.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.parrotalk.backend.config.CustomListQuestionProperties;
 import com.parrotalk.backend.constant.UserNotificationType;
 import com.parrotalk.backend.constant.VocabularyCrawlStatus;
 import com.parrotalk.backend.constant.VocabularyListStatus;
 import com.parrotalk.backend.constant.VocabularyListVisibility;
 import com.parrotalk.backend.dto.vocablist.AddVocabularyListItemRequest;
 import com.parrotalk.backend.dto.vocablist.CreateVocabularyListRequest;
+import com.parrotalk.backend.dto.vocablist.CustomListGenerationStatusDto;
 import com.parrotalk.backend.dto.vocablist.CustomListPracticeQuestionDto;
 import com.parrotalk.backend.dto.vocablist.GenerateMoreQuestionsRequest;
 import com.parrotalk.backend.dto.vocablist.ShareVocabularyListRequest;
 import com.parrotalk.backend.dto.vocablist.SubmitCustomListAnswerRequest;
+import com.parrotalk.backend.dto.vocablist.SubmitCustomListAnswerResponse;
 import com.parrotalk.backend.dto.vocablist.UpdateVocabularyListItemSelectionsRequest;
 import com.parrotalk.backend.dto.vocablist.VocabularyListDetailDto;
 import com.parrotalk.backend.dto.vocablist.VocabularyListItemDto;
@@ -37,6 +40,8 @@ import com.parrotalk.backend.repository.VocabularyListItemRepository;
 import com.parrotalk.backend.repository.VocabularyListRepository;
 import com.parrotalk.backend.repository.VocabularyListShareRepository;
 import com.parrotalk.backend.repository.VocabularyRepository;
+import com.parrotalk.backend.service.CustomListQuestionBatchService.CoverageSummary;
+import com.parrotalk.backend.service.CustomListQuestionQuotaService.GenerationJobSnapshot;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -52,10 +57,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -68,13 +73,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Service managing user custom vocabulary lists, item curation/selection, sharing, cloning,
- * practice question retrieval, and learner mastery progress.
+ * AI question generation controls, SRS summary reporting, and learner mastery progress.
  *
  * @author MinhTuMTN
  */
 @Service
 @Slf4j
-@RequiredArgsConstructor
 public class CustomVocabularyListService {
 
     /** Source options for adding words to a custom list */
@@ -89,16 +93,12 @@ public class CustomVocabularyListService {
     private static final String DEFAULT_GENERATION_SOURCE = "PIPELINE_BATCH";
     private static final String GENERATION_SOURCE_MORE_AI = "USER_LIST_MORE_AI";
     private static final String MASTERY_NEW = "NEW";
-    private static final String MASTERY_LEARNING = "LEARNING";
-    private static final String MASTERY_REVIEWING = "REVIEWING";
-    private static final String MASTERY_MASTERED = "MASTERED";
     private static final String SHARE_TOKEN_PREFIX = "pt_";
     private static final String ACCENT_UK = "UK";
     private static final String ACCENT_US = "US";
     private static final int SEARCH_PAGE_SIZE = 10;
     private static final int MAX_PRACTICE_LIMIT = 100;
-    private static final int BULK_MORE_QUESTIONS_PER_SENSE = 2;
-    private static final int DEFAULT_MORE_QUESTIONS_COUNT = 4;
+    private static final int DEFAULT_MORE_QUESTIONS_COUNT = 3;
 
     /** Repository for custom vocabulary lists */
     private final VocabularyListRepository listRepository;
@@ -139,6 +139,90 @@ public class CustomVocabularyListService {
     /** Optional TTS pronunciation URL resolver */
     @Nullable
     private final WritingTtsService writingTtsService;
+
+    private final CustomListSrsService srsService;
+    private final CustomListQuestionQuotaService quotaService;
+    private final CustomListQuestionProperties questionProperties;
+    @Nullable
+    private final CustomListPracticeService practiceService;
+
+    @Autowired
+    public CustomVocabularyListService(
+            VocabularyListRepository listRepository,
+            VocabularyListItemRepository itemRepository,
+            VocabularyListShareRepository shareRepository,
+            UserVocabularyListProgressRepository progressRepository,
+            VocabularyRepository vocabularyRepository,
+            GrammarMultipleChoiceQuestionRepository mcqRepository,
+            UserRepository userRepository,
+            VocabCrawlTaskProducer crawlTaskProducer,
+            CustomListQuestionBatchService questionBatchService,
+            UserNotificationService notificationService,
+            CustomVocabularyListReadService readService,
+            ObjectMapper objectMapper,
+            @Autowired(required = false) @Nullable WritingTtsService writingTtsService,
+            CustomListSrsService srsService,
+            CustomListQuestionQuotaService quotaService,
+            CustomListQuestionProperties questionProperties,
+            CustomListPracticeService practiceService) {
+        this.listRepository = listRepository;
+        this.itemRepository = itemRepository;
+        this.shareRepository = shareRepository;
+        this.progressRepository = progressRepository;
+        this.vocabularyRepository = vocabularyRepository;
+        this.mcqRepository = mcqRepository;
+        this.userRepository = userRepository;
+        this.crawlTaskProducer = crawlTaskProducer;
+        this.questionBatchService = questionBatchService;
+        this.notificationService = notificationService;
+        this.readService = readService;
+        this.objectMapper = objectMapper;
+        this.writingTtsService = writingTtsService;
+        this.srsService = srsService != null ? srsService : new CustomListSrsService();
+        this.questionProperties = questionProperties != null ? questionProperties : new CustomListQuestionProperties();
+        this.quotaService = quotaService != null
+                ? quotaService
+                : new CustomListQuestionQuotaService(this.questionProperties, objectMapper, null);
+        this.practiceService = practiceService;
+    }
+
+    /**
+     * Backward-compatible constructor for tests not injecting SRS/quota/practice beans directly.
+     */
+    public CustomVocabularyListService(
+            VocabularyListRepository listRepository,
+            VocabularyListItemRepository itemRepository,
+            VocabularyListShareRepository shareRepository,
+            UserVocabularyListProgressRepository progressRepository,
+            VocabularyRepository vocabularyRepository,
+            GrammarMultipleChoiceQuestionRepository mcqRepository,
+            UserRepository userRepository,
+            VocabCrawlTaskProducer crawlTaskProducer,
+            CustomListQuestionBatchService questionBatchService,
+            UserNotificationService notificationService,
+            CustomVocabularyListReadService readService,
+            ObjectMapper objectMapper,
+            @Nullable WritingTtsService writingTtsService) {
+        this(
+                listRepository,
+                itemRepository,
+                shareRepository,
+                progressRepository,
+                vocabularyRepository,
+                mcqRepository,
+                userRepository,
+                crawlTaskProducer,
+                questionBatchService,
+                notificationService,
+                readService,
+                objectMapper,
+                writingTtsService,
+                new CustomListSrsService(),
+                new CustomListQuestionQuotaService(new CustomListQuestionProperties(), objectMapper, null),
+                new CustomListQuestionProperties(),
+                null
+        );
+    }
 
     /**
      * Creates a new custom vocabulary list owned by the authenticated user.
@@ -219,17 +303,16 @@ public class CustomVocabularyListService {
                 .filter(Objects::nonNull)
                 .toList();
 
-        // Batch-count items across both owned and shared lists in a single query
         List<VocabularyList> combined = new ArrayList<>(myLists.size() + sharedLists.size());
         combined.addAll(myLists);
         combined.addAll(sharedLists);
-        Map<UUID, Integer> itemCounts = loadItemCountsByListId(combined);
+        Map<UUID, ListSummaryMetrics> metricsByList = loadSummaryMetrics(combined, user);
 
         List<VocabularyListSummaryDto> myDtos = myLists.stream()
-                .map(l -> toSummaryDto(l, user, itemCounts.getOrDefault(l.getId(), 0)))
+                .map(l -> toSummaryDto(l, user, metricsByList.get(l.getId())))
                 .toList();
         List<VocabularyListSummaryDto> sharedDtos = sharedLists.stream()
-                .map(l -> toSummaryDto(l, user, itemCounts.getOrDefault(l.getId(), 0)))
+                .map(l -> toSummaryDto(l, user, metricsByList.get(l.getId())))
                 .toList();
 
         return Map.of(
@@ -239,7 +322,7 @@ public class CustomVocabularyListService {
     }
 
     /**
-     * Retrieves detailed items, shared users, MCQ counts, and learner progress for an accessible list.
+     * Retrieves detailed items, shared users, MCQ counts, and learner SM-2 progress for an accessible list.
      *
      * @param user       authenticated user
      * @param listId     list UUID
@@ -265,6 +348,32 @@ public class CustomVocabularyListService {
         List<VocabularyListItemDto> itemDtos = items.stream()
                 .map(item -> toItemDto(item, progressByItemId.get(item.getId()), mcqCounts))
                 .toList();
+
+        LocalDateTime now = LocalDateTime.now();
+        int playableCount = 0;
+        int dueCount = 0;
+        int newCount = 0;
+        int learningCount = 0;
+        int reviewingCount = 0;
+        int masteredCount = 0;
+        for (VocabularyListItem item : items) {
+            if (item.getCrawlStatus() == VocabularyCrawlStatus.FAILED) {
+                continue;
+            }
+            playableCount++;
+            UserVocabularyListProgress p = progressByItemId.get(item.getId());
+            if (srsService.isDue(p, now)) {
+                dueCount++;
+            }
+            String mastery = p != null && p.getMasteryLevel() != null ? p.getMasteryLevel() : MASTERY_NEW;
+            switch (mastery) {
+                case CustomListSrsService.MASTERY_MASTERED -> masteredCount++;
+                case CustomListSrsService.MASTERY_REVIEWING -> reviewingCount++;
+                case CustomListSrsService.MASTERY_LEARNING -> learningCount++;
+                default -> newCount++;
+            }
+        }
+        int masteryPercent = playableCount == 0 ? 0 : (int) Math.round((masteredCount * 100.0) / playableCount);
 
         List<VocabularyListDetailDto.SharedUserDto> sharedUserDtos = shares.stream()
                 .filter(s -> s.getSharedWithUser() != null)
@@ -292,7 +401,13 @@ public class CustomVocabularyListService {
                 sharedUserDtos,
                 itemDtos,
                 list.getCreatedAt(),
-                list.getUpdatedAt()
+                list.getUpdatedAt(),
+                dueCount,
+                newCount,
+                learningCount,
+                reviewingCount,
+                masteredCount,
+                masteryPercent
         );
     }
 
@@ -653,7 +768,7 @@ public class CustomVocabularyListService {
 
     /**
      * Marks the list as {@link VocabularyListStatus#GENERATING_QUESTIONS} and dispatches background
-     * batch question generation strictly after transaction commit to prevent async stale reads.
+     * single-call/batched AI question generation after enforcing single-flight lock, cooldown, and daily quota.
      *
      * @param user   authenticated owner
      * @param listId list UUID
@@ -663,18 +778,135 @@ public class CustomVocabularyListService {
     public Map<String, Object> finalizeAndGenerateQuestions(User user, UUID listId) {
         requireUser(user);
         VocabularyList list = requireOwnedList(user, listId);
+
+        CoverageSummary coverage = questionBatchService.computeCoverage(listId);
+        if (coverage != null && coverage.totalSelectedTargets() > 0 && coverage.remainingTargets() == 0) {
+            if (list.getStatus() != VocabularyListStatus.ACTIVE) {
+                list.setStatus(VocabularyListStatus.ACTIVE);
+                listRepository.save(list);
+            }
+            return Map.of(
+                    "listId", listId,
+                    "status", VocabularyListStatus.ACTIVE.name(),
+                    "remainingTargets", 0,
+                    "message", "Tất cả nét nghĩa và cụm từ trong danh sách đã có đủ câu hỏi AI."
+            );
+        }
+
+        if (quotaService.isListLocked(listId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Danh sách đang có tiến trình tạo câu hỏi AI đang chạy.");
+        }
+
+        long cooldownRemaining = quotaService.getCooldownRemainingSeconds(user.getId(), listId);
+        if (cooldownRemaining > 0L) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Vui lòng chờ " + cooldownRemaining + " giây trước khi tạo lượt tiếp theo.");
+        }
+
+        if (quotaService.getDailyCallsRemaining(user.getId()) <= 0) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Bạn đã dùng hết hạn mức lượt gọi AI hôm nay ("
+                            + questionProperties.effectiveDailyCallLimit() + " lượt/ngày).");
+        }
+
+        String lockToken = quotaService.tryAcquireListLockWithToken(listId);
+        if (lockToken == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Danh sách đang có tiến trình tạo câu hỏi AI đang chạy.");
+        }
+        quotaService.tryAcquireCooldown(user.getId(), listId);
+
         list.setStatus(VocabularyListStatus.GENERATING_QUESTIONS);
         listRepository.save(list);
 
         final UUID ownerId = user.getId();
-        // Trigger background batch only after the status update commits
-        registerAfterCommitTasks(List.of(() -> questionBatchService.triggerFinalizeBatchAsync(listId, ownerId)));
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != TransactionSynchronization.STATUS_COMMITTED) {
+                        quotaService.releaseListLock(listId, lockToken);
+                    }
+                }
+            });
+        }
+        try {
+            registerAfterCommitTasks(List.of(() -> questionBatchService.triggerFinalizeBatchAsync(listId, ownerId, lockToken)));
+        } catch (RuntimeException ex) {
+            quotaService.releaseListLock(listId, lockToken);
+            throw ex;
+        }
 
         return Map.of(
                 "listId", listId,
                 "status", VocabularyListStatus.GENERATING_QUESTIONS.name(),
-                "message", "Đang chạy Batch AI tạo câu hỏi trắc nghiệm ở background. Hệ thống sẽ thông báo khi hoàn tất."
+                "message", "Đang tạo câu hỏi AI (tối đa " + questionProperties.effectiveMaxCallsPerTrigger()
+                        + " lượt gọi AI cho " + (questionProperties.effectiveTargetsPerCall()
+                        * questionProperties.effectiveMaxCallsPerTrigger()) + " mục). Bạn vẫn có thể luyện ngay bằng 0-AI."
         );
+    }
+
+    /**
+     * Returns live AI generation job state, coverage metrics, cooldown, and daily user quota.
+     */
+    @Transactional(readOnly = true)
+    public CustomListGenerationStatusDto getGenerationStatus(
+            User user, UUID listId, @Nullable String shareToken) {
+        requireUser(user);
+        VocabularyList list = findAccessibleList(user, listId, shareToken);
+        CoverageSummary coverage = questionBatchService.computeCoverage(listId);
+        if (coverage == null) {
+            coverage = new CoverageSummary(0, 0, 0, 0L, 100);
+        }
+
+        int dailyUsed = quotaService.getDailyCallsUsed(user.getId());
+        int dailyLimit = questionProperties.effectiveDailyCallLimit();
+        int dailyRemaining = Math.max(0, dailyLimit - dailyUsed);
+        long cooldownRemaining = quotaService.getCooldownRemainingSeconds(user.getId(), listId);
+        boolean locked = quotaService.isListLocked(listId);
+        GenerationJobSnapshot snap = quotaService.getJobSnapshot(listId);
+
+        boolean running = locked || (snap != null && "RUNNING".equals(snap.getState()));
+        String jobState = snap != null && snap.getState() != null
+                ? snap.getState()
+                : (locked ? "RUNNING" : "IDLE");
+
+        int targetsPerCall = questionProperties.effectiveTargetsPerCall();
+        int maxCalls = questionProperties.effectiveMaxCallsPerTrigger();
+
+        return CustomListGenerationStatusDto.builder()
+                .listId(list.getId())
+                .listStatus(list.getStatus().name())
+                .totalSelectedTargets(coverage.totalSelectedTargets())
+                .coveredTargets(coverage.coveredTargets())
+                .remainingTargets(coverage.remainingTargets())
+                .totalAiQuestions(coverage.totalAiQuestions())
+                .coveragePercent(coverage.coveragePercent())
+                .minQuestionsPerSense(questionProperties.effectiveMinQuestionsPerSense())
+                .minQuestionsPerPhrase(questionProperties.effectiveMinQuestionsPerPhrase())
+                .maxQuestionsPerSense(questionProperties.effectiveMaxQuestionsPerSense())
+                .maxQuestionsPerPhrase(questionProperties.effectiveMaxQuestionsPerPhrase())
+                .targetsPerCall(targetsPerCall)
+                .maxCallsPerTrigger(maxCalls)
+                .maxTargetsPerTrigger(targetsPerCall * maxCalls)
+                .dailyCallsUsed(dailyUsed)
+                .dailyCallsLimit(dailyLimit)
+                .dailyCallsRemaining(dailyRemaining)
+                .cooldownRemainingSeconds(cooldownRemaining)
+                .running(running)
+                .jobState(jobState)
+                .plannedCalls(snap != null ? snap.getPlannedCalls() : 0)
+                .completedCalls(snap != null ? snap.getCompletedCalls() : 0)
+                .plannedTargets(snap != null ? snap.getPlannedTargets() : 0)
+                .processedTargets(snap != null ? snap.getProcessedTargets() : 0)
+                .lastRunGeneratedCount(snap != null ? snap.getGeneratedCount() : 0)
+                .lastProviderModel(snap != null ? snap.getLastProviderModel() : null)
+                .message(snap != null ? snap.getMessage() : null)
+                .lastError(snap != null ? snap.getLastError() : null)
+                .startedAt(snap != null ? snap.getStartedAt() : null)
+                .finishedAt(snap != null ? snap.getFinishedAt() : null)
+                .build();
     }
 
     /**
@@ -690,25 +922,35 @@ public class CustomVocabularyListService {
             User user,
             UUID listId,
             GenerateMoreQuestionsRequest request) {
-        List<UUID> bulkSenseIds = readService.resolveOwnedSenseIdsForGeneration(user, listId, request);
+        readService.resolveOwnedSenseIdsForGeneration(user, listId, request);
+        long cooldownRemaining = quotaService.getCooldownRemainingSeconds(user.getId(), listId);
+        if (cooldownRemaining > 0L) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Vui lòng chờ " + cooldownRemaining + " giây trước khi tạo thêm câu hỏi AI.");
+        }
+        if (quotaService.getDailyCallsRemaining(user.getId()) <= 0) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Bạn đã dùng hết hạn mức tạo câu hỏi AI hôm nay ("
+                            + questionProperties.effectiveDailyCallLimit() + " lượt/ngày).");
+        }
+
         int count = request.count() != null ? request.count() : DEFAULT_MORE_QUESTIONS_COUNT;
-        int generated = 0;
+        int generated;
 
         if (request.senseId() != null) {
-            generated += questionBatchService.generateMoreForSenseSync(
+            generated = questionBatchService.generateMoreForSenseSync(
                     listId, user.getId(), request.senseId(), count);
         } else if (request.idiomId() != null) {
-            generated += questionBatchService.generateMoreForIdiomSync(
+            generated = questionBatchService.generateMoreForIdiomSync(
                     listId, user.getId(), request.idiomId(), count);
         } else if (request.phrasalVerbId() != null) {
-            generated += questionBatchService.generateMoreForPhrasalVerbSync(
+            generated = questionBatchService.generateMoreForPhrasalVerbSync(
                     listId, user.getId(), request.phrasalVerbId(), count);
         } else {
-            for (UUID senseId : bulkSenseIds) {
-                generated += questionBatchService.generateMoreForSenseSync(
-                        listId, user.getId(), senseId, BULK_MORE_QUESTIONS_PER_SENSE);
-            }
+            generated = questionBatchService.runGenerateMoreBulkSync(listId, user.getId());
         }
+
+        quotaService.tryAcquireCooldown(user.getId(), listId);
 
         return Map.of(
                 "listId", listId,
@@ -781,77 +1023,263 @@ public class CustomVocabularyListService {
      * @param user    authenticated learner
      * @param listId  list UUID
      * @param request answer submission payload
+     * @return graded answer feedback and updated SM-2 progress
      */
     @Transactional
-    public void recordAnswerProgress(User user, UUID listId, SubmitCustomListAnswerRequest request) {
-        recordAnswerProgress(user, listId, null, request);
+    public SubmitCustomListAnswerResponse recordAnswerProgress(
+            User user, UUID listId, SubmitCustomListAnswerRequest request) {
+        return recordAnswerProgress(user, listId, null, request);
     }
 
     /**
-     * Records a practice answer and updates the learner's mastery level for the corresponding item.
+     * Grades a practice answer on the server and updates the learner's SM-2 SRS progress.
      *
      * @param user       authenticated learner
      * @param listId     list UUID
      * @param shareToken optional share token
      * @param request    answer submission payload
+     * @return graded answer feedback and updated SM-2 progress
      */
     @Transactional
-    public void recordAnswerProgress(
+    public SubmitCustomListAnswerResponse recordAnswerProgress(
             User user,
             UUID listId,
             @Nullable String shareToken,
             SubmitCustomListAnswerRequest request) {
+        if (practiceService != null) {
+            return practiceService.gradeAndRecordAnswer(user, listId, shareToken, request);
+        }
+
         requireUser(user);
         VocabularyList list = findAccessibleList(user, listId, shareToken);
         VocabularyListItem item = resolveAnsweredListItem(listId, request);
+        LocalDateTime now = LocalDateTime.now();
+        boolean isCorrect = request.resolvedIsCorrectFallback();
+
         if (item == null) {
-            return;
+            return SubmitCustomListAnswerResponse.builder()
+                    .isCorrect(isCorrect)
+                    .masteryLevel(MASTERY_NEW)
+                    .easeFactor(2.5)
+                    .nextReviewLabel("Chưa lên lịch")
+                    .srsUpdated(false)
+                    .build();
         }
 
-        final VocabularyListItem targetItem = item;
-        UserVocabularyListProgress progress = progressRepository
-                .findByUserIdAndListItemId(user.getId(), targetItem.getId())
-                .orElseGet(() -> UserVocabularyListProgress.builder()
-                        .user(user)
-                        .vocabularyList(list)
-                        .listItem(targetItem)
-                        .masteryLevel(MASTERY_NEW)
-                        .correctCount(0)
-                        .wrongCount(0)
-                        .build());
+        boolean retryAttempt = Boolean.TRUE.equals(request.retryAttempt());
+        Optional<UserVocabularyListProgress> existingOpt =
+                progressRepository.findByUserIdAndListItemId(user.getId(), item.getId());
+        if (existingOpt.isEmpty() && !retryAttempt) {
+            int revived = progressRepository.reviveSoftDeletedByUserIdAndListItemId(user.getId(), item.getId());
+            if (revived > 0) {
+                existingOpt = progressRepository.findByUserIdAndListItemId(user.getId(), item.getId());
+            }
+        }
+        UserVocabularyListProgress progress = existingOpt.orElseGet(() -> UserVocabularyListProgress.builder()
+                .user(user)
+                .vocabularyList(list)
+                .listItem(item)
+                .masteryLevel(MASTERY_NEW)
+                .correctCount(0)
+                .wrongCount(0)
+                .easeFactor(2.5)
+                .intervalDays(0)
+                .repetitions(0)
+                .lapses(0)
+                .build());
 
-        if (request.isCorrect()) {
-            progress.setCorrectCount(progress.getCorrectCount() + 1);
-        } else {
-            progress.setWrongCount(progress.getWrongCount() + 1);
+        boolean srsUpdated = false;
+        if (!retryAttempt) {
+            var rating = srsService.resolveRating(
+                    request.selfRating(), isCorrect, Boolean.TRUE.equals(request.usedHint()));
+            srsService.applyReview(progress, rating, now);
+            UserVocabularyListProgress saved = progressRepository.save(progress);
+            if (saved != null) {
+                progress = saved;
+            }
+            srsUpdated = true;
         }
-        int net = progress.getCorrectCount() - progress.getWrongCount();
-        if (net >= 5) {
-            progress.setMasteryLevel(MASTERY_MASTERED);
-        } else if (progress.getCorrectCount() >= 2) {
-            progress.setMasteryLevel(MASTERY_REVIEWING);
-        } else {
-            progress.setMasteryLevel(MASTERY_LEARNING);
-        }
-        progress.setLastPracticedAt(LocalDateTime.now());
-        progressRepository.save(progress);
+
+        return SubmitCustomListAnswerResponse.builder()
+                .isCorrect(isCorrect)
+                .listItemId(item.getId())
+                .targetWord(item.getRawWord())
+                .correctAnswer(item.getRawWord())
+                .masteryLevel(progress.getMasteryLevel())
+                .easeFactor(progress.getEaseFactor() != null ? progress.getEaseFactor() : 2.5)
+                .intervalDays(progress.getIntervalDays() != null ? progress.getIntervalDays() : 0)
+                .repetitions(progress.getRepetitions() != null ? progress.getRepetitions() : 0)
+                .lapses(progress.getLapses() != null ? progress.getLapses() : 0)
+                .correctCount(progress.getCorrectCount())
+                .wrongCount(progress.getWrongCount())
+                .nextReviewAt(progress.getNextReviewAt())
+                .nextReviewLabel(srsService.formatNextReviewLabel(progress, now))
+                .srsUpdated(srsUpdated)
+                .build();
     }
 
+    private record ListSummaryMetrics(
+            int wordCount,
+            int dueCount,
+            int newCount,
+            int masteredCount,
+            int masteryPercent,
+            int coveredTargetCount,
+            int totalTargetCount
+    ) {}
+
     /**
-     * Maps a list of {@link VocabularyList} entities to summaries with batch-loaded item counts.
-     *
-     * @param lists       vocabulary lists
-     * @param currentUser authenticated user
-     * @return summary DTOs preserving order
+     * Maps a list of {@link VocabularyList} entities to summaries with batch-loaded SRS and AI coverage metrics.
      */
     private List<VocabularyListSummaryDto> mapListsWithBatchCounts(List<VocabularyList> lists, User currentUser) {
         if (lists.isEmpty()) {
             return List.of();
         }
-        Map<UUID, Integer> itemCounts = loadItemCountsByListId(lists);
+        Map<UUID, ListSummaryMetrics> metricsByList = loadSummaryMetrics(lists, currentUser);
         return lists.stream()
-                .map(l -> toSummaryDto(l, currentUser, itemCounts.getOrDefault(l.getId(), 0)))
+                .map(l -> toSummaryDto(l, currentUser, metricsByList.get(l.getId())))
                 .toList();
+    }
+
+    private Map<UUID, ListSummaryMetrics> loadSummaryMetrics(List<VocabularyList> lists, User currentUser) {
+        Map<UUID, Integer> itemCounts = loadItemCountsByListId(lists);
+        Set<UUID> listIds = lists.stream()
+                .map(VocabularyList::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (listIds.isEmpty()) {
+            return Map.of();
+        }
+
+        List<VocabularyListItem> allItems = itemRepository.findByVocabularyListIdIn(listIds);
+        List<UserVocabularyListProgress> allProgress =
+                progressRepository.findByUserIdAndVocabularyListIdIn(currentUser.getId(), listIds);
+
+        Map<UUID, List<VocabularyListItem>> itemsByList = new HashMap<>();
+        if (allItems != null) {
+            for (VocabularyListItem it : allItems) {
+                if (it.getVocabularyList() != null && it.getVocabularyList().getId() != null) {
+                    itemsByList.computeIfAbsent(it.getVocabularyList().getId(), k -> new ArrayList<>()).add(it);
+                }
+            }
+        }
+
+        Map<UUID, UserVocabularyListProgress> progressByItemId = new HashMap<>();
+        if (allProgress != null) {
+            for (UserVocabularyListProgress p : allProgress) {
+                if (p.getListItem() != null && p.getListItem().getId() != null) {
+                    progressByItemId.put(p.getListItem().getId(), p);
+                }
+            }
+        }
+
+        Set<UUID> allSenseIds = new HashSet<>();
+        Set<UUID> allIdiomIds = new HashSet<>();
+        Set<UUID> allPvIds = new HashSet<>();
+        if (allItems != null) {
+            for (VocabularyListItem it : allItems) {
+                Set<UUID> duplicateSenses = collectDuplicateSenseIdsForSummary(it.getVocabulary());
+                for (UUID sId : it.getSelectedSenseIds()) {
+                    if (!duplicateSenses.contains(sId)) {
+                        allSenseIds.add(sId);
+                    }
+                }
+                allIdiomIds.addAll(it.getSelectedIdiomIds());
+                allPvIds.addAll(it.getSelectedPhrasalVerbIds());
+            }
+        }
+
+        Map<UUID, Long> mcqCounts = new HashMap<>();
+        if (!allSenseIds.isEmpty()) {
+            accumulateGroupedCounts(mcqRepository.countGroupedBySenseIdIn(allSenseIds), mcqCounts);
+        }
+        if (!allIdiomIds.isEmpty()) {
+            accumulateGroupedCounts(mcqRepository.countGroupedByIdiomIdIn(allIdiomIds), mcqCounts);
+        }
+        if (!allPvIds.isEmpty()) {
+            accumulateGroupedCounts(mcqRepository.countGroupedByPhrasalVerbIdIn(allPvIds), mcqCounts);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        int minSense = questionProperties.effectiveMinQuestionsPerSense();
+        int minPhrase = questionProperties.effectiveMinQuestionsPerPhrase();
+        Map<UUID, ListSummaryMetrics> result = new HashMap<>();
+
+        for (VocabularyList l : lists) {
+            UUID lid = l.getId();
+            if (lid == null) continue;
+            List<VocabularyListItem> listItems = itemsByList.getOrDefault(lid, List.of());
+            int wordCount = Math.max(itemCounts.getOrDefault(lid, 0), listItems.size());
+
+            if (listItems.isEmpty()) {
+                result.put(lid, new ListSummaryMetrics(wordCount, 0, wordCount, 0, 0, 0, 0));
+                continue;
+            }
+
+            int playableCount = 0;
+            int dueCount = 0;
+            int newCount = 0;
+            int masteredCount = 0;
+            Set<UUID> listSenses = new LinkedHashSet<>();
+            Set<UUID> listIdioms = new LinkedHashSet<>();
+            Set<UUID> listPvs = new LinkedHashSet<>();
+
+            for (VocabularyListItem it : listItems) {
+                if (it.getCrawlStatus() != VocabularyCrawlStatus.FAILED) {
+                    playableCount++;
+                    UserVocabularyListProgress p = progressByItemId.get(it.getId());
+                    if (srsService.isDue(p, now)) {
+                        dueCount++;
+                    }
+                    String mastery = p != null && p.getMasteryLevel() != null ? p.getMasteryLevel() : MASTERY_NEW;
+                    if (CustomListSrsService.MASTERY_MASTERED.equals(mastery)) {
+                        masteredCount++;
+                    } else if (MASTERY_NEW.equals(mastery)) {
+                        newCount++;
+                    }
+                }
+                Set<UUID> duplicateSenses = collectDuplicateSenseIdsForSummary(it.getVocabulary());
+                for (UUID sId : it.getSelectedSenseIds()) {
+                    if (!duplicateSenses.contains(sId)) {
+                        listSenses.add(sId);
+                    }
+                }
+                listIdioms.addAll(it.getSelectedIdiomIds());
+                listPvs.addAll(it.getSelectedPhrasalVerbIds());
+            }
+
+            int totalTargets = listSenses.size() + listIdioms.size() + listPvs.size();
+            int coveredTargets = 0;
+            for (UUID sId : listSenses) {
+                if (mcqCounts.getOrDefault(sId, 0L) >= minSense) coveredTargets++;
+            }
+            for (UUID iId : listIdioms) {
+                if (mcqCounts.getOrDefault(iId, 0L) >= minPhrase) coveredTargets++;
+            }
+            for (UUID pId : listPvs) {
+                if (mcqCounts.getOrDefault(pId, 0L) >= minPhrase) coveredTargets++;
+            }
+
+            int denom = playableCount > 0 ? playableCount : wordCount;
+            int masteryPercent = denom == 0 ? 0 : (int) Math.round((masteredCount * 100.0) / denom);
+            result.put(lid, new ListSummaryMetrics(
+                    wordCount, dueCount, newCount, masteredCount, masteryPercent, coveredTargets, totalTargets));
+        }
+
+        return result;
+    }
+
+    private static Set<UUID> collectDuplicateSenseIdsForSummary(@Nullable Vocabulary vocab) {
+        if (vocab == null || vocab.getSenses() == null) {
+            return Set.of();
+        }
+        Set<UUID> dupes = new HashSet<>();
+        for (VocabularySense s : vocab.getSenses()) {
+            if (s.getId() != null && s.getDuplicateOfSenseId() != null) {
+                dupes.add(s.getId());
+            }
+        }
+        return dupes;
     }
 
     /**
@@ -1091,15 +1519,14 @@ public class CustomVocabularyListService {
     }
 
     /**
-     * Maps a {@link VocabularyList} and precomputed item count to a summary DTO.
-     *
-     * @param list        vocabulary list entity
-     * @param currentUser authenticated user
-     * @param wordCount   precomputed item count
-     * @return {@link VocabularyListSummaryDto}
+     * Maps a {@link VocabularyList} and precomputed item metrics to a summary DTO.
      */
-    private VocabularyListSummaryDto toSummaryDto(VocabularyList list, User currentUser, int wordCount) {
+    private VocabularyListSummaryDto toSummaryDto(
+            VocabularyList list,
+            User currentUser,
+            @Nullable ListSummaryMetrics metrics) {
         boolean isOwner = list.getOwner() != null && currentUser.getId().equals(list.getOwner().getId());
+        int wordCount = metrics != null ? metrics.wordCount() : 0;
         return new VocabularyListSummaryDto(
                 list.getId(),
                 list.getTitle(),
@@ -1112,17 +1539,23 @@ public class CustomVocabularyListService {
                 isOwner,
                 wordCount,
                 list.getCreatedAt(),
-                list.getUpdatedAt()
+                list.getUpdatedAt(),
+                metrics != null ? metrics.dueCount() : 0,
+                metrics != null ? metrics.newCount() : wordCount,
+                metrics != null ? metrics.masteredCount() : 0,
+                metrics != null ? metrics.masteryPercent() : 0,
+                metrics != null ? metrics.coveredTargetCount() : 0,
+                metrics != null ? metrics.totalTargetCount() : 0
         );
     }
 
+    private VocabularyListSummaryDto toSummaryDto(VocabularyList list, User currentUser, int wordCount) {
+        return toSummaryDto(list, currentUser,
+                new ListSummaryMetrics(wordCount, 0, wordCount, 0, 0, 0, 0));
+    }
+
     /**
-     * Maps a {@link VocabularyListItem}, learner progress, and preloaded MCQ counts into a rich DTO.
-     *
-     * @param item      list item entity
-     * @param progress  optional learner progress record
-     * @param mcqCounts preloaded question counts keyed by sense/idiom/phrasal verb ID
-     * @return mapped {@link VocabularyListItemDto}
+     * Maps a {@link VocabularyListItem}, learner SM-2 progress, and preloaded MCQ counts into a rich DTO.
      */
     private VocabularyListItemDto toItemDto(
             VocabularyListItem item,
@@ -1135,7 +1568,9 @@ public class CustomVocabularyListService {
 
         if (vocab != null) {
             for (VocabularySense s : vocab.getSenses()) {
-                senses.add(toSenseOptionDto(s, mcqCounts));
+                if (s.getDuplicateOfSenseId() == null) {
+                    senses.add(toSenseOptionDto(s, mcqCounts));
+                }
             }
             for (Idiom idm : vocab.getIdioms()) {
                 long qCount = idm.getId() != null ? mcqCounts.getOrDefault(idm.getId(), 0L) : 0L;
@@ -1208,6 +1643,7 @@ public class CustomVocabularyListService {
             }
         }
 
+        LocalDateTime now = LocalDateTime.now();
         return VocabularyListItemDto.builder()
                 .id(item.getId())
                 .vocabularyId(vocab != null ? vocab.getId() : null)
@@ -1232,15 +1668,17 @@ public class CustomVocabularyListService {
                 .phoneticUs(phoneticUs)
                 .audioUkUrl(audioUkUrl)
                 .audioUsUrl(audioUsUrl)
+                .easeFactor(progress != null && progress.getEaseFactor() != null ? progress.getEaseFactor() : 2.5)
+                .intervalDays(progress != null && progress.getIntervalDays() != null ? progress.getIntervalDays() : 0)
+                .repetitions(progress != null && progress.getRepetitions() != null ? progress.getRepetitions() : 0)
+                .lapses(progress != null && progress.getLapses() != null ? progress.getLapses() : 0)
+                .nextReviewAt(progress != null ? progress.getNextReviewAt() : null)
+                .isDue(srsService.isDue(progress, now))
                 .build();
     }
 
     /**
      * Maps a {@link VocabularySense} and preloaded MCQ count into a {@link VocabularyListItemDto.SenseOptionDto}.
-     *
-     * @param s         vocabulary sense entity
-     * @param mcqCounts preloaded question counts
-     * @return mapped sense option DTO
      */
     private VocabularyListItemDto.SenseOptionDto toSenseOptionDto(VocabularySense s, Map<UUID, Long> mcqCounts) {
         long qCount = s.getId() != null ? mcqCounts.getOrDefault(s.getId(), 0L) : 0L;
@@ -1267,6 +1705,14 @@ public class CustomVocabularyListService {
                 ? s.getAntonyms().stream()
                         .map(ant -> new VocabularyListItemDto.RelatedWordItemDto(
                                 ant.getAntonymWord(), ant.getAntonymVn()))
+                        .toList()
+                : List.of();
+        List<VocabularyListItemDto.RelatedWordItemDto> relatedWords = s.getRelatedWords() != null
+                ? s.getRelatedWords().stream()
+                        .filter(Objects::nonNull)
+                        .map(rw -> new VocabularyListItemDto.RelatedWordItemDto(
+                                rw.get("word"), rw.get("meaningVn")))
+                        .filter(rw -> StringUtils.isNotBlank(rw.word()))
                         .toList()
                 : List.of();
 
@@ -1296,6 +1742,7 @@ public class CustomVocabularyListService {
                 .collocationItems(collocationItems)
                 .synonymItems(synonymItems)
                 .antonymItems(antonymItems)
+                .relatedWords(relatedWords)
                 .build();
     }
 

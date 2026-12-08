@@ -64,6 +64,9 @@ class CustomVocabularyListRepositoryTest {
     private GrammarMultipleChoiceQuestionRepository mcqRepository;
 
     @Autowired
+    private UserVocabularyListProgressRepository progressRepository;
+
+    @Autowired
     private EntityManager entityManager;
 
     @Test
@@ -219,5 +222,28 @@ class CustomVocabularyListRepositoryTest {
         List<GrammarMultipleChoiceQuestion> idiomQuestions = mcqRepository.findByIdiomIdIn(List.of(idiomId));
         assertThat(idiomQuestions).hasSize(1);
         assertThat(idiomQuestions.get(0).getGenerationSource()).isEqualTo(QuestionGenerationSource.USER_LIST_MORE_AI);
+
+        com.parrotalk.backend.entity.UserVocabularyListProgress progress =
+                com.parrotalk.backend.entity.UserVocabularyListProgress.builder()
+                        .user(owner)
+                        .vocabularyList(list)
+                        .listItem(reloadedItem)
+                        .masteryLevel("REVIEWING")
+                        .easeFactor(2.6)
+                        .intervalDays(6)
+                        .repetitions(2)
+                        .lapses(1)
+                        .nextReviewAt(java.time.LocalDateTime.now().plusDays(6))
+                        .build();
+        progress = progressRepository.saveAndFlush(progress);
+        entityManager.clear();
+
+        com.parrotalk.backend.entity.UserVocabularyListProgress reloadedProg =
+                progressRepository.findByUserIdAndListItemId(owner.getId(), reloadedItem.getId()).orElseThrow();
+        assertThat(reloadedProg.getEaseFactor()).isEqualTo(2.6);
+        assertThat(reloadedProg.getIntervalDays()).isEqualTo(6);
+        assertThat(reloadedProg.getRepetitions()).isEqualTo(2);
+        assertThat(reloadedProg.getLapses()).isEqualTo(1);
+        assertThat(reloadedProg.getNextReviewAt()).isNotNull();
     }
 }

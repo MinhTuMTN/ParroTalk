@@ -2,16 +2,22 @@ package com.parrotalk.backend.controller;
 
 import com.parrotalk.backend.dto.ApiResponse;
 import com.parrotalk.backend.dto.vocablist.AddVocabularyListItemRequest;
+import com.parrotalk.backend.dto.vocablist.CompleteCustomListSessionRequest;
+import com.parrotalk.backend.dto.vocablist.CompleteCustomListSessionResponse;
 import com.parrotalk.backend.dto.vocablist.CreateVocabularyListRequest;
+import com.parrotalk.backend.dto.vocablist.CustomListGenerationStatusDto;
 import com.parrotalk.backend.dto.vocablist.CustomListPracticeQuestionDto;
+import com.parrotalk.backend.dto.vocablist.CustomListPracticeSessionDto;
 import com.parrotalk.backend.dto.vocablist.GenerateMoreQuestionsRequest;
 import com.parrotalk.backend.dto.vocablist.ShareVocabularyListRequest;
 import com.parrotalk.backend.dto.vocablist.SubmitCustomListAnswerRequest;
+import com.parrotalk.backend.dto.vocablist.SubmitCustomListAnswerResponse;
 import com.parrotalk.backend.dto.vocablist.UpdateVocabularyListItemSelectionsRequest;
 import com.parrotalk.backend.dto.vocablist.VocabularyListDetailDto;
 import com.parrotalk.backend.dto.vocablist.VocabularyListItemDto;
 import com.parrotalk.backend.dto.vocablist.VocabularyListSummaryDto;
 import com.parrotalk.backend.entity.User;
+import com.parrotalk.backend.service.CustomListPracticeService;
 import com.parrotalk.backend.service.CustomVocabularyListService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -35,7 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * REST controller for managing user custom vocabulary lists, item selections, sharing, cloning,
- * AI question generation, and practice progress tracking.
+ * AI question generation, and hybrid SM-2 practice sessions.
  *
  * @author MinhTuMTN
  */
@@ -48,6 +54,9 @@ public class CustomVocabularyListController {
 
     /** Custom vocabulary list service */
     private final CustomVocabularyListService listService;
+
+    /** Hybrid SRS practice service */
+    private final CustomListPracticeService practiceService;
 
     /**
      * Creates a new custom vocabulary list for the authenticated user.
@@ -229,12 +238,25 @@ public class CustomVocabularyListController {
      * @param listId list UUID
      * @return async generation status map
      */
-    @PostMapping("/{listId}/finalize")
+    @PostMapping({ "/{listId}/finalize", "/{listId}/generate-questions" })
     public ResponseEntity<ApiResponse<Map<String, Object>>> finalizeList(
             @AuthenticationPrincipal User user,
             @PathVariable UUID listId) {
         return ResponseEntity.ok(ApiResponse.<Map<String, Object>>builder()
                 .result(listService.finalizeAndGenerateQuestions(user, listId))
+                .build());
+    }
+
+    /**
+     * Retrieves live AI question generation job status, coverage, cooldown, and daily user quota.
+     */
+    @GetMapping("/{listId}/generation-status")
+    public ResponseEntity<ApiResponse<CustomListGenerationStatusDto>> getGenerationStatus(
+            @AuthenticationPrincipal User user,
+            @PathVariable UUID listId,
+            @RequestParam(required = false) String shareToken) {
+        return ResponseEntity.ok(ApiResponse.<CustomListGenerationStatusDto>builder()
+                .result(listService.getGenerationStatus(user, listId, shareToken))
                 .build());
     }
 
@@ -273,6 +295,23 @@ public class CustomVocabularyListController {
         int generated = (result.get("generatedCount") instanceof Number n) ? n.intValue() : 0;
         return ResponseEntity.ok(ApiResponse.<Integer>builder()
                 .result(generated)
+                .build());
+    }
+
+    /**
+     * Builds a hybrid SM-2 prioritized practice session combining 0-AI deterministic modes and AI questions.
+     */
+    @GetMapping("/{listId}/practice/session")
+    public ResponseEntity<ApiResponse<CustomListPracticeSessionDto>> getPracticeSession(
+            @AuthenticationPrincipal User user,
+            @PathVariable UUID listId,
+            @RequestParam(required = false) String shareToken,
+            @RequestParam(defaultValue = "SMART_MIX") String mode,
+            @RequestParam(required = false) String category,
+            @RequestParam(defaultValue = "false") boolean dueOnly,
+            @RequestParam(defaultValue = "15") int limit) {
+        return ResponseEntity.ok(ApiResponse.<CustomListPracticeSessionDto>builder()
+                .result(practiceService.buildPracticeSession(user, listId, shareToken, mode, category, dueOnly, limit))
                 .build());
     }
 
@@ -319,21 +358,36 @@ public class CustomVocabularyListController {
     }
 
     /**
-     * Records a learner's answer submission and updates mastery progress.
+     * Grades a learner's answer submission on the server and updates SM-2 SRS progress.
      *
      * @param user       authenticated learner
      * @param listId     list UUID
      * @param shareToken optional share token
      * @param request    answer submission payload
-     * @return empty success response
+     * @return graded answer feedback and updated SM-2 progress
      */
     @PostMapping("/{listId}/practice/answer")
-    public ResponseEntity<ApiResponse<Void>> recordAnswer(
+    public ResponseEntity<ApiResponse<SubmitCustomListAnswerResponse>> recordAnswer(
             @AuthenticationPrincipal User user,
             @PathVariable UUID listId,
             @RequestParam(required = false) String shareToken,
             @RequestBody SubmitCustomListAnswerRequest request) {
-        listService.recordAnswerProgress(user, listId, shareToken, request);
-        return ResponseEntity.ok(ApiResponse.<Void>builder().build());
+        return ResponseEntity.ok(ApiResponse.<SubmitCustomListAnswerResponse>builder()
+                .result(listService.recordAnswerProgress(user, listId, shareToken, request))
+                .build());
+    }
+
+    /**
+     * Marks a custom list practice session completed and records daily study streak activity.
+     */
+    @PostMapping("/{listId}/practice/complete")
+    public ResponseEntity<ApiResponse<CompleteCustomListSessionResponse>> completePracticeSession(
+            @AuthenticationPrincipal User user,
+            @PathVariable UUID listId,
+            @RequestParam(required = false) String shareToken,
+            @RequestBody CompleteCustomListSessionRequest request) {
+        return ResponseEntity.ok(ApiResponse.<CompleteCustomListSessionResponse>builder()
+                .result(practiceService.completePracticeSession(user, listId, shareToken, request))
+                .build());
     }
 }

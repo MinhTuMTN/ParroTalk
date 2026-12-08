@@ -77,12 +77,20 @@ function resolveRelatedWords(
 export function SenseSelectionDrawer({
   item,
   isOwner,
+  maxQuestionsPerSense = 9,
+  maxQuestionsPerPhrase = 5,
+  dailyCallsRemaining,
   onClose,
   onSaveSelection,
   onGenerateMoreForSense,
+  onGenerateMoreForIdiom,
+  onGenerateMoreForPhrasalVerb,
 }: {
   item: VocabularyListItemResponse | null;
   isOwner: boolean;
+  maxQuestionsPerSense?: number;
+  maxQuestionsPerPhrase?: number;
+  dailyCallsRemaining?: number;
   onClose: () => void;
   onSaveSelection: (
     itemId: string,
@@ -93,6 +101,8 @@ export function SenseSelectionDrawer({
     }
   ) => Promise<void>;
   onGenerateMoreForSense?: (senseId: string) => Promise<void>;
+  onGenerateMoreForIdiom?: (idiomId: string) => Promise<void>;
+  onGenerateMoreForPhrasalVerb?: (phrasalVerbId: string) => Promise<void>;
 }) {
   const [selectedSenseIds, setSelectedSenseIds] = useState<string[]>(
     item?.selectedSenseIds ?? []
@@ -104,14 +114,16 @@ export function SenseSelectionDrawer({
     string[]
   >(item?.selectedPhrasalVerbIds ?? []);
   const [saving, setSaving] = useState(false);
-  const [generatingSenseId, setGeneratingSenseId] = useState<string | null>(
+  const [generatingTargetId, setGeneratingTargetId] = useState<string | null>(
     null
   );
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedSenseIds(item?.selectedSenseIds ?? []);
     setSelectedIdiomIds(item?.selectedIdiomIds ?? []);
     setSelectedPhrasalVerbIds(item?.selectedPhrasalVerbIds ?? []);
+    setActionError(null);
   }, [
     item?.id,
     item?.selectedSenseIds,
@@ -146,6 +158,7 @@ export function SenseSelectionDrawer({
 
   const handleSave = async () => {
     setSaving(true);
+    setActionError(null);
     try {
       await onSaveSelection(item.id, {
         selectedSenseIds,
@@ -153,6 +166,9 @@ export function SenseSelectionDrawer({
         selectedPhrasalVerbIds,
       });
       onClose();
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setActionError(msg || "Không thể lưu lựa chọn lúc này.");
     } finally {
       setSaving(false);
     }
@@ -230,6 +246,12 @@ export function SenseSelectionDrawer({
 
         {/* Body */}
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+          {actionError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+              {actionError}
+            </div>
+          )}
+
           {/* Senses Section */}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -275,6 +297,10 @@ export function SenseSelectionDrawer({
                   sense.antonymItems,
                   sense.antonyms
                 );
+                const currentCount = sense.questionCount ?? 0;
+                const atCap = currentCount >= maxQuestionsPerSense;
+                const quotaExhausted =
+                  dailyCallsRemaining !== undefined && dailyCallsRemaining <= 0;
                 return (
                   <div
                     key={sense.id}
@@ -309,29 +335,48 @@ export function SenseSelectionDrawer({
                           </span>
                         )}
                         <span className="text-[11px] text-ink-400">
-                          • {sense.questionCount ?? 0} câu hỏi trong kho
+                          • {currentCount}/{maxQuestionsPerSense} câu hỏi AI
                         </span>
                       </div>
 
                       {isOwner && onGenerateMoreForSense && (
                         <button
                           type="button"
-                          disabled={generatingSenseId === sense.id}
+                          disabled={
+                            generatingTargetId === sense.id ||
+                            atCap ||
+                            quotaExhausted
+                          }
                           onClick={async (e) => {
                             e.stopPropagation();
-                            setGeneratingSenseId(sense.id);
+                            setActionError(null);
+                            setGeneratingTargetId(sense.id);
                             try {
                               await onGenerateMoreForSense(sense.id);
+                            } catch (err: unknown) {
+                              const msg = (
+                                err as {
+                                  response?: { data?: { message?: string } };
+                                }
+                              )?.response?.data?.message;
+                              setActionError(
+                                msg ||
+                                  "Không thể tạo thêm câu hỏi AI cho nghĩa này."
+                              );
                             } finally {
-                              setGeneratingSenseId(null);
+                              setGeneratingTargetId(null);
                             }
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <Sparkles className="h-3 w-3" />
-                          {generatingSenseId === sense.id
+                          {generatingTargetId === sense.id
                             ? "Đang tạo..."
-                            : "+3 câu hỏi AI"}
+                            : atCap
+                              ? "Đã đủ tối đa"
+                              : quotaExhausted
+                                ? "Hết lượt AI"
+                                : "+3 câu hỏi AI"}
                         </button>
                       )}
                     </div>
@@ -458,6 +503,10 @@ export function SenseSelectionDrawer({
               <div className="mt-2 space-y-2">
                 {item.availableIdioms.map((idm) => {
                   const checked = selectedIdiomIds.includes(idm.id);
+                  const currentCount = idm.questionCount ?? 0;
+                  const atCap = currentCount >= maxQuestionsPerPhrase;
+                  const quotaExhausted =
+                    dailyCallsRemaining !== undefined && dailyCallsRemaining <= 0;
                   return (
                     <div
                       key={idm.id}
@@ -474,10 +523,57 @@ export function SenseSelectionDrawer({
                           : "border-ink-200 bg-white"
                       }`}
                     >
-                      <div className="font-semibold text-xs text-ink-900">
-                        {idm.phrase}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-xs text-ink-900">
+                            {idm.phrase}
+                          </span>
+                          <span className="text-[11px] text-ink-400">
+                            • {currentCount}/{maxQuestionsPerPhrase} câu hỏi AI
+                          </span>
+                        </div>
+                        {isOwner && onGenerateMoreForIdiom && (
+                          <button
+                            type="button"
+                            disabled={
+                              generatingTargetId === idm.id ||
+                              atCap ||
+                              quotaExhausted
+                            }
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              setActionError(null);
+                              setGeneratingTargetId(idm.id);
+                              try {
+                                await onGenerateMoreForIdiom(idm.id);
+                              } catch (err: unknown) {
+                                const msg = (
+                                  err as {
+                                    response?: { data?: { message?: string } };
+                                  }
+                                )?.response?.data?.message;
+                                setActionError(
+                                  msg ||
+                                    "Không thể tạo thêm câu hỏi AI cho idiom này."
+                                );
+                              } finally {
+                                setGeneratingTargetId(null);
+                              }
+                            }}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-brand-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Sparkles className="h-3 w-3" />
+                            {generatingTargetId === idm.id
+                              ? "Đang tạo..."
+                              : atCap
+                                ? "Đã đủ tối đa"
+                                : quotaExhausted
+                                  ? "Hết lượt AI"
+                                  : "+2 câu hỏi AI"}
+                          </button>
+                        )}
                       </div>
-                      <div className="text-xs text-ink-600">
+                      <div className="mt-1 text-xs text-ink-600">
                         {idm.definitionEn || idm.meaningEn}
                       </div>
                       {(idm.definitionVn || idm.meaningVn) && (
@@ -508,6 +604,10 @@ export function SenseSelectionDrawer({
               <div className="mt-2 space-y-2">
                 {item.availablePhrasalVerbs.map((pv) => {
                   const checked = selectedPhrasalVerbIds.includes(pv.id);
+                  const currentCount = pv.questionCount ?? 0;
+                  const atCap = currentCount >= maxQuestionsPerPhrase;
+                  const quotaExhausted =
+                    dailyCallsRemaining !== undefined && dailyCallsRemaining <= 0;
                   return (
                     <div
                       key={pv.id}
@@ -524,10 +624,57 @@ export function SenseSelectionDrawer({
                           : "border-ink-200 bg-white"
                       }`}
                     >
-                      <div className="font-semibold text-xs text-ink-900">
-                        {pv.phrase}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-xs text-ink-900">
+                            {pv.phrase}
+                          </span>
+                          <span className="text-[11px] text-ink-400">
+                            • {currentCount}/{maxQuestionsPerPhrase} câu hỏi AI
+                          </span>
+                        </div>
+                        {isOwner && onGenerateMoreForPhrasalVerb && (
+                          <button
+                            type="button"
+                            disabled={
+                              generatingTargetId === pv.id ||
+                              atCap ||
+                              quotaExhausted
+                            }
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              setActionError(null);
+                              setGeneratingTargetId(pv.id);
+                              try {
+                                await onGenerateMoreForPhrasalVerb(pv.id);
+                              } catch (err: unknown) {
+                                const msg = (
+                                  err as {
+                                    response?: { data?: { message?: string } };
+                                  }
+                                )?.response?.data?.message;
+                                setActionError(
+                                  msg ||
+                                    "Không thể tạo thêm câu hỏi AI cho phrasal verb này."
+                                );
+                              } finally {
+                                setGeneratingTargetId(null);
+                              }
+                            }}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-brand-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Sparkles className="h-3 w-3" />
+                            {generatingTargetId === pv.id
+                              ? "Đang tạo..."
+                              : atCap
+                                ? "Đã đủ tối đa"
+                                : quotaExhausted
+                                  ? "Hết lượt AI"
+                                  : "+2 câu hỏi AI"}
+                          </button>
+                        )}
                       </div>
-                      <div className="text-xs text-ink-600">
+                      <div className="mt-1 text-xs text-ink-600">
                         {pv.definitionEn || pv.meaningEn}
                       </div>
                       {(pv.definitionVn || pv.meaningVn) && (
