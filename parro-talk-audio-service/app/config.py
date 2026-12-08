@@ -6,7 +6,7 @@ from app.logging_config import logger
 
 MAX_GAP_SECONDS = 0.5
 MIN_WORDS_PER_SEGMENT = 8
-MAX_WORDS_PER_SEGMENT = 25
+MAX_WORDS_PER_SEGMENT = 18
 TERMINAL_PUNCTUATIONS = {".", "?", "!"}
 
 MAX_FILE_SIZE_MB = 25

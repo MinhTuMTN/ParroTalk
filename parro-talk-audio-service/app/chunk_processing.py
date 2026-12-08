@@ -1,7 +1,7 @@
 from app.groq_result import to_dict
 
 
-def adjust_segment_timestamps(segment, chunk_start: int) -> dict:
+def adjust_segment_timestamps(segment, chunk_start: float) -> dict:
     if isinstance(segment, dict):
         adjusted_segment = {
             "start": segment["start"] + chunk_start,
@@ -31,7 +31,7 @@ def adjust_segment_timestamps(segment, chunk_start: int) -> dict:
     return adjusted_segment
 
 
-def merge_chunk_results(chunk_results: list[tuple[dict, int]]) -> dict:
+def merge_chunk_results(chunk_results: list[tuple[dict, float]]) -> dict:
     all_segments = []
     all_words = []
     full_text_parts = []

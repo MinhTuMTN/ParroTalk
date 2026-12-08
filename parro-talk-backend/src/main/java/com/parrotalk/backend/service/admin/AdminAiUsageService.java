@@ -8,6 +8,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.time.zone.ZoneRulesProvider;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -60,7 +62,14 @@ public class AdminAiUsageService {
         if (!toInstant.isAfter(fromInstant)) {
             throw bad("'to' must be after 'from'.");
         }
-        if (Duration.between(fromInstant, toInstant).compareTo(Duration.ofDays(MAX_RANGE_DAYS)) > 0) {
+        boolean bothBareDates = isBareDate(from) && isBareDate(to);
+        if (bothBareDates) {
+            LocalDate startDate = LocalDate.parse(from.trim());
+            LocalDate endDate = LocalDate.parse(to.trim());
+            if (ChronoUnit.DAYS.between(startDate, endDate) + 1 > MAX_RANGE_DAYS) {
+                throw bad("Range must not exceed " + MAX_RANGE_DAYS + " days.");
+            }
+        } else if (Duration.between(fromInstant, toInstant).compareTo(Duration.ofDays(MAX_RANGE_DAYS)) > 0) {
             throw bad("Range must not exceed " + MAX_RANGE_DAYS + " days.");
         }
         boolean systemOnly = false;
@@ -206,11 +215,22 @@ public class AdminAiUsageService {
     }
 
     private static ZoneId parseZone(String tz) {
+        String id = (tz == null || tz.isBlank()) ? DEFAULT_TZ : tz.trim();
+        if ("Z".equalsIgnoreCase(id) || "UTC".equalsIgnoreCase(id) || "GMT".equalsIgnoreCase(id)) {
+            return ZoneId.of("UTC");
+        }
+        if (!ZoneRulesProvider.getAvailableZoneIds().contains(id)) {
+            throw bad("Invalid tz.");
+        }
         try {
-            return ZoneId.of(tz == null || tz.isBlank() ? DEFAULT_TZ : tz.trim());
+            return ZoneId.of(id);
         } catch (java.time.DateTimeException e) {
             throw bad("Invalid tz.");
         }
+    }
+
+    private static boolean isBareDate(String value) {
+        return value != null && value.trim().length() == 10;
     }
 
     private static Instant parseBound(String value, ZoneId zone, boolean endOfDay) {

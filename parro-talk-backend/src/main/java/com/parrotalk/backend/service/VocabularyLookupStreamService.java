@@ -83,7 +83,9 @@ public class VocabularyLookupStreamService {
             String word,
             @Nullable UUID listId,
             User user) {
-        try {
+        try (var ignored = com.parrotalk.backend.ai.AiUsageContext.open(
+                user != null ? user.getId() : null,
+                com.parrotalk.backend.ai.AiFeature.VOCABULARY_LOOKUP_CURATION)) {
             VocabularyLookupResponse response = lookupService.lookup(
                     word,
                     listId,

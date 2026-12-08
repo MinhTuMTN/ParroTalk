@@ -73,7 +73,8 @@ public interface AiUsageStatsRepository extends org.springframework.data.reposit
                    COALESCE(SUM(e.output_tokens), 0) AS "outputTokens",
                    COUNT(DISTINCT e.user_id) AS "activeUsers"
             FROM public.ai_usage_events e
-            WHERE """ + FILTER, nativeQuery = true)
+            WHERE
+            """ + FILTER, nativeQuery = true)
     SummaryRow summary(@Param("from") Instant from, @Param("to") Instant to,
             @Param("userId") String userId, @Param("systemOnly") boolean systemOnly,
             @Param("model") String model, @Param("provider") String provider,
@@ -85,7 +86,8 @@ public interface AiUsageStatsRepository extends org.springframework.data.reposit
                    COALESCE(SUM(e.input_tokens), 0) AS "inputTokens",
                    COALESCE(SUM(e.output_tokens), 0) AS "outputTokens"
             FROM public.ai_usage_events e
-            WHERE """ + FILTER + """
+            WHERE
+            """ + FILTER + """
             GROUP BY 1
             ORDER BY 1
             """, nativeQuery = true)
@@ -100,7 +102,8 @@ public interface AiUsageStatsRepository extends org.springframework.data.reposit
                    COALESCE(SUM(e.input_tokens), 0) AS "inputTokens",
                    COALESCE(SUM(e.output_tokens), 0) AS "outputTokens"
             FROM public.ai_usage_events e
-            WHERE """ + FILTER + """
+            WHERE
+            """ + FILTER + """
             GROUP BY e.provider, e.model
             ORDER BY COALESCE(SUM(e.input_tokens), 0) + COALESCE(SUM(e.output_tokens), 0) DESC
             """, nativeQuery = true)
@@ -115,7 +118,8 @@ public interface AiUsageStatsRepository extends org.springframework.data.reposit
                    COALESCE(SUM(e.input_tokens), 0) AS "inputTokens",
                    COALESCE(SUM(e.output_tokens), 0) AS "outputTokens"
             FROM public.ai_usage_events e
-            WHERE """ + FILTER + """
+            WHERE
+            """ + FILTER + """
             GROUP BY e.feature
             ORDER BY COALESCE(SUM(e.input_tokens), 0) + COALESCE(SUM(e.output_tokens), 0) DESC
             """, nativeQuery = true)
@@ -134,11 +138,13 @@ public interface AiUsageStatsRepository extends org.springframework.data.reposit
                    MAX(e.created_at) AS "lastUsedAt"
             FROM public.ai_usage_events e
             LEFT JOIN public.users u ON u.id = e.user_id
-            WHERE """ + FILTER + """
+            WHERE
+            """ + FILTER + """
               AND (CAST(:search AS text) IS NULL
                    OR LOWER(u.email) LIKE CAST(:search AS text) ESCAPE '\\'
                    OR LOWER(u.full_name) LIKE CAST(:search AS text) ESCAPE '\\'
-                   OR LOWER(u.username) LIKE CAST(:search AS text) ESCAPE '\\')
+                   OR LOWER(u.username) LIKE CAST(:search AS text) ESCAPE '\\'
+                   OR (e.user_id IS NULL AND 'system' LIKE CAST(:search AS text) ESCAPE '\\'))
             GROUP BY e.user_id, u.email, u.full_name, u.username, u.is_deleted
             """, nativeQuery = true)
     List<UserRow> byUser(@Param("from") Instant from, @Param("to") Instant to,

@@ -194,18 +194,20 @@ public class VocabularyLookupCurationService {
                 : DEFAULT_PROVIDER_ORDER;
         try {
             String userPrompt = objectMapper.writeValueAsString(promptPayload);
-            AiCallResult<VocabCurationAiResponse> result = aiCoreClient.callAndValidateWithMetadata(
-                    effectiveProviders,
-                    CURATION_SYSTEM_PROMPT,
-                    userPrompt,
-                    VocabCurationAiResponse.class,
-                    resp -> {
-                        if (resp == null) {
-                            throw new IllegalArgumentException("AI returned null curation response");
-                        }
-                        return resp;
-                    }
-            );
+            AiCallResult<VocabCurationAiResponse> result = com.parrotalk.backend.ai.AiUsageContext.withFeature(
+                    com.parrotalk.backend.ai.AiFeature.VOCABULARY_LOOKUP_CURATION,
+                    () -> aiCoreClient.callAndValidateWithMetadata(
+                            effectiveProviders,
+                            CURATION_SYSTEM_PROMPT,
+                            userPrompt,
+                            VocabCurationAiResponse.class,
+                            resp -> {
+                                if (resp == null) {
+                                    throw new IllegalArgumentException("AI returned null curation response");
+                                }
+                                return resp;
+                            }
+                    ));
             return new AiOutcome(true, result.data(), result.providerModel());
         } catch (Exception ex) {
             log.warn("Vocabulary lookup AI curation failed across providers {}: {}", effectiveProviders, ex.getMessage());

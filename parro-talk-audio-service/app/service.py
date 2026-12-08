@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import traceback
 
 from app.groq_result import to_dict
@@ -13,6 +14,7 @@ from app.preprocessing import (
     detect_silence,
     get_audio_duration,
     remap_segments,
+    remap_words,
 )
 from app.segment_processing import build_canonical_segments
 from app.transcription import transcribe_chunked_audio
@@ -30,10 +32,25 @@ def _extract_transcription_text_and_words(transcription_result):
         }
         for word in words
     ]
-    reconstructed_text = " ".join(
+    words_text = " ".join(
         word["word"].strip() for word in words_data if str(word.get("word", "")).strip()
     )
-    return reconstructed_text or raw_text, words_data
+    segments_text = " ".join(
+        str(s.get("text", "")).strip()
+        for s in (result_dict.get("segments") or [])
+        if str(s.get("text", "")).strip()
+    )
+
+    if not words_data:
+        return segments_text or raw_text, words_data
+
+    if words_text and not re.search(r"[.!?]", words_text) and re.search(r"[.!?]", segments_text):
+        w_count = len(words_text.split())
+        s_count = len(segments_text.split())
+        if w_count > 0 and abs(w_count - s_count) / max(w_count, s_count) <= 0.05:
+            return segments_text, words_data
+
+    return words_text or segments_text or raw_text, words_data
 
 
 def _prepare_audio(ch, lesson_id: str, file_url: str) -> tuple[str, str, str]:
@@ -131,9 +148,12 @@ def process_audio(ch, lesson_id: str, file_url: str) -> dict:
         # _write_debug_json(lesson_id, "raw", raw_transcription_result)
 
         full_text, words_data = _extract_transcription_text_and_words(transcription_result)
+        if mapping and words_data:
+            remap_words(words_data, mapping)
+
         segments_data = build_canonical_segments(full_text, words_data)
 
-        if mapping:
+        if mapping and not words_data:
             remap_segments(segments_data, mapping)
 
         result_data = {"text": full_text.strip(), "segments": segments_data}

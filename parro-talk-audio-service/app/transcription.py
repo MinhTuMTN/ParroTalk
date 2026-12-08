@@ -12,7 +12,7 @@ from app.config import (
 from app.chunk_processing import merge_chunk_results
 from app.groq_result import to_dict
 from app.logging_config import logger
-from app.preprocessing import extract_audio_chunk, get_audio_duration
+from app.preprocessing import extract_audio_chunk, find_chunk_boundaries, get_audio_duration
 
 
 GROQ_API_KEYS = load_groq_keys()
@@ -84,17 +84,16 @@ def transcribe_chunked_audio(audio_path: str):
 
     raw_results = []
     merge_inputs = []
-    num_chunks = int(audio_duration / AUDIO_CHUNK_DURATION) + (1 if audio_duration % AUDIO_CHUNK_DURATION else 0)
-    logger.info("Will split into %s chunks of %ss each", num_chunks, AUDIO_CHUNK_DURATION)
+    boundaries = find_chunk_boundaries(audio_path, audio_duration, AUDIO_CHUNK_DURATION)
+    logger.info("Will split into %s silence-aligned chunks (~%ss each)", len(boundaries), AUDIO_CHUNK_DURATION)
 
-    for chunk_index, chunk_start in enumerate(range(0, int(audio_duration), AUDIO_CHUNK_DURATION)):
-        chunk_end = min(chunk_start + AUDIO_CHUNK_DURATION, audio_duration)
+    for chunk_index, (chunk_start, chunk_end) in enumerate(boundaries):
         chunk_duration = chunk_end - chunk_start
         chunk_path = f"{audio_path}.chunk_{chunk_index}.mp3"
 
         try:
-            logger.info("Extracting chunk %s: %ss - %ss", chunk_index, chunk_start, chunk_end)
-            extract_audio_chunk(audio_path, chunk_path, chunk_start, int(chunk_duration))
+            logger.info("Extracting chunk %s: %.3fs - %.3fs", chunk_index, chunk_start, chunk_end)
+            extract_audio_chunk(audio_path, chunk_path, chunk_start, chunk_duration)
 
             logger.info("Transcribing chunk %s...", chunk_index)
             result = transcribe_with_groq(chunk_path)

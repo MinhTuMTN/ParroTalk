@@ -24,20 +24,20 @@ def get_audio_duration(file_path: str) -> float:
         return 0
 
 
-def extract_audio_chunk(input_path: str, output_path: str, start_time: int, duration: int):
+def extract_audio_chunk(input_path: str, output_path: str, start_time: float, duration: float):
     cmd = [
         "ffmpeg", "-i", input_path,
-        "-ss", str(start_time),
-        "-t", str(duration),
+        "-ss", f"{start_time:.3f}",
+        "-t", f"{duration:.3f}",
         "-acodec", "libmp3lame",
         "-q:a", "2",
         output_path, "-y",
     ]
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    logger.info("Created chunk: %s (start=%ss, duration=%ss)", output_path, start_time, duration)
+    logger.info("Created chunk: %s (start=%.3fs, duration=%.3fs)", output_path, start_time, duration)
 
 
-def detect_silence(audio_path: str, threshold: str = "-50dB", min_duration: float = 1.0):
+def detect_silence(audio_path: str, threshold: str = "-50dB", min_duration: float = 2.5):
     logger.info("Detecting silence in %s (threshold=%s, min_duration=%ss)...", audio_path, threshold, min_duration)
     cmd = [
         "ffmpeg", "-i", audio_path,
@@ -75,27 +75,78 @@ def detect_silence(audio_path: str, threshold: str = "-50dB", min_duration: floa
     return silences
 
 
-def build_speech_segments(silences: list, total_duration: float, min_speech_duration: float = 0.3):
-    speech_segments = []
+def find_chunk_boundaries(
+    audio_path: str,
+    total_duration: float,
+    chunk_duration: int = 600,
+    search_back: float = 30.0,
+    search_forward: float = 15.0,
+) -> list[tuple[float, float]]:
+    if total_duration <= 0:
+        return []
+
+    silences = detect_silence(audio_path, threshold="-45dB", min_duration=0.4)
+    boundaries: list[tuple[float, float]] = []
+    pos = 0.0
+
+    while total_duration - pos > chunk_duration:
+        target = pos + chunk_duration
+        win_start = target - search_back
+        win_end = min(total_duration, target + search_forward)
+        candidates = [
+            s for s in silences
+            if win_start <= (s["start"] + s["end"]) / 2.0 <= win_end
+        ]
+        if candidates:
+            best = max(candidates, key=lambda s: s["end"] - s["start"])
+            cut = (best["start"] + best["end"]) / 2.0
+        else:
+            cut = float(target)
+        boundaries.append((pos, cut))
+        pos = cut
+
+    if pos < total_duration:
+        boundaries.append((pos, total_duration))
+
+    return boundaries
+
+
+def build_speech_segments(
+    silences: list,
+    total_duration: float,
+    min_speech_duration: float = 0.3,
+    padding: float = 0.3,
+):
+    raw_segments = []
     current_time = 0.0
 
     for silence in silences:
         if silence["start"] > current_time:
             speech_duration = silence["start"] - current_time
             if speech_duration >= min_speech_duration:
-                speech_segments.append({
-                    "original_start": current_time,
-                    "original_end": silence["start"],
+                raw_segments.append({
+                    "original_start": max(0.0, current_time - padding),
+                    "original_end": min(total_duration, silence["start"] + padding),
                 })
         current_time = silence["end"]
 
     if current_time < total_duration:
         speech_duration = total_duration - current_time
         if speech_duration >= min_speech_duration:
-            speech_segments.append({
-                "original_start": current_time,
-                "original_end": total_duration,
+            raw_segments.append({
+                "original_start": max(0.0, current_time - padding),
+                "original_end": min(total_duration, total_duration + padding),
             })
+
+    speech_segments = []
+    for seg in raw_segments:
+        if speech_segments and seg["original_start"] <= speech_segments[-1]["original_end"]:
+            speech_segments[-1]["original_end"] = max(
+                speech_segments[-1]["original_end"],
+                seg["original_end"],
+            )
+        else:
+            speech_segments.append(seg)
 
     logger.info("Built %s speech segments.", len(speech_segments))
     return speech_segments
@@ -198,6 +249,18 @@ def remap_timestamp(processed_time: float, mapping: list) -> float:
 
     segment = _find_mapping_segment(processed_time, mapping)
     return _remap_within_segment(processed_time, segment)
+
+
+def remap_words(words_data: list, mapping: list) -> list:
+    if not mapping or not words_data:
+        return words_data
+
+    for word in words_data:
+        word_start, word_end = _remap_word_interval(word["start"], word["end"], mapping)
+        word["start"] = word_start
+        word["end"] = word_end
+
+    return words_data
 
 
 def remap_segments(segments_data: list, mapping: list):

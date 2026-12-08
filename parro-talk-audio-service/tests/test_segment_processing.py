@@ -138,6 +138,83 @@ class CanonicalSegmentTests(unittest.TestCase):
             self.assertLessEqual(prev["end"], curr["start"])
             self.assertLessEqual(curr["start"], curr["end"])
 
+    def test_does_not_split_inside_proper_nouns(self):
+        text = (
+            "Yesterday afternoon we traveled all the way across the country to visit "
+            "New York City and meet Dr. John Smith at the main station."
+        )
+        segments = build_canonical_segments(text, make_words(text))
+        joined_segments = [seg["text"] for seg in segments]
+        self.assertTrue(any("New York City" in seg for seg in joined_segments), joined_segments)
+        self.assertTrue(any("Dr. John Smith" in seg for seg in joined_segments), joined_segments)
+
+    def test_does_not_falsely_split_abbreviations_or_decimals(self):
+        text = (
+            "Dr. Smith reported that the U.S. economy grew by 3.5 million jobs "
+            "during the first quarter of this year."
+        )
+        segments = build_canonical_segments(text, make_words(text))
+        for seg in segments:
+            self.assertFalse(seg["text"].endswith("Dr."))
+            self.assertFalse(seg["text"].endswith("U.S."))
+            self.assertFalse(seg["text"].endswith("3.5"))
+
+    def test_pause_guided_splitting_prefers_strong_audio_pause(self):
+        text = (
+            "The students finished their morning exam and everyone walked outside "
+            "into the warm sunshine and saw the quiet city park"
+        )
+        words = make_words(text)
+        # Inject a 0.55s pause right after "exam" (index 5, cut at 6 before "and")
+        for idx in range(6, len(words)):
+            words[idx]["start"] += 0.55
+            words[idx]["end"] += 0.55
+
+        segments = build_canonical_segments(text, words)
+        self.assertEqual(len(segments), 2)
+        self.assertTrue(segments[0]["text"].endswith("exam"), segments[0]["text"])
+        self.assertTrue(segments[1]["text"].startswith("and "), segments[1]["text"])
+
+    def test_pause_aware_merging_merges_short_gap_and_preserves_long_gap(self):
+        short_gap_text = "Short one. This following sentence has enough words to stand."
+        short_segs = build_canonical_segments(short_gap_text, make_words(short_gap_text))
+        self.assertEqual(len(short_segs), 1)
+
+        long_gap_text = "Short one. This following sentence has enough words to stand."
+        words = make_words(long_gap_text)
+        for idx in range(2, len(words)):
+            words[idx]["start"] += 0.8
+            words[idx]["end"] += 0.8
+        long_segs = build_canonical_segments(long_gap_text, words)
+        self.assertEqual(len(long_segs), 2)
+        self.assertEqual(long_segs[0]["text"], "Short one.")
+
+    def test_bounded_alignment_does_not_drift_on_missing_word(self):
+        text = (
+            "First sentence has missingword inside it so alignment must not drift far. "
+            "Second sentence should still align cleanly with its own words."
+        )
+        # Omit "missingword" from words list and repeat "inside" later to ensure bounded lookahead
+        words_text = (
+            "First sentence has inside it so alignment must not drift far. "
+            "Second sentence should still align cleanly with its own words inside."
+        )
+        words = make_words(words_text)
+        segments = build_canonical_segments(text, words)
+        self.assertEqual(len(segments), 2)
+        self.assertAlmostEqual(segments[1]["start"], words[11]["start"])
+
+    def test_preserves_all_words_in_exact_order(self):
+        text = (
+            "When you arrive at the conference center in San Francisco, please check in "
+            "at the front desk and collect your badge before heading upstairs to the main auditorium."
+        )
+        segments = build_canonical_segments(text, make_words(text))
+        reconstructed = " ".join(seg["text"] for seg in segments)
+        self.assertEqual(reconstructed.split(), text.split())
+        for seg in segments:
+            self.assertLessEqual(len(seg["text"].split()), 18)
+
 
 if __name__ == "__main__":
     unittest.main()

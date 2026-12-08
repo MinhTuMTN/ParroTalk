@@ -581,7 +581,10 @@ public class AiCoreClient {
             AiUsageContext.Value ctx = AiUsageContext.current();
             UUID userId = ctx != null && ctx.userId() != null ? ctx.userId() : currentAuthenticatedUserId();
             String feature = ctx != null ? ctx.feature() : AiFeature.UNKNOWN;
-            usageRecorder.record(userId, providerName, node.modelName(), feature, in, out, "OK");
+            String normalizedProvider = StringUtils.isNotBlank(providerName)
+                    ? providerName.trim().toLowerCase(Locale.ROOT)
+                    : UNKNOWN_VALUE;
+            usageRecorder.record(userId, normalizedProvider, node.modelName(), feature, in, out, "OK");
         } catch (RuntimeException e) {
             log.warn("Failed to record AI usage: {}", e.getMessage());
         }

@@ -27,6 +27,10 @@ public class AiUsageCleanupScheduler {
     @Scheduled(cron = "0 30 3 * * *")
     @Transactional
     public int cleanupOldEvents() {
+        if (retentionDays < 1) {
+            log.warn("Skipping AI usage cleanup: invalid retentionDays={} (must be >= 1)", retentionDays);
+            return 0;
+        }
         Instant cutoff = Instant.now().minus(Duration.ofDays(retentionDays));
         int deleted = repository.deleteByCreatedAtBefore(cutoff);
         log.info("AI usage cleanup completed — removed {} event(s) older than {} day(s)", deleted, retentionDays);

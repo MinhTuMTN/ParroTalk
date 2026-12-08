@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -23,12 +24,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.parrotalk.backend.config.ChatModelProvider;
 import com.parrotalk.backend.constant.CacheNames;
 import com.parrotalk.backend.dto.ChatModelNode;
+import com.parrotalk.backend.dto.LlmTranslateBatchPayload;
 import com.parrotalk.backend.dto.LlmTranslateRequestItem;
 import com.parrotalk.backend.dto.LlmTranslateResponseItem;
 import com.parrotalk.backend.dto.SegmentTranslationResponse;
 import com.parrotalk.backend.dto.SegmentTranslationResponseItem;
+import com.parrotalk.backend.entity.Lesson;
 import com.parrotalk.backend.entity.SegmentTranslation;
 import com.parrotalk.backend.entity.TranscriptionSegment;
+import com.parrotalk.backend.repository.LessonRepository;
 import com.parrotalk.backend.repository.SegmentTranslationRepository;
 import com.parrotalk.backend.repository.TranscriptionSegmentRepository;
 
@@ -42,16 +46,26 @@ import lombok.extern.slf4j.Slf4j;
 public class TranslationService {
 
     private static final String PROVIDER = "groq";
-    private static final int DEFAULT_BATCH_SIZE = 25;
+    private static final int DEFAULT_BATCH_SIZE = 20;
+    private static final int CONTEXT_WINDOW_SIZE = 3;
     private static final int MAX_RETRIES = 3;
 
     private static final String SYSTEM_PROMPT = """
-                You are an English-to-Vietnamese translator for a listening app.
-                Rules: translate each segment independently and literally; keep names,
-                numbers, times, places unchanged; do not merge context between segments;
-                do not add/remove meaning. Keep tone simple for learners.
-                Output ONLY a JSON array, no markdown/comments and do not include any reasoning or code blocks.
-                Each item: {"index":<int>,"text":"<translation>"}
+            You are an expert English translator for a language-learning dictation app.
+            Input is a JSON object with:
+            - "lessonTitle": optional title/topic of the lesson
+            - "targetLanguage": target language name (default Vietnamese)
+            - "contextBefore": read-only preceding segments (DO NOT translate)
+            - "segments": array of {"index":<int>,"text":"<source>"} to translate
+            - "contextAfter": read-only following segments (DO NOT translate)
+
+            Rules:
+            1. Read lessonTitle, contextBefore, segments, and contextAfter together as one continuous passage to understand the topic, speaker roles, pronouns, idioms, and tone.
+            2. Translate ONLY the items in "segments" into natural, idiomatic, learner-friendly targetLanguage that flows smoothly across consecutive segments.
+            3. Keep strict 1:1 alignment: each output item must translate its own segment's meaning without moving facts from another segment or leaving any item blank. When one English sentence spans consecutive segments, translate each part naturally so they read cohesively in order.
+            4. Keep proper names, numbers, times, and places accurate.
+            5. Output ONLY a JSON array with no markdown, code blocks, comments, or reasoning.
+            Each item: {"index":<int>,"text":"<translation>"} matching every index in "segments".
             """;
 
     private static final ParameterizedTypeReference<List<LlmTranslateResponseItem>> LLM_RESPONSE_LIST_TYPE =
@@ -60,17 +74,20 @@ public class TranslationService {
     private final ChatModelProvider chatModelProvider;
     private final AiCoreClient aiCoreClient;
     private final ObjectMapper objectMapper;
+    private final LessonRepository lessonRepository;
     private final TranscriptionSegmentRepository segmentRepository;
     private final SegmentTranslationRepository translationRepository;
     private final TransactionTemplate transactionTemplate;
     private final CacheManager cacheManager;
 
     public TranslationService(ChatModelProvider chatModelProvider, AiCoreClient aiCoreClient, ObjectMapper objectMapper,
-            TranscriptionSegmentRepository segmentRepository, SegmentTranslationRepository translationRepository,
-            TransactionTemplate transactionTemplate, CacheManager cacheManager) {
+            LessonRepository lessonRepository, TranscriptionSegmentRepository segmentRepository,
+            SegmentTranslationRepository translationRepository, TransactionTemplate transactionTemplate,
+            CacheManager cacheManager) {
         this.chatModelProvider = chatModelProvider;
         this.aiCoreClient = aiCoreClient;
         this.objectMapper = objectMapper;
+        this.lessonRepository = lessonRepository;
         this.segmentRepository = segmentRepository;
         this.translationRepository = translationRepository;
         this.transactionTemplate = transactionTemplate;
@@ -114,15 +131,46 @@ public class TranslationService {
             lessonId,
             targetLanguage);
 
+        String lessonTitle = lessonRepository.findById(lessonId).map(Lesson::getTitle).orElse(null);
+        String targetLanguageName = resolveLanguageName(targetLanguage);
+        Map<UUID, Integer> positionById = new HashMap<>();
+        for (int i = 0; i < segments.size(); i++) {
+            positionById.put(segments.get(i).getId(), i);
+        }
 
         ChatModelNode chatModelNode = chatModelProvider.current();
         for (int start = 0; start < missingSegments.size(); start += DEFAULT_BATCH_SIZE) {
             int end = Math.min(start + DEFAULT_BATCH_SIZE, missingSegments.size());
             List<TranscriptionSegment> batch = missingSegments.subList(start, end);
-            List<SegmentTranslationResponseItem> responseItems = requestTranslations(batch);
+            int firstPos = positionById.get(batch.get(0).getId());
+            int lastPos = positionById.get(batch.get(batch.size() - 1).getId());
+            List<String> contextBefore = segments
+                    .subList(Math.max(0, firstPos - CONTEXT_WINDOW_SIZE), firstPos)
+                    .stream()
+                    .map(TranscriptionSegment::getText)
+                    .toList();
+            List<String> contextAfter = segments
+                    .subList(Math.min(segments.size(), lastPos + 1), Math.min(segments.size(), lastPos + 1 + CONTEXT_WINDOW_SIZE))
+                    .stream()
+                    .map(TranscriptionSegment::getText)
+                    .toList();
+            List<SegmentTranslationResponseItem> responseItems = requestTranslations(
+                    batch,
+                    lessonTitle,
+                    targetLanguageName,
+                    contextBefore,
+                    contextAfter);
             saveBatch(batch, responseItems, targetLanguage, chatModelNode.modelName());
             evictLessonDetailCache(lessonId);
         }
+    }
+
+    private record SingleSegmentContext(
+            TranscriptionSegment segment,
+            UUID lessonId,
+            String lessonTitle,
+            List<String> contextBefore,
+            List<String> contextAfter) {
     }
 
     /**
@@ -133,15 +181,51 @@ public class TranslationService {
      * @return The translated segment.
      */
     public SegmentTranslationResponse translateOneSegment(UUID segmentId, String targetLanguage) {
-        TranscriptionSegment segment = segmentRepository
-                .findById(segmentId)
-                .orElseThrow(() -> new IllegalArgumentException("Segment not found"));
+        SingleSegmentContext ctx = transactionTemplate.execute(status -> {
+            TranscriptionSegment segment = segmentRepository
+                    .findById(segmentId)
+                    .orElseThrow(() -> new IllegalArgumentException("Segment not found"));
+            Lesson lesson = segment.getLesson();
+            UUID lessonId = lesson.getId();
+            String lessonTitle = lesson.getTitle();
+            List<TranscriptionSegment> segments = segmentRepository.findByLessonIdOrderByDisplayOrderAsc(lessonId);
+            int pos = -1;
+            for (int i = 0; i < segments.size(); i++) {
+                if (segments.get(i).getId().equals(segmentId)) {
+                    pos = i;
+                    break;
+                }
+            }
+            List<String> contextBefore = pos <= 0
+                    ? List.of()
+                    : segments
+                            .subList(Math.max(0, pos - CONTEXT_WINDOW_SIZE), pos)
+                            .stream()
+                            .map(TranscriptionSegment::getText)
+                            .toList();
+            List<String> contextAfter = (pos < 0 || pos + 1 >= segments.size())
+                    ? List.of()
+                    : segments
+                            .subList(pos + 1, Math.min(segments.size(), pos + 1 + CONTEXT_WINDOW_SIZE))
+                            .stream()
+                            .map(TranscriptionSegment::getText)
+                            .toList();
+            return new SingleSegmentContext(segment, lessonId, lessonTitle, contextBefore, contextAfter);
+        });
+        if (ctx == null) {
+            throw new IllegalArgumentException("Segment not found");
+        }
 
         ChatModelNode chatModelNode = chatModelProvider.current();
         String modelName = chatModelNode.modelName();
 
         try {
-            List<SegmentTranslationResponseItem> responseItems = requestTranslations(List.of(segment));
+            List<SegmentTranslationResponseItem> responseItems = requestTranslations(
+                    List.of(ctx.segment()),
+                    ctx.lessonTitle(),
+                    resolveLanguageName(targetLanguage),
+                    ctx.contextBefore(),
+                    ctx.contextAfter());
             SegmentTranslationResponseItem responseItem = responseItems.get(0);
 
             transactionTemplate.executeWithoutResult(status -> {
@@ -150,7 +234,7 @@ public class TranslationService {
                         .orElseGet(
                                 () -> SegmentTranslation
                                         .builder()
-                                        .segment(segment)
+                                        .segment(ctx.segment())
                                         .targetLanguage(targetLanguage)
                                         .provider(PROVIDER)
                                         .model(modelName)
@@ -161,7 +245,7 @@ public class TranslationService {
                 translationRepository.save(translation);
             });
 
-            evictLessonDetailCache(segment.getLesson().getId());
+            evictLessonDetailCache(ctx.lessonId());
             return new SegmentTranslationResponse(targetLanguage, responseItem.translatedText().trim());
         } catch (Exception e) {
             log
@@ -175,7 +259,12 @@ public class TranslationService {
         }
     }
 
-    private List<SegmentTranslationResponseItem> requestTranslations(List<TranscriptionSegment> batch) {
+    private List<SegmentTranslationResponseItem> requestTranslations(
+            List<TranscriptionSegment> batch,
+            String lessonTitle,
+            String targetLanguageName,
+            List<String> contextBefore,
+            List<String> contextAfter) {
 
         List<LlmTranslateRequestItem> requestItems = IntStream
                 .range(0, batch.size())
@@ -184,7 +273,12 @@ public class TranslationService {
 
         String requestJson;
         try {
-            requestJson = objectMapper.writeValueAsString(requestItems);
+            requestJson = objectMapper.writeValueAsString(new LlmTranslateBatchPayload(
+                    lessonTitle,
+                    targetLanguageName,
+                    contextBefore,
+                    requestItems,
+                    contextAfter));
         } catch (JsonProcessingException e) {
             throw new RuntimeException("Failed to serialize translation request items to JSON", e);
         }
@@ -196,13 +290,36 @@ public class TranslationService {
                 requestJson,
                 LLM_RESPONSE_LIST_TYPE,
                 rawResponse -> {
+                    if (rawResponse == null) {
+                        throw new IllegalArgumentException("Translation response is null");
+                    }
                     List<SegmentTranslationResponseItem> items = rawResponse.stream()
-                            .map(r -> new SegmentTranslationResponseItem(batch.get(r.index()).getId(), r.text()))
+                            .map(r -> {
+                                if (r == null || r.index() < 0 || r.index() >= batch.size()) {
+                                    throw new IllegalArgumentException(
+                                            "Translation response contains an out-of-range index");
+                                }
+                                return new SegmentTranslationResponseItem(batch.get(r.index()).getId(), r.text());
+                            })
                             .toList();
                     validateResponse(batch, items);
                     return items;
                 }
         ));
+    }
+
+    static String resolveLanguageName(String code) {
+        if (code == null || code.isBlank()) {
+            return "Vietnamese";
+        }
+        return switch (code.trim().toLowerCase(Locale.ROOT)) {
+            case "vi" -> "Vietnamese";
+            case "en" -> "English";
+            case "ja" -> "Japanese";
+            case "ko" -> "Korean";
+            case "zh" -> "Chinese";
+            default -> code;
+        };
     }
 
     void validateResponse(List<TranscriptionSegment> batch, List<SegmentTranslationResponseItem> responseItems) {

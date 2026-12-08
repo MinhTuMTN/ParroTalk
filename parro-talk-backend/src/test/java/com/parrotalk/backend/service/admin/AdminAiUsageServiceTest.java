@@ -48,8 +48,21 @@ class AdminAiUsageServiceTest {
         assertThrows(ParroTalkException.class, () -> filter("2026-11-10T00:00:00Z", "2026-11-09T00:00:00Z"));
         assertThrows(ParroTalkException.class, () -> filter("2026-10-01T00:00:00Z", "2026-11-09T00:00:00Z"));
         assertThrows(ParroTalkException.class, () -> service.buildFilter(null, null, "Nope/Zone", null, null, null, null));
+        assertThrows(ParroTalkException.class, () -> service.buildFilter(null, null, "+07:00", null, null, null, null));
+        assertThrows(ParroTalkException.class, () -> service.buildFilter(null, null, "UTC+7", null, null, null, null));
         assertThrows(ParroTalkException.class, () -> service.buildFilter(null, null, null, "not-a-uuid", null, null, null));
         assertThrows(ParroTalkException.class, () -> filter("garbage", null));
+    }
+
+    @Test
+    void acceptsStandardZonesAnd30DayDstCalendarRange() {
+        assertEquals("UTC", service.buildFilter(null, null, "Z", null, null, null, null).zone().getId());
+        assertEquals("UTC", service.buildFilter(null, null, "UTC", null, null, null, null).zone().getId());
+        // 30 calendar days across America/New_York fall-back DST (Nov 1, 2026) = 721 hours
+        assertDoesNotThrow(() -> service.buildFilter(
+                "2026-10-10", "2026-11-08", "America/New_York", null, null, null, null));
+        assertThrows(ParroTalkException.class, () -> service.buildFilter(
+                "2026-10-10", "2026-11-09", "America/New_York", null, null, null, null));
     }
 
     @Test

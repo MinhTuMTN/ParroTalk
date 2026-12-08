@@ -8,10 +8,12 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -34,6 +36,7 @@ public class AiUsageRecorder {
     private final AiUsageEventRepository repository;
     private final BlockingQueue<AiUsageEvent> queue;
     private final AtomicBoolean flushScheduled = new AtomicBoolean(false);
+    private final Object flushLock = new Object();
     private final ExecutorService flushExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "ai-usage-flush");
         t.setDaemon(true);
@@ -73,8 +76,11 @@ public class AiUsageRecorder {
             if (queue.size() >= BATCH_SIZE && flushScheduled.compareAndSet(false, true)) {
                 try {
                     flushExecutor.execute(() -> {
-                        flushScheduled.set(false);
-                        flush();
+                        try {
+                            flush();
+                        } finally {
+                            flushScheduled.set(false);
+                        }
                     });
                 } catch (RuntimeException e) {
                     flushScheduled.set(false);
@@ -87,20 +93,44 @@ public class AiUsageRecorder {
 
     @Scheduled(fixedDelayString = "${application.ai-usage.flush-interval-ms:5000}")
     public void flush() {
-        try {
-            List<AiUsageEvent> batch = new ArrayList<>(BATCH_SIZE);
-            while (queue.drainTo(batch, BATCH_SIZE) > 0) {
-                persist(batch);
-                batch = new ArrayList<>(BATCH_SIZE);
+        synchronized (flushLock) {
+            try {
+                List<AiUsageEvent> batch = new ArrayList<>(BATCH_SIZE);
+                while (queue.drainTo(batch, BATCH_SIZE) > 0) {
+                    persist(batch);
+                    batch = new ArrayList<>(BATCH_SIZE);
+                }
+            } catch (RuntimeException e) {
+                log.warn("AI usage flush failed: {}", e.getMessage());
             }
-        } catch (RuntimeException e) {
-            log.warn("AI usage flush failed: {}", e.getMessage());
         }
     }
 
     private void persist(List<AiUsageEvent> batch) {
         try {
             repository.saveAll(batch);
+        } catch (DataIntegrityViolationException e) {
+            log.warn("Batch persist failed for {} AI usage event(s); retrying individually: {}",
+                    batch.size(), e.getMessage());
+            for (AiUsageEvent event : batch) {
+                try {
+                    repository.save(event);
+                } catch (RuntimeException singleEx) {
+                    if (event.getUserId() != null) {
+                        try {
+                            event.setUserId(null);
+                            repository.save(event);
+                            continue;
+                        } catch (RuntimeException retryEx) {
+                            log.warn("Failed to persist AI usage event (id: {}) even as system; dropped: {}",
+                                    event.getId(), retryEx.getMessage());
+                            continue;
+                        }
+                    }
+                    log.warn("Failed to persist AI usage event (id: {}); dropped: {}",
+                            event.getId(), singleEx.getMessage());
+                }
+            }
         } catch (RuntimeException e) {
             log.warn("Failed to persist {} AI usage event(s); dropped: {}", batch.size(), e.getMessage());
         }
@@ -113,6 +143,13 @@ public class AiUsageRecorder {
     @PreDestroy
     public void shutdown() {
         flushExecutor.shutdown();
+        try {
+            if (!flushExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
+                log.warn("AI usage flush executor did not terminate within 5s");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         flush();
     }
 
