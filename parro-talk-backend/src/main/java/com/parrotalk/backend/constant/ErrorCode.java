@@ -52,6 +52,15 @@ public enum ErrorCode {
     WRITING_AI_ANALYSIS_FAILED(2202, "Unable to analyze the text right now. Please try again shortly.", HttpStatus.BAD_GATEWAY),
     WRITING_INVALID_LEVEL(2203, "Invalid proficiency scale or target level.", HttpStatus.BAD_REQUEST),
 
+    // Reading Practice & AI Test Parser
+    READING_TEST_NOT_FOUND(2301, "Reading test not found.", HttpStatus.NOT_FOUND),
+    READING_SESSION_NOT_FOUND(2302, "Reading practice session not found.", HttpStatus.NOT_FOUND),
+    READING_FILE_UNSUPPORTED(2303, "Unsupported file format. Please upload PDF, DOCX, or TXT.", HttpStatus.BAD_REQUEST),
+    READING_EMPTY_CONTENT(2304, "Could not extract readable content from the uploaded file.", HttpStatus.BAD_REQUEST),
+    READING_AI_PARSE_FAILED(2305, "Unable to parse the reading test structure right now. Please try again.", HttpStatus.BAD_GATEWAY),
+    READING_FORBIDDEN(2306, "You do not have permission to access this reading resource.", HttpStatus.FORBIDDEN),
+    READING_SESSION_ALREADY_SUBMITTED(2307, "This reading session has already been submitted.", HttpStatus.BAD_REQUEST),
+
     INTERNAL_SERVER_ERROR(1500, "Internal server error.", HttpStatus.INTERNAL_SERVER_ERROR);
 
     /** Numeric application error code */

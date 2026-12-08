@@ -25,9 +25,11 @@ import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.util.MimeTypeUtils;
 
 /**
  * Generic AI client service providing structured prompt execution,
@@ -257,6 +259,24 @@ public class AiCoreClient {
     }
 
     /**
+     * Executes a multimodal vision AI prompt with attached JPEG page images using the specified ordered
+     * provider chain, parses the output into the specified target class, and applies a custom validator.
+     */
+    public <T, R> R callVisionAndValidate(
+            List<String> providerOrder,
+            String systemPrompt,
+            String userPrompt,
+            List<byte[]> jpegPages,
+            Class<T> responseType,
+            Function<T, R> validator) {
+        return executeWithProviderFallback(
+                providerOrder,
+                responseType.getSimpleName(),
+                node -> promptVision(node, systemPrompt, userPrompt, jpegPages).responseEntity(responseType),
+                validator).data();
+    }
+
+    /**
      * Checks whether more than one provider is registered for automatic fallback.
      *
      * @return {@code true} if multiple providers exist in {@link #providerRegistry}
@@ -293,6 +313,26 @@ public class AiCoreClient {
         return node.chatClient().prompt()
                 .system(systemPrompt)
                 .user(userPrompt)
+                .call();
+    }
+
+    private ChatClient.CallResponseSpec promptVision(
+            ChatModelNode node,
+            String systemPrompt,
+            String userPrompt,
+            List<byte[]> jpegPages) {
+        return node.chatClient().prompt()
+                .system(systemPrompt)
+                .user(spec -> {
+                    spec.text(userPrompt);
+                    if (jpegPages != null) {
+                        for (byte[] pageBytes : jpegPages) {
+                            if (pageBytes != null && pageBytes.length > 0) {
+                                spec.media(MimeTypeUtils.IMAGE_JPEG, new ByteArrayResource(pageBytes));
+                            }
+                        }
+                    }
+                })
                 .call();
     }
 

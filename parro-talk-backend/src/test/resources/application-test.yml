@@ -37,3 +37,5 @@ app:
   tts:
     prewarm:
       enabled: false
+  reading:
+    seed-samples: false

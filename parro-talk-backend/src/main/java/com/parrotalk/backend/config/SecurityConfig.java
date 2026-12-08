@@ -118,6 +118,11 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers("/api/auth/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/writing/tts").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/reading/sessions/active", "/api/reading/tests/*/verification").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/reading/tests", "/api/reading/tests/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/reading/sessions", "/api/reading/sessions/*/submit").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/reading/sessions/*").permitAll()
+                        .requestMatchers(HttpMethod.PATCH, "/api/reading/sessions/*").permitAll()
                         .requestMatchers(trimmedPublicEndpoints).permitAll()
                         .anyRequest().authenticated())
                 // Disable session management due to JWT authentication

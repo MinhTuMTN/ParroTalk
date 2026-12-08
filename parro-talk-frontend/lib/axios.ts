@@ -33,11 +33,15 @@ const PUBLIC_PATHS = new Set([
   "/verify-email",
   "/vocabulary",
   "/vocabulary/lookup",
+  "/reading",
 ]);
 
 export function isPublicPath(pathname: string): boolean {
   const normalized = pathname !== "/" && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
-  return PUBLIC_PATHS.has(normalized);
+  if (PUBLIC_PATHS.has(normalized)) {
+    return true;
+  }
+  return normalized.startsWith("/reading/session/");
 }
 
 export function clearAuthStorage(): void {

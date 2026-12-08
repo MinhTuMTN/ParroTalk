@@ -221,6 +221,7 @@ export const SETTINGS_I18N = {
     nav: {
       library: "Thư viện",
       vocabulary: "Từ vựng",
+      reading: "Luyện đọc",
       writing: "Luyện viết",
       practice: "Ôn tập",
       admin: "Quản trị",
@@ -335,6 +336,7 @@ export const SETTINGS_I18N = {
     nav: {
       library: "Library",
       vocabulary: "Vocabulary",
+      reading: "Reading",
       writing: "Writing",
       practice: "Practice",
       admin: "Admin",
