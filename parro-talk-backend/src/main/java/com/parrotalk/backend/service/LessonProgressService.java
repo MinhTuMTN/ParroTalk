@@ -473,6 +473,52 @@ public class LessonProgressService {
                 .build();
     }
 
+    /**
+     * Get the authenticated user's latest submitted dictation result for a lesson,
+     * including segment IDs where the user scored below full marks (&lt; 10).
+     */
+    @Transactional(readOnly = true)
+    public com.parrotalk.backend.dto.LatestLessonResultResponse getLatestResult(
+            User user,
+            UUID lessonId,
+            DictationMode mode) {
+        if (user == null) {
+            throw new ParroTalkException("Authentication required", HttpStatusCode.valueOf(401));
+        }
+
+        UserLessonHistory history = null;
+        if (mode != null) {
+            history = historyRepository
+                    .findTopByUserIdAndLessonIdAndDictationModeOrderByCreatedAtDesc(user.getId(), lessonId, mode)
+                    .orElse(null);
+        }
+        if (history == null) {
+            history = historyRepository
+                    .findTopByUserIdAndLessonIdOrderByCreatedAtDesc(user.getId(), lessonId)
+                    .orElseThrow(() -> new ParroTalkException(
+                            "No submitted result found for this lesson",
+                            HttpStatusCode.valueOf(404)));
+        }
+
+        List<UUID> struggledSegmentIds = answerDetailRepository.findByHistory_HistoryId(history.getHistoryId())
+                .stream()
+                .filter(detail -> detail != null && detail.getScore() < 10 && detail.getSegment() != null)
+                .map(detail -> detail.getSegment().getId())
+                .distinct()
+                .toList();
+
+        String lessonTitle = history.getLesson() != null ? history.getLesson().getTitle() : null;
+        return com.parrotalk.backend.dto.LatestLessonResultResponse.builder()
+                .lessonId(lessonId)
+                .lessonTitle(lessonTitle)
+                .mode(history.getDictationMode())
+                .score((double) history.getOverallScore())
+                .passed(true)
+                .submittedAt(history.getCreatedAt())
+                .struggledSegmentIds(struggledSegmentIds)
+                .build();
+    }
+
     @Transactional
     public void resetProgress(User user, UUID lessonId) {
         resetProgress(user, lessonId, DictationMode.FULL);

@@ -14,6 +14,8 @@ interface ConfirmationModalProps {
   confirmText?: string;
   cancelText?: string;
   confirmVariant?: ButtonVariant;
+  secondaryActionText?: string;
+  onSecondaryAction?: () => void;
   isLoading?: boolean;
 }
 
@@ -27,6 +29,8 @@ export default function ConfirmationModal({
   confirmText = "Confirm",
   cancelText = "Cancel",
   confirmVariant = "dark",
+  secondaryActionText,
+  onSecondaryAction,
   isLoading = false,
 }: ConfirmationModalProps) {
   const handleClose = useMemo(
@@ -76,25 +80,38 @@ export default function ConfirmationModal({
           {message}
         </p>
 
-        <div className="flex flex-col sm:flex-row gap-3 w-full">
-          <Button
-            variant="secondary"
-            size="lg"
-            onClick={handleClose}
-            disabled={isLoading}
-            className="flex-1 font-bold bg-gray-50 text-gray-500 hover:bg-gray-100 border-none shadow-none"
-          >
-            {cancelText}
-          </Button>
-          <Button
-            variant={confirmVariant}
-            size="lg"
-            onClick={onConfirm}
-            isLoading={isLoading}
-            className="flex-1 font-black"
-          >
-            {confirmText}
-          </Button>
+        <div className="flex flex-col gap-3 w-full">
+          {secondaryActionText && onSecondaryAction && (
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={onSecondaryAction}
+              disabled={isLoading}
+              className="w-full font-black"
+            >
+              {secondaryActionText}
+            </Button>
+          )}
+          <div className="flex flex-col sm:flex-row gap-3 w-full">
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={handleClose}
+              disabled={isLoading}
+              className="flex-1 font-bold bg-gray-50 text-gray-500 hover:bg-gray-100 border-none shadow-none"
+            >
+              {cancelText}
+            </Button>
+            <Button
+              variant={confirmVariant}
+              size="lg"
+              onClick={onConfirm}
+              isLoading={isLoading}
+              className="flex-1 font-black"
+            >
+              {confirmText}
+            </Button>
+          </div>
         </div>
       </div>
     </div>

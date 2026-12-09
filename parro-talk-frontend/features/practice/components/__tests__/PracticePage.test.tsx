@@ -35,6 +35,15 @@ vi.mock("@/features/lesson/services/lessonService", () => ({
     getLessonProgress: (...args: unknown[]) => mockGetLessonProgress(...args),
     submitAnswer: (...args: unknown[]) => mockSubmitAnswer(...args),
     finalLessonSubmit: (...args: unknown[]) => mockFinalLessonSubmit(...args),
+    getLessonStudyNotes: vi.fn().mockResolvedValue({
+      lessonId: "lesson-1",
+      targetLanguage: "vi",
+      status: "READY",
+      stale: false,
+      vocabularies: [],
+      structures: [],
+    }),
+    retryLessonStudyNotes: vi.fn(),
     incrementReplay: vi.fn().mockResolvedValue(undefined),
     incrementHint: vi.fn().mockResolvedValue(undefined),
   },
@@ -186,7 +195,7 @@ describe("PracticePage UX flows", () => {
 
     await waitFor(() => {
       expect(mockFinalLessonSubmit).toHaveBeenCalledWith("lesson-1", "FULL");
-      expect(mockPush).toHaveBeenCalledWith("/result");
+      expect(mockPush).toHaveBeenCalledWith("/result?lessonId=lesson-1&mode=FULL");
     });
   });
 
@@ -287,7 +296,7 @@ describe("PracticePage UX flows", () => {
 
     await waitFor(() => {
       expect(mockFinalLessonSubmit).toHaveBeenCalledTimes(2);
-      expect(mockPush).toHaveBeenCalledWith("/result");
+      expect(mockPush).toHaveBeenCalledWith("/result?lessonId=lesson-1&mode=FULL");
     });
   });
 

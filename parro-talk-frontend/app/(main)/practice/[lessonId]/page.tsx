@@ -3,6 +3,8 @@
 import PracticeHeader from "@/features/practice/components/PracticeHeader";
 import PracticeModeSelector from "@/features/practice/components/PracticeModeSelector";
 import TranscriptList from "@/features/practice/components/TranscriptList";
+import LessonStudyNotesPanel from "@/features/practice/components/LessonStudyNotesPanel";
+import { useLessonStudyNotes } from "@/features/practice/hooks/useLessonStudyNotes";
 import VocabularyDetailPopup from "@/components/vocabulary/VocabularyDetailPopup";
 import TranslationReview from "@/features/practice/components/TranslationReview";
 import VideoPlayer from "@/features/practice/components/VideoPlayer";
@@ -12,9 +14,9 @@ import FillInBlanksDictation, {
   type SegmentBlankCompletePayload,
 } from "@/features/practice/components/FillInBlanksDictation";
 import FloatingToast from "@/components/ui/FloatingToast";
-import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Sparkles } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   type BlankAnswerItem,
@@ -68,7 +70,8 @@ export default function PracticePage() {
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toastError, setToastError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'practice' | 'transcript'>('practice');
+  const [activeTab, setActiveTab] = useState<'practice' | 'transcript' | 'takeaways'>('practice');
+  const [rightPanelTab, setRightPanelTab] = useState<'transcript' | 'takeaways'>('transcript');
   const [awaitingAdvance, setAwaitingAdvance] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [replayTrigger, setReplayTrigger] = useState(0);
@@ -91,12 +94,22 @@ export default function PracticePage() {
   }, [setSpeed]);
 
   const activeStudySecondsRef = useRef(0);
+  const everSkippedRef = useRef<Set<number>>(new Set());
   const lastFocusedInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const lessonCacheRef = useRef<{ lessonId: string; data: Lesson } | null>(null);
   const prevLessonIdRef = useRef<string | null>(null);
   const pendingSubmissionsRef = useRef<Map<string, Promise<void>>>(new Map());
   const failedSubmissionsRef = useRef<Map<string, FailedSubmissionPayload>>(new Map());
   const pendingInteractionsRef = useRef<Map<string, Promise<unknown>>>(new Map());
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const tabParam = new URLSearchParams(window.location.search).get("tab");
+    if (tabParam === "takeaways") {
+      setRightPanelTab("takeaways");
+      setActiveTab("takeaways");
+    }
+  }, [lessonId]);
 
   const preserveInputFocusOnPointerDown = useCallback(
     (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -164,6 +177,46 @@ export default function PracticePage() {
     localStorage.setItem(getProgressStorageKey(lessonId, mode), JSON.stringify(payload));
   }, [blankDrafts, lessonId, mode]);
 
+  const totalSentences = segments.length;
+  const isAllCompleted = completedIndices.size === totalSentences && totalSentences > 0;
+
+  const completedSegmentIds = useMemo(() => {
+    const ids = new Set<string>();
+    completedIndices.forEach((idx) => {
+      const seg = segments[idx];
+      if (seg?.id !== undefined && seg?.id !== null) {
+        ids.add(String(seg.id));
+      }
+    });
+    return ids;
+  }, [completedIndices, segments]);
+
+  const struggledSegmentIds = useMemo(() => {
+    const ids = new Set<string>();
+    segments.forEach((seg, idx) => {
+      if (seg?.id === undefined || seg?.id === null) return;
+      const stat = segmentStats[idx];
+      const struggled =
+        (stat?.hintWords ?? 0) > 0 ||
+        (stat?.replayCount ?? 0) >= 3 ||
+        skippedIndices.has(idx) ||
+        everSkippedRef.current.has(idx);
+      if (struggled) {
+        ids.add(String(seg.id));
+      }
+    });
+    return ids;
+  }, [segmentStats, segments, skippedIndices]);
+
+  const studyNotes = useLessonStudyNotes({
+    lessonId,
+    enabled:
+      Boolean(lessonId) &&
+      (rightPanelTab === "takeaways" ||
+        activeTab === "takeaways" ||
+        isAllCompleted),
+  });
+
   const saveProgressToDb = useCallback(async (isFinished: boolean = false) => {
     if (!lessonId) return;
     if (isFinished && (segments.length === 0 || completedIndices.size < segments.length)) {
@@ -211,18 +264,20 @@ export default function PracticePage() {
         }
 
         const result = await lessonService.finalLessonSubmit(lessonId, mode);
-        // Redirect to result screen
+        // Redirect to result screen with query params for reload persistence
         localStorage.setItem('parrotalk_last_result', JSON.stringify({
           lessonId: lessonId,
+          lessonTitle,
           score: result.score,
           passed: result.passed,
           mode,
+          struggledSegmentIds: Array.from(struggledSegmentIds),
         }));
         localStorage.removeItem(getProgressStorageKey(lessonId, mode));
         if (mode === "FULL") {
           localStorage.removeItem(`parrotalk_progress_${lessonId}`);
         }
-        router.push(`/result`);
+        router.push(`/result?lessonId=${lessonId}&mode=${mode}`);
       }
     } catch (e) {
       console.error("Failed to save progress", e);
@@ -230,7 +285,7 @@ export default function PracticePage() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [completedIndices.size, lessonId, mode, router, segments.length]);
+  }, [completedIndices.size, lessonId, lessonTitle, mode, router, segments.length, struggledSegmentIds]);
 
   const consumeStudySeconds = useCallback(() => {
     const seconds = activeStudySecondsRef.current;
@@ -245,6 +300,7 @@ export default function PracticePage() {
     const loadContent = async () => {
       setLoading(true);
       setAwaitingAdvance(false);
+      everSkippedRef.current = new Set();
       if (prevLessonIdRef.current !== lessonId) {
         prevLessonIdRef.current = lessonId;
         pendingSubmissionsRef.current.clear();
@@ -300,6 +356,15 @@ export default function PracticePage() {
             }
           });
 
+          // If the lesson was already submitted previously, drafts were cleared while lastProgress stays >= 1.0.
+          // Unlock all sentences so revisiting Takeaways/Transcript shows the full completed lesson without resetting.
+          if (
+            (progressData.lastProgress ?? 0) >= 1.0 &&
+            (!progressData.draftSegments || progressData.draftSegments.length === 0)
+          ) {
+            sentences.forEach((_, idx) => initialCompleted.add(idx));
+          }
+
           if (progressData.currentSegmentId) {
             const activeIdx = sentences.findIndex(s => String(s.id) === String(progressData.currentSegmentId));
             if (activeIdx !== -1) initialActiveIndex = activeIdx;
@@ -320,6 +385,7 @@ export default function PracticePage() {
             const parsed = JSON.parse(cached);
             if (Array.isArray(parsed.skipped)) {
               parsed.skipped.forEach((idx: number) => {
+                everSkippedRef.current.add(idx);
                 if (!initialCompleted.has(idx)) {
                   initialSkipped.add(idx);
                 }
@@ -552,6 +618,7 @@ export default function PracticePage() {
 
     let nextSkipped = skippedIndices;
     if (!completedIndices.has(activeIndex)) {
+      everSkippedRef.current.add(activeIndex);
       nextSkipped = new Set(skippedIndices);
       nextSkipped.add(activeIndex);
       setSkippedIndices(nextSkipped);
@@ -574,6 +641,17 @@ export default function PracticePage() {
     }
   }, [activeIndex, handleSelectSentence]);
 
+  const handlePlaySegmentById = useCallback(
+    (segmentId: string) => {
+      const idx = segments.findIndex((s) => String(s.id) === String(segmentId));
+      if (idx === -1) return;
+      handleSelectSentence(idx);
+      setReplayTrigger((prev) => prev + 1);
+      setIsPlaying(true);
+    },
+    [handleSelectSentence, segments]
+  );
+
   useEffect(() => {
     if (!awaitingAdvance) return;
 
@@ -589,12 +667,10 @@ export default function PracticePage() {
   }, [awaitingAdvance, handleAdvanceAfterReview]);
 
 
-  const totalSentences = segments.length;
   const currentSentence = activeIndex + 1;
   const percent = totalSentences > 0 ? Math.round((completedIndices.size / totalSentences) * 100) : 0;
   const uncompletedIndices = segments.map((_, i) => i).filter(i => !completedIndices.has(i));
   const uncompletedCount = uncompletedIndices.length;
-  const isAllCompleted = completedIndices.size === totalSentences && totalSentences > 0;
   const replayKeyLabel =
     REPLAY_KEY_OPTIONS.find((k) => k.value === settings.dictationReplayKey)
       ?.shortLabel ?? "Esc";
@@ -637,7 +713,7 @@ export default function PracticePage() {
               role="tab"
               aria-selected={activeTab === 'practice'}
               onClick={() => setActiveTab('practice')}
-              className={`px-3 py-1.5 min-h-[36px] [@media(pointer:coarse)]:min-h-[44px] rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${
+              className={`px-2.5 py-1.5 min-h-[36px] [@media(pointer:coarse)]:min-h-[44px] rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${
                 activeTab === 'practice'
                   ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-300 shadow-xs'
                   : 'text-ink-500 dark:text-slate-400 hover:text-ink-800 dark:hover:text-slate-200'
@@ -649,14 +725,33 @@ export default function PracticePage() {
               type="button"
               role="tab"
               aria-selected={activeTab === 'transcript'}
-              onClick={() => setActiveTab('transcript')}
-              className={`px-3 py-1.5 min-h-[36px] [@media(pointer:coarse)]:min-h-[44px] rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${
+              onClick={() => {
+                setActiveTab('transcript');
+                setRightPanelTab('transcript');
+              }}
+              className={`px-2.5 py-1.5 min-h-[36px] [@media(pointer:coarse)]:min-h-[44px] rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${
                 activeTab === 'transcript'
                   ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-300 shadow-xs'
                   : 'text-ink-500 dark:text-slate-400 hover:text-ink-800 dark:hover:text-slate-200'
               }`}
             >
               Transcript
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'takeaways'}
+              onClick={() => {
+                setActiveTab('takeaways');
+                setRightPanelTab('takeaways');
+              }}
+              className={`px-2.5 py-1.5 min-h-[36px] [@media(pointer:coarse)]:min-h-[44px] rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${
+                activeTab === 'takeaways'
+                  ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-300 shadow-xs'
+                  : 'text-ink-500 dark:text-slate-400 hover:text-ink-800 dark:hover:text-slate-200'
+              }`}
+            >
+              Tổng hợp
             </button>
           </div>
         </div>
@@ -712,25 +807,80 @@ export default function PracticePage() {
             />
           </div>
 
-          {/* Right Column: Transcript */}
+          {/* Right Column: Transcript & Study Notes */}
           <div className={`
             flex-1 min-w-0 h-full overflow-y-auto custom-scrollbar md:pr-4 pb-20 sm:pb-32 w-full
-            ${activeTab === 'transcript' ? 'block' : 'hidden md:block'}
+            ${activeTab === 'transcript' || activeTab === 'takeaways' ? 'block' : 'hidden md:block'}
           `}>
+            {/* Desktop Tab Switcher */}
+            <div className="hidden md:flex items-center justify-between gap-3 mb-4">
+              <div
+                role="tablist"
+                aria-label="Lesson panel"
+                className="inline-flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightPanelTab === 'transcript'}
+                  onClick={() => setRightPanelTab('transcript')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
+                    rightPanelTab === 'transcript'
+                      ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-300 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <BookOpen size={14} />
+                  <span>Transcript</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightPanelTab === 'takeaways'}
+                  onClick={() => setRightPanelTab('takeaways')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
+                    rightPanelTab === 'takeaways'
+                      ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-300 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Sparkles size={14} />
+                  <span>Tổng hợp</span>
+                </button>
+              </div>
+            </div>
 
-            <TranscriptList
-              segments={segments}
-              activeIndex={activeIndex}
-              completedIndices={completedIndices}
-              skippedIndices={skippedIndices}
-              inputs={inputs}
-              mode={mode}
-              onSelectSentence={(idx) => {
-                handleSelectSentence(idx);
-                if (activeTab === 'transcript') setActiveTab('practice');
-              }}
-              onWordClick={setSelectedWord}
-            />
+            {rightPanelTab === 'transcript' ? (
+              <TranscriptList
+                segments={segments}
+                activeIndex={activeIndex}
+                completedIndices={completedIndices}
+                skippedIndices={skippedIndices}
+                inputs={inputs}
+                mode={mode}
+                onSelectSentence={(idx) => {
+                  handleSelectSentence(idx);
+                  if (activeTab === 'transcript') setActiveTab('practice');
+                }}
+                onWordClick={setSelectedWord}
+              />
+            ) : (
+              <LessonStudyNotesPanel
+                lessonId={lessonId}
+                lessonTitle={lessonTitle}
+                data={studyNotes.data}
+                loading={studyNotes.loading}
+                error={studyNotes.error}
+                isPolling={studyNotes.isPolling}
+                onRetry={() => void studyNotes.retry()}
+                completedSegmentIds={completedSegmentIds}
+                totalSegments={totalSentences}
+                progressiveUnlock={true}
+                struggledSegmentIds={struggledSegmentIds}
+                onPlaySegment={handlePlaySegmentById}
+                onWordClick={setSelectedWord}
+              />
+            )}
           </div>
         </div>
       </div>

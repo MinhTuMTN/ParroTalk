@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.parrotalk.backend.constant.DictationMode;
 import com.parrotalk.backend.dto.AnswerRequest;
 import com.parrotalk.backend.dto.DraftSegmentResponse;
+import com.parrotalk.backend.dto.LatestLessonResultResponse;
 import com.parrotalk.backend.dto.LessonProgressResponse;
 import com.parrotalk.backend.dto.SubmitLessonResponse;
 import com.parrotalk.backend.entity.User;
@@ -129,5 +130,16 @@ public class LessonProgressController {
             @RequestParam(defaultValue = "FULL") DictationMode mode,
             @AuthenticationPrincipal User user) {
         return ResponseEntity.ok(lessonProgressService.submitLesson(user, lessonId, mode));
+    }
+
+    /**
+     * Get the user's latest submitted lesson result and struggled segment IDs.
+     */
+    @GetMapping("/latest-result")
+    public ResponseEntity<LatestLessonResultResponse> getLatestResult(
+            @PathVariable UUID lessonId,
+            @RequestParam(required = false) DictationMode mode,
+            @AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(lessonProgressService.getLatestResult(user, lessonId, mode));
     }
 }

@@ -115,6 +115,7 @@ export async function addWordToCustomList(
     vocabularyId?: string;
     rawWord?: string;
     crawlIfMissing?: boolean;
+    userNote?: string;
     selectedSenseIds?: string[];
     selectedIdiomIds?: string[];
     selectedPhrasalVerbIds?: string[];
@@ -125,6 +126,7 @@ export async function addWordToCustomList(
     rawWord: payload.rawWord,
     vocabularyId: payload.vocabularyId,
     sourceOption: payload.crawlIfMissing ? "EXTERNAL_CRAWL" : "DB_EXISTING",
+    ...(payload.userNote ? { userNote: payload.userNote } : {}),
   };
   const res = await axiosInstance.post<
     ApiResponse<VocabularyListItemResponse | VocabularyListItemResponse[]>
@@ -138,6 +140,35 @@ export async function addWordToCustomList(
     rawWord: item.rawWord || item.rawInputWord || item.word || "",
     normalizedWord: item.normalizedWord || item.word?.toLowerCase() || "",
   };
+}
+
+export async function addWordsToCustomList(
+  listId: string,
+  payload: {
+    words: string[];
+    wordNotes?: Record<string, string>;
+    userNote?: string;
+    crawlIfMissing?: boolean;
+  }
+): Promise<VocabularyListItemResponse[]> {
+  const body = {
+    words: payload.words,
+    sourceOption: payload.crawlIfMissing ? "EXTERNAL_CRAWL" : "DB_EXISTING",
+    ...(payload.userNote ? { userNote: payload.userNote } : {}),
+    ...(payload.wordNotes ? { wordNotes: payload.wordNotes } : {}),
+  };
+  const res = await axiosInstance.post<
+    ApiResponse<VocabularyListItemResponse | VocabularyListItemResponse[]>
+  >(`/vocabulary/lists/${listId}/items`, body);
+  const raw = res.data.result;
+  const items = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  return items.map((item) => ({
+    ...item,
+    word: item.word || item.normalizedWord || item.rawWord || item.rawInputWord || "",
+    rawInputWord: item.rawInputWord || item.rawWord || item.normalizedWord || item.word || "",
+    rawWord: item.rawWord || item.rawInputWord || item.word || "",
+    normalizedWord: item.normalizedWord || item.word?.toLowerCase() || "",
+  }));
 }
 
 export async function updateCustomListItemSelection(

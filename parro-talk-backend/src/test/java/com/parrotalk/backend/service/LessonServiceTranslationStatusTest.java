@@ -32,6 +32,7 @@ import com.parrotalk.backend.mapper.CategoryMapperImpl;
 import com.parrotalk.backend.mapper.LessonMapperImpl;
 import com.parrotalk.backend.repository.CategoryRepository;
 import com.parrotalk.backend.repository.LessonRepository;
+import com.parrotalk.backend.repository.LessonStudyNoteRepository;
 import com.parrotalk.backend.repository.SegmentTranslationRepository;
 import com.parrotalk.backend.repository.TranscriptionSegmentRepository;
 import com.parrotalk.backend.service.dictation.DictationBlankGenerator;
@@ -58,7 +59,8 @@ class LessonServiceTranslationStatusTest {
                 mock(TranslationService.class),
                 mock(DictationBlankGenerator.class),
                 mock(SegmentBlanksCodec.class),
-                mock(AppSetting.class));
+                mock(AppSetting.class),
+                mock(LessonStudyNoteRepository.class));
     }
 
     @Test

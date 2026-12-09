@@ -392,8 +392,14 @@ public class CustomVocabularyListService {
 
         for (String cleanWord : cleanWords) {
             String normalizedWord = cleanWord.toLowerCase(Locale.ROOT);
+            String resolvedNote = request.resolveUserNote(cleanWord);
             VocabularyListItem existingItem = existingByWord.get(normalizedWord);
             if (existingItem != null) {
+                boolean updatedExisting = false;
+                if (StringUtils.isBlank(existingItem.getUserNote()) && StringUtils.isNotBlank(resolvedNote)) {
+                    existingItem.setUserNote(resolvedNote);
+                    updatedExisting = true;
+                }
                 if (forceExternalCrawl) {
                     existingItem.setSourceOption(SOURCE_EXTERNAL_CRAWL);
                     existingItem.setCrawlStatus(VocabularyCrawlStatus.PENDING_CRAWL);
@@ -401,6 +407,8 @@ public class CustomVocabularyListService {
                     final UUID existingItemId = existingItem.getId();
                     final UUID uid = user.getId();
                     afterCommitCrawlTasks.add(() -> crawlTaskProducer.sendCrawlTask(listId, existingItemId, uid, cleanWord));
+                } else if (updatedExisting) {
+                    existingItem = itemRepository.save(existingItem);
                 }
                 resultItems.add(existingItem);
                 continue;
@@ -415,7 +423,7 @@ public class CustomVocabularyListService {
                         .normalizedWord(normalizedWord)
                         .sourceOption(SOURCE_DB_EXISTING)
                         .crawlStatus(VocabularyCrawlStatus.COMPLETED)
-                        .userNote(request.userNote())
+                        .userNote(resolvedNote)
                         .build();
                 item.setSelectedSenseIds(VocabularyEnrichmentAiService.selectDefaultSenseIds(vocab.getSenses()));
                 item.setSelectedIdiomIds(vocab.getIdioms().stream().map(Idiom::getId).filter(Objects::nonNull).toList());
@@ -432,7 +440,7 @@ public class CustomVocabularyListService {
                         .normalizedWord(normalizedWord)
                         .sourceOption(SOURCE_EXTERNAL_CRAWL)
                         .crawlStatus(VocabularyCrawlStatus.PENDING_CRAWL)
-                        .userNote(request.userNote())
+                        .userNote(resolvedNote)
                         .build();
                 VocabularyListItem savedItem = itemRepository.save(item);
                 existingByWord.put(normalizedWord, savedItem);

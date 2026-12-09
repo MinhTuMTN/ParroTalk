@@ -8,8 +8,11 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -18,11 +21,11 @@ import com.parrotalk.backend.dto.LessonResponse;
 import com.parrotalk.backend.dto.LessonSearchRequest;
 import com.parrotalk.backend.dto.LessonWithProgressDTO;
 import com.parrotalk.backend.dto.PageResponse;
+import com.parrotalk.backend.dto.studynotes.LessonStudyNotesResponse;
 import com.parrotalk.backend.entity.User;
 import com.parrotalk.backend.service.LessonService;
+import com.parrotalk.backend.service.LessonStudyNotesService;
 import com.parrotalk.backend.service.SseService;
-
-import org.springframework.web.bind.annotation.ModelAttribute;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -43,6 +46,9 @@ public class LessonController {
 
     /** SSE Service */
     private final SseService sseService;
+
+    /** Study notes service */
+    private final LessonStudyNotesService lessonStudyNotesService;
 
     /** Temporary fixed limit for featured lessons */
     private static final int FEATURED_LESSONS_LIMIT = 2;
@@ -82,6 +88,29 @@ public class LessonController {
             @PathVariable UUID lessonId,
             @AuthenticationPrincipal User user) {
         return ResponseEntity.ok(lessonService.getAccessibleLessonDetail(lessonId, user));
+    }
+
+    /**
+     * Get AI study notes (overview, vocabulary &amp; sentence structures) for an accessible lesson.
+     * Triggers on-demand async generation on first access when missing or failed.
+     */
+    @GetMapping("/{lessonId}/study-notes")
+    public ResponseEntity<LessonStudyNotesResponse> getLessonStudyNotes(
+            @PathVariable UUID lessonId,
+            @RequestParam(defaultValue = "vi") String lang,
+            @AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(lessonStudyNotesService.getStudyNotesForUser(lessonId, user, lang));
+    }
+
+    /**
+     * Retry failed/missing study notes generation for an accessible lesson.
+     */
+    @PostMapping("/{lessonId}/study-notes/retry")
+    public ResponseEntity<LessonStudyNotesResponse> retryLessonStudyNotes(
+            @PathVariable UUID lessonId,
+            @RequestParam(defaultValue = "vi") String lang,
+            @AuthenticationPrincipal User user) {
+        return ResponseEntity.accepted().body(lessonStudyNotesService.retryFailedForUser(lessonId, user, lang));
     }
 
     /**

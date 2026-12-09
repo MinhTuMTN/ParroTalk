@@ -667,6 +667,19 @@ function CategoriesContent() {
           })
         }
         onConfirm={handleConfirmResetLesson}
+        secondaryActionText="Xem lại tổng hợp"
+        onSecondaryAction={() => {
+          const targetId = resetModal.lessonId;
+          setResetModal({
+            isOpen: false,
+            lessonId: "",
+            lessonTitle: "",
+            isResetting: false,
+          });
+          if (targetId) {
+            router.push(`/practice/${targetId}?tab=takeaways`);
+          }
+        }}
         isLoading={resetModal.isResetting}
         title="Luyện tập lại bài học này?"
         message={`Bạn đã hoàn thành 100% bài học "${resetModal.lessonTitle}". Bạn có muốn bắt đầu lại từ đầu không? Tiến trình ghi nhớ hiện tại sẽ được đặt lại.`}

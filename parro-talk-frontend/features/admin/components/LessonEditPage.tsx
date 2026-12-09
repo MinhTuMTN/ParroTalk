@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Languages, Pause, Play, RotateCcw, Trash2, X, RotateCw } from "lucide-react";
+import { Languages, Pause, Play, RotateCcw, Trash2, X, RotateCw, Sparkles, Eye, EyeOff } from "lucide-react";
 
 import ReactPlayer from "react-player";
 
@@ -14,6 +14,8 @@ import Badge from "@/components/ui/Badge";
 
 import SegmentEditor from "@/features/lesson/components/SegmentEditor";
 import { useLessonDetail } from "@/features/lesson/hooks/useLessonDetail";
+import { useLessonStudyNotes } from "@/features/practice/hooks/useLessonStudyNotes";
+import LessonStudyNotesPanel from "@/features/practice/components/LessonStudyNotesPanel";
 import ConfirmationModal from "@/components/ui/ConfirmationModal";
 import FloatingToast from "@/components/ui/FloatingToast";
 
@@ -59,6 +61,7 @@ export default function LessonEditPage({ id }: { id: string }) {
   const [segmentToast, setSegmentToast] = useState<string | null>(null);
   const [generatingTranslations, setGeneratingTranslations] = useState(false);
   const [generatingSegmentId, setGeneratingSegmentId] = useState<string | null>(null);
+  const [showStudyNotesPreview, setShowStudyNotesPreview] = useState(false);
 
   const trackRef = useRef<HTMLDivElement | null>(null);
   const trackScrollRef = useRef<HTMLDivElement | null>(null);
@@ -81,12 +84,32 @@ export default function LessonEditPage({ id }: { id: string }) {
     removeSegment,
     splitSegment,
     hasSegmentChanges,
-    saveChanges,
+    saveChanges: rawSaveChanges,
     retryLesson,
     deleteLesson,
 
     clearMessages,
   } = useLessonDetail(id);
+
+  const studyNotes = useLessonStudyNotes({
+    lessonId: id,
+    enabled: Boolean(id),
+    isAdmin: true,
+  });
+
+  const saveChanges = async () => {
+    await rawSaveChanges();
+    await studyNotes.refetch();
+  };
+
+  const handleGenerateStudyNotes = async () => {
+    const res = await studyNotes.regenerate();
+    if (res) {
+      setSegmentToast("AI study notes generation started.");
+    } else {
+      setSegmentToast("Failed to start study notes generation.");
+    }
+  };
 
   const safeDuration = form?.duration ?? lesson?.duration ?? 1;
   const effectiveDuration = useMemo(() => {
@@ -554,15 +577,69 @@ export default function LessonEditPage({ id }: { id: string }) {
                   </div>
                 </div>
                 
-                <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+                <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <span className="text-xs font-semibold text-slate-500">Vocabulary</span>
-                      <p className="mt-1 text-sm font-semibold text-slate-400 italic">
-                        Not linked
+                      <span className="text-xs font-semibold text-slate-500">Study Notes (AI)</span>
+                      <p className="mt-1 text-sm font-semibold text-slate-800">
+                        {studyNotes.data?.status === "READY" || studyNotes.data?.status === "STALE"
+                          ? `${studyNotes.data.vocabularies.length} vocab • ${studyNotes.data.structures.length} structures`
+                          : studyNotes.data?.status === "GENERATING"
+                            ? "Generating..."
+                            : studyNotes.data?.status === "FAILED"
+                              ? "Generation failed"
+                              : "Not generated yet"}
                       </p>
+                      {(studyNotes.data?.model || studyNotes.data?.generatedAt) && (
+                        <p className="mt-0.5 text-[11px] text-slate-400 truncate">
+                          {[studyNotes.data?.provider, studyNotes.data?.model].filter(Boolean).join(": ")}
+                        </p>
+                      )}
                     </div>
+                    <Badge
+                      className={
+                        studyNotes.data?.stale || studyNotes.data?.status === "STALE"
+                          ? "bg-amber-100 text-amber-800"
+                          : studyNotes.data?.status === "READY"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : studyNotes.data?.status === "GENERATING"
+                              ? "bg-blue-100 text-blue-700 animate-pulse"
+                              : studyNotes.data?.status === "FAILED"
+                                ? "bg-rose-100 text-rose-700"
+                                : "bg-slate-100 text-slate-700"
+                      }
+                    >
+                      {studyNotes.data?.stale && studyNotes.data?.status === "READY"
+                        ? "STALE"
+                        : studyNotes.data?.status ?? "PENDING"}
+                    </Badge>
                   </div>
+
+                  {(studyNotes.data?.status === "READY" || studyNotes.data?.status === "STALE") && (
+                    <button
+                      type="button"
+                      onClick={() => setShowStudyNotesPreview((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+                    >
+                      {showStudyNotesPreview ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      <span>{showStudyNotesPreview ? "Hide Preview" : "Preview Study Notes"}</span>
+                    </button>
+                  )}
+
+                  {showStudyNotesPreview && studyNotes.data && (
+                    <div className="max-h-96 overflow-y-auto rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                      <LessonStudyNotesPanel
+                        lessonId={id}
+                        lessonTitle={form.title}
+                        data={studyNotes.data}
+                        loading={studyNotes.loading}
+                        error={studyNotes.error}
+                        isPolling={studyNotes.isPolling}
+                        progressiveUnlock={false}
+                        readOnly={true}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {error && (
@@ -581,6 +658,20 @@ export default function LessonEditPage({ id }: { id: string }) {
 
                 <Button className="w-full py-3 text-base" disabled={saving} onClick={saveChanges}>
                   {saving ? "Saving..." : "Save Lesson Info"}
+                </Button>
+
+                <Button
+                  variant="secondary"
+                  className="w-full py-3 text-base"
+                  leftIcon={<Sparkles className="h-4 w-4" />}
+                  disabled={studyNotes.isPolling || studyNotes.loading || hasSegmentChanges}
+                  onClick={() => void handleGenerateStudyNotes()}
+                >
+                  {studyNotes.isPolling
+                    ? "Generating Study Notes..."
+                    : studyNotes.data?.status === "READY" || studyNotes.data?.status === "STALE"
+                      ? "Regenerate Study Notes"
+                      : "Generate Study Notes"}
                 </Button>
 
                 <Button

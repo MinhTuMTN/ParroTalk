@@ -64,6 +64,7 @@ import com.parrotalk.backend.mapper.CategoryMapper;
 import com.parrotalk.backend.mapper.LessonMapper;
 import com.parrotalk.backend.repository.CategoryRepository;
 import com.parrotalk.backend.repository.LessonRepository;
+import com.parrotalk.backend.repository.LessonStudyNoteRepository;
 import com.parrotalk.backend.repository.TranscriptionSegmentRepository;
 import com.parrotalk.backend.repository.SegmentTranslationRepository;
 import com.parrotalk.backend.service.dictation.DictationBlankGenerator;
@@ -98,9 +99,8 @@ public class LessonService {
     private final TranslationService translationService;
     private final DictationBlankGenerator blankGenerator;
     private final SegmentBlanksCodec segmentBlanksCodec;
-
-    /** App setting */
     private final AppSetting appSetting;
+    private final LessonStudyNoteRepository lessonStudyNoteRepository;
 
     /**
      * Create a new lesson
@@ -468,11 +468,13 @@ public class LessonService {
         Map<UUID, TranscriptionSegment> existingById = existingSegments.stream()
                 .collect(Collectors.toMap(TranscriptionSegment::getId, s -> s));
 
+        boolean hadDeletedSegments = false;
         if (deletedSegmentIds != null && !deletedSegmentIds.isEmpty()) {
             List<TranscriptionSegment> toDelete = existingSegments.stream()
                     .filter(segment -> deletedSegmentIds.contains(segment.getId()))
                     .collect(Collectors.toList());
             if (!toDelete.isEmpty()) {
+                hadDeletedSegments = true;
                 segmentTranslationRepository.deleteBySegmentIdInAndTargetLanguage(
                         toDelete.stream().map(TranscriptionSegment::getId).toList(),
                         TranslationLanguage.VIETNAMESE.getCode());
@@ -531,6 +533,9 @@ public class LessonService {
             segmentTranslationRepository.deleteBySegmentIdInAndTargetLanguage(
                     changedTextSegmentIds,
                     TranslationLanguage.VIETNAMESE.getCode());
+        }
+        if (hadDeletedSegments || hasNewSegments.get() || !changedTextSegmentIds.isEmpty()) {
+            lessonStudyNoteRepository.markReadyNotesStaleByLessonId(lessonId);
         }
         if (hasNewSegments.get() || !changedTextSegmentIds.isEmpty()) {
             scheduleTranslationAfterCommit(lessonId);

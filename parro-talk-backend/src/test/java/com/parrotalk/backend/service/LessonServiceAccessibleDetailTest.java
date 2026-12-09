@@ -117,7 +117,8 @@ class LessonServiceAccessibleDetailTest {
                     mock(TranslationService.class),
                     blankGenerator,
                     segmentBlanksCodec,
-                    mock(AppSetting.class));
+                    mock(AppSetting.class),
+                    mock(com.parrotalk.backend.repository.LessonStudyNoteRepository.class));
         }
     }
 

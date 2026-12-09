@@ -22,9 +22,13 @@ import com.parrotalk.backend.dto.TranslationSummaryResponse;
 import com.parrotalk.backend.dto.UpdateLessonInfoRequest;
 import com.parrotalk.backend.dto.UpdateLessonSegmentsRequest;
 import com.parrotalk.backend.dto.UpdateLessonStatusRequest;
+import com.parrotalk.backend.dto.studynotes.LessonStudyNotesResponse;
+import com.parrotalk.backend.entity.User;
 import com.parrotalk.backend.service.LessonService;
+import com.parrotalk.backend.service.LessonStudyNotesService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 /**
  * Lesson Controller (for Admin).
@@ -40,6 +44,9 @@ public class AdminLessonController {
 
     /** Lesson Service */
     private final LessonService lessonService;
+
+    /** Lesson study notes service */
+    private final LessonStudyNotesService lessonStudyNotesService;
 
     /**
      * Get list lessons.
@@ -102,6 +109,28 @@ public class AdminLessonController {
     @GetMapping("/{id}")
     public ResponseEntity<LessonResponse> getLessonDetail(@PathVariable UUID id) {
         return ResponseEntity.ok(lessonService.getAdminLessonDetail(id));
+    }
+
+    /**
+     * Preview AI study notes status and content for an admin-managed lesson.
+     */
+    @GetMapping("/{id}/study-notes")
+    public ResponseEntity<LessonStudyNotesResponse> getStudyNotes(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "vi") String lang) {
+        return ResponseEntity.ok(lessonStudyNotesService.getStudyNotesForAdmin(id, lang));
+    }
+
+    /**
+     * Trigger or force-regenerate AI study notes for an admin-managed lesson.
+     */
+    @PostMapping("/{id}/study-notes/generate")
+    public ResponseEntity<LessonStudyNotesResponse> generateStudyNotes(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "vi") String lang,
+            @AuthenticationPrincipal User user) {
+        UUID adminUserId = user != null ? user.getId() : null;
+        return ResponseEntity.accepted().body(lessonStudyNotesService.requestAdminRegeneration(id, lang, adminUserId));
     }
 
     /**

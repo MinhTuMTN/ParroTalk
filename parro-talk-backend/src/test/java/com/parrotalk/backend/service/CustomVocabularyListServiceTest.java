@@ -338,4 +338,36 @@ class CustomVocabularyListServiceTest {
         assertThat(result.get("generatedCount")).isEqualTo(2);
         verify(questionBatchService).generateMoreForSenseSync(listId, owner.getId(), senseId, 2);
     }
+
+    @Test
+    void addWordsToList_shouldApplyPerWordNotesWhenProvided() {
+        UUID listId = UUID.randomUUID();
+        User owner = User.builder().id(UUID.randomUUID()).email("owner@test.com").fullName("Owner").build();
+        VocabularyList list = VocabularyList.builder().id(listId).owner(owner).title("Lesson List").build();
+
+        when(listRepository.findById(listId)).thenReturn(Optional.of(list));
+        when(itemRepository.findByVocabularyListIdAndNormalizedWordIn(listId, List.of("resilient", "catch up")))
+                .thenReturn(List.of());
+        when(vocabularyRepository.findByNormalizedWordIn(List.of("resilient", "catch up"))).thenReturn(List.of());
+        when(itemRepository.save(any(VocabularyListItem.class))).thenAnswer(inv -> {
+            VocabularyListItem it = inv.getArgument(0);
+            it.setId(UUID.randomUUID());
+            return it;
+        });
+
+        AddVocabularyListItemRequest req = new AddVocabularyListItemRequest(
+                List.of("resilient", "catch up"),
+                null,
+                null,
+                "DB_EXISTING",
+                "Fallback note",
+                Map.of("Resilient", "Kiên cường", "catch up", "Bắt kịp")
+        );
+
+        List<VocabularyListItemDto> dtos = service.addWordsToList(owner, listId, req);
+
+        assertThat(dtos).hasSize(2);
+        assertThat(dtos.get(0).userNote()).isEqualTo("Kiên cường");
+        assertThat(dtos.get(1).userNote()).isEqualTo("Bắt kịp");
+    }
 }

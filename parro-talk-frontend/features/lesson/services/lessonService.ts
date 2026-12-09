@@ -6,6 +6,10 @@ import {
   type SegmentTranslation,
   type TranslationSummary,
 } from "@/features/lesson/types/lesson";
+import type {
+  LatestLessonResultResponse,
+  LessonStudyNotesResponse,
+} from "@/features/practice/types/studyNotes";
 
 export interface Category {
   id: string;
@@ -383,6 +387,37 @@ export const lessonService = {
     return response.data;
   },
 
+  async getLatestLessonResult(lessonId: string, mode?: DictationMode) {
+    const response = await axiosInstance.get<LatestLessonResultResponse>(
+      `/lessons/${lessonId}/latest-result`,
+      {
+        params: mode ? { mode } : undefined,
+      },
+    );
+    return response.data;
+  },
+
+  async getLessonStudyNotes(lessonId: string, lang = "vi") {
+    const response = await axiosInstance.get<LessonStudyNotesResponse>(
+      `/lessons/${lessonId}/study-notes`,
+      {
+        params: { lang },
+      },
+    );
+    return response.data;
+  },
+
+  async retryLessonStudyNotes(lessonId: string, lang = "vi") {
+    const response = await axiosInstance.post<LessonStudyNotesResponse>(
+      `/lessons/${lessonId}/study-notes/retry`,
+      undefined,
+      {
+        params: { lang },
+      },
+    );
+    return response.data;
+  },
+
   async resetProgress(lessonId: string, mode?: DictationMode) {
     await axiosInstance.get(`/lessons/${lessonId}/progress/reset`, {
       params: mode ? { mode } : undefined,
@@ -469,6 +504,27 @@ export const lessonService = {
       `/admin/lessons/${id}`,
     );
     return mapLesson(response.data);
+  },
+
+  async getAdminLessonStudyNotes(id: string, lang = "vi") {
+    const response = await axiosInstance.get<LessonStudyNotesResponse>(
+      `/admin/lessons/${id}/study-notes`,
+      {
+        params: { lang },
+      },
+    );
+    return response.data;
+  },
+
+  async generateAdminLessonStudyNotes(id: string, lang = "vi") {
+    const response = await axiosInstance.post<LessonStudyNotesResponse>(
+      `/admin/lessons/${id}/study-notes/generate`,
+      undefined,
+      {
+        params: { lang },
+      },
+    );
+    return response.data;
   },
 
   async generateAdminTranslations(id: string) {

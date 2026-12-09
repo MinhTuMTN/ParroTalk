@@ -106,6 +106,11 @@ export default function LessonCard({ lesson }: { lesson: Lesson }) {
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
                 onConfirm={handleConfirmReset}
+                secondaryActionText="Xem lại tổng hợp"
+                onSecondaryAction={() => {
+                    setIsModalOpen(false);
+                    router.push(`/practice/${lesson.id}?tab=takeaways`);
+                }}
                 isLoading={isResetting}
                 title="Study Again?"
                 message="You have already completed this lesson. Would you like to start from the beginning? Your current progress will be reset."

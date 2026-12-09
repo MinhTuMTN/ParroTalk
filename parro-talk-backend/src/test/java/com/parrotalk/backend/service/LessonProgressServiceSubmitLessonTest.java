@@ -289,6 +289,44 @@ class LessonProgressServiceSubmitLessonTest {
         verify(libraryCacheService).evictUserProcessingSections(userId);
     }
 
+    @Test
+    void getLatestResult_returnsStruggledSegmentIdsForScoreBelowMax() {
+        UUID historyId = UUID.randomUUID();
+        lesson.setTitle("Habit Loop");
+        UserLessonHistory history = UserLessonHistory.builder()
+                .historyId(historyId)
+                .user(user)
+                .lesson(lesson)
+                .dictationMode(DictationMode.FULL)
+                .overallScore(8)
+                .build();
+        TranscriptionSegment seg1 = segment(seg1Id);
+        TranscriptionSegment seg2 = segment(seg2Id);
+        UserLessonAnswerDetail d1 = UserLessonAnswerDetail.builder()
+                .history(history)
+                .segment(seg1)
+                .score(10)
+                .build();
+        UserLessonAnswerDetail d2 = UserLessonAnswerDetail.builder()
+                .history(history)
+                .segment(seg2)
+                .score(7)
+                .build();
+
+        when(historyRepository.findTopByUserIdAndLessonIdAndDictationModeOrderByCreatedAtDesc(
+                userId, lessonId, DictationMode.FULL))
+                .thenReturn(Optional.of(history));
+        when(answerDetailRepository.findByHistory_HistoryId(historyId)).thenReturn(List.of(d1, d2));
+
+        com.parrotalk.backend.dto.LatestLessonResultResponse result = lessonProgressService.getLatestResult(
+                user, lessonId, DictationMode.FULL);
+
+        assertEquals(lessonId, result.getLessonId());
+        assertEquals("Habit Loop", result.getLessonTitle());
+        assertEquals(8.0, result.getScore());
+        assertEquals(List.of(seg2Id), result.getStruggledSegmentIds());
+    }
+
     private void verifyNoSubmissionWrites() {
         verify(historyRepository, never()).save(any());
         verify(answerDetailRepository, never()).saveAll(anyList());

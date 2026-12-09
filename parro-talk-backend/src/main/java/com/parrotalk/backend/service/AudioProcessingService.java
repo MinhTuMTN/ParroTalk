@@ -16,6 +16,7 @@ import com.parrotalk.backend.dto.dictation.SegmentBlanksPayload;
 import com.parrotalk.backend.entity.Lesson;
 import com.parrotalk.backend.entity.TranscriptionSegment;
 import com.parrotalk.backend.exception.ParroTalkException;
+import com.parrotalk.backend.repository.LessonStudyNoteRepository;
 import com.parrotalk.backend.service.dictation.DictationBlankGenerator;
 import com.parrotalk.backend.util.SegmentBlanksCodec;
 import com.parrotalk.backend.util.SentenceUtil;
@@ -48,6 +49,9 @@ public class AudioProcessingService {
 
     /** JSON codec for blanks payload */
     private final SegmentBlanksCodec segmentBlanksCodec;
+
+    /** Study notes repository for marking replaced transcripts stale */
+    private final LessonStudyNoteRepository lessonStudyNoteRepository;
 
     /**
      * Process audio result from AI
@@ -131,6 +135,8 @@ public class AudioProcessingService {
             segments.get(i).setBlanksJson(segmentBlanksCodec.serialize(payloads.get(i)));
         }
 
-        return segmentService.replaceLessonSegmentsAndMigrateProgress(lesson, segments);
+        int count = segmentService.replaceLessonSegmentsAndMigrateProgress(lesson, segments);
+        lessonStudyNoteRepository.markReadyNotesStaleByLessonId(lesson.getId());
+        return count;
     }
 }
