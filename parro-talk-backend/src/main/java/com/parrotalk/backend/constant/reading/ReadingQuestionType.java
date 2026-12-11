@@ -1,5 +1,10 @@
 package com.parrotalk.backend.constant.reading;
 
+/**
+ * Supported IELTS Reading question types.
+ *
+ * @author MinhTuMTN
+ */
 public enum ReadingQuestionType {
     TRUE_FALSE_NOT_GIVEN,
     YES_NO_NOT_GIVEN,

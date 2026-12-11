@@ -2,6 +2,7 @@ import axiosInstance from "@/lib/axios";
 import type {
   PageResponse,
   ReadingAnswerSpecDto,
+  ReadingCategoryCountDto,
   ReadingContextualLookupRequestDto,
   ReadingContextualLookupResponseDto,
   ReadingPracticeMode,
@@ -63,6 +64,8 @@ export const readingService = {
     testType?: ReadingTestType;
     passageCount?: number;
     questionType?: string;
+    category?: string;
+    cefrLevel?: string;
     search?: string;
     page?: number;
     size?: number;
@@ -72,6 +75,14 @@ export const readingService = {
       { params }
     );
     return res.data.result;
+  },
+
+  async listPublicCategories(testType?: ReadingTestType): Promise<ReadingCategoryCountDto[]> {
+    const res = await axiosInstance.get<ApiResponse<ReadingCategoryCountDto[]>>(
+      "/reading/categories",
+      { params: testType ? { testType } : undefined }
+    );
+    return res.data.result ?? [];
   },
 
   async listMyTests(page = 0, size = 20): Promise<PageResponse<ReadingTestSummaryDto>> {

@@ -1,30 +1,27 @@
 package com.parrotalk.backend.config;
 
-import com.parrotalk.backend.security.JwtAuthenticationEntryPoint;
-import com.parrotalk.backend.security.JwtAuthenticationFilter;
-import jakarta.servlet.DispatcherType;
-import lombok.RequiredArgsConstructor;
 import java.util.Arrays;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.core.annotation.Order;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-
-import org.springframework.security.config.Customizer;
-
 import com.parrotalk.backend.security.CustomOAuth2UserService;
+import com.parrotalk.backend.security.JwtAuthenticationEntryPoint;
+import com.parrotalk.backend.security.JwtAuthenticationFilter;
 import com.parrotalk.backend.security.OAuth2AuthenticationFailureHandler;
 import com.parrotalk.backend.security.OAuth2AuthenticationSuccessHandler;
+import jakarta.servlet.DispatcherType;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Security config.
@@ -117,12 +114,6 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers("/api/auth/me").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/writing/tts").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/reading/sessions/active", "/api/reading/tests/*/verification").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/reading/tests", "/api/reading/tests/*").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/reading/sessions", "/api/reading/sessions/*/submit").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/reading/sessions/*").permitAll()
-                        .requestMatchers(HttpMethod.PATCH, "/api/reading/sessions/*").permitAll()
                         .requestMatchers(trimmedPublicEndpoints).permitAll()
                         .anyRequest().authenticated())
                 // Disable session management due to JWT authentication

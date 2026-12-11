@@ -116,6 +116,10 @@ app:
   vocab-crawler:
     base-url: ${VOCAB_CRAWLER_URL:http://127.0.0.1:8002}
     timeout-seconds: ${VOCAB_CRAWLER_TIMEOUT_SECONDS:15}
+  reading:
+    upload-limit:
+      standard: ${READING_DAILY_UPLOAD_LIMIT:1}
+      pro: ${READING_PRO_DAILY_UPLOAD_LIMIT:30}
 
 application:
   auth:

@@ -25,4 +25,15 @@ public class RateLimitExceededException extends ParroTalkException {
         super(message, ErrorCode.RATE_LIMIT_EXCEEDED.name(), HttpStatus.TOO_MANY_REQUESTS);
         this.retryAfterSeconds = retryAfterSeconds;
     }
+
+    /**
+     * Creates a new {@link RateLimitExceededException} from an {@link ErrorCode}.
+     *
+     * @param retryAfterSeconds retry delay in seconds
+     * @param errorCode         structured error code
+     */
+    public RateLimitExceededException(long retryAfterSeconds, ErrorCode errorCode) {
+        super(errorCode.getMessage(), errorCode.name(), errorCode.getHttpStatus());
+        this.retryAfterSeconds = retryAfterSeconds;
+    }
 }

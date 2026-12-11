@@ -60,6 +60,7 @@ public enum ErrorCode {
     READING_AI_PARSE_FAILED(2305, "Unable to parse the reading test structure right now. Please try again.", HttpStatus.BAD_GATEWAY),
     READING_FORBIDDEN(2306, "You do not have permission to access this reading resource.", HttpStatus.FORBIDDEN),
     READING_SESSION_ALREADY_SUBMITTED(2307, "This reading session has already been submitted.", HttpStatus.BAD_REQUEST),
+    READING_UPLOAD_LIMIT_EXCEEDED(2308, "Daily reading test upload limit reached. Please try again later or upgrade to Pro.", HttpStatus.TOO_MANY_REQUESTS),
 
     INTERNAL_SERVER_ERROR(1500, "Internal server error.", HttpStatus.INTERNAL_SERVER_ERROR);
 

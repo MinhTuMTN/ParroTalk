@@ -30,4 +30,13 @@ public final class CacheNames {
 
     /** Cache for Cloudflare query embeddings in semantic lesson search **/
     public static final String SEMANTIC_QUERY_EMBEDDING_CACHE = "semanticQueryEmbeddingCache";
+
+    /** Cache for public IELTS Reading test listings **/
+    public static final String READING_PUBLIC_TESTS_CACHE = "readingPublicTestsCache";
+
+    /** Cache for user-owned IELTS Reading test listings **/
+    public static final String READING_MY_TESTS_CACHE = "readingMyTestsCache";
+
+    /** Cache for public IELTS Reading category counts **/
+    public static final String READING_CATEGORIES_CACHE = "readingCategoriesCache";
 }

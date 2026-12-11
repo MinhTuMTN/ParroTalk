@@ -159,10 +159,15 @@ export interface ReadingTestSummaryDto {
   totalQuestions: number;
   recommendedTimeMinutes: number;
   answerSource: ReadingAnswerSource;
-  systemSeed: boolean;
-  owner: boolean;
   questionTypeTags: string[];
+  category?: string | null;
+  cefrLevel?: string | null;
   createdAt: string;
+}
+
+export interface ReadingCategoryCountDto {
+  category: string;
+  testCount: number;
 }
 
 export interface ReadingTestDetailDto {
@@ -178,11 +183,12 @@ export interface ReadingTestDetailDto {
   totalQuestions: number;
   recommendedTimeMinutes: number;
   answerSource: ReadingAnswerSource;
-  systemSeed: boolean;
   owner: boolean;
   passages: ReadingPassageDto[];
   questionGroups: ReadingQuestionGroupDto[];
   answerKey?: ReadingAnswerSpecDto[] | null;
+  category?: string | null;
+  cefrLevel?: string | null;
   createdAt: string;
 }
 

@@ -27,6 +27,11 @@ import org.hibernate.annotations.SQLRestriction;
 
 import java.util.UUID;
 
+/**
+ * Persistent entity representing an IELTS Reading test with passages, question groups, and answer keys.
+ *
+ * @author MinhTuMTN
+ */
 @Entity
 @Table(name = "reading_tests", indexes = {
         @Index(name = "idx_reading_tests_visibility_created", columnList = "visibility, status, created_at"),
@@ -41,76 +46,86 @@ import java.util.UUID;
 @SQLRestriction("is_deleted = false")
 public class ReadingTest extends BaseEntity {
 
+    /** Unique test identifier */
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    /** User who uploaded or created the test, or null for system-seeded tests */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id")
     private User owner;
 
+    /** Display title of the reading test */
     @Column(name = "title", nullable = false, length = 300)
     private String title;
 
+    /** Optional description or summary of the test */
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
+    /** IELTS Reading module type (Academic or General Training) */
     @Enumerated(EnumType.STRING)
     @Column(name = "test_type", nullable = false, length = 32)
     @Builder.Default
     private ReadingTestType testType = ReadingTestType.ACADEMIC;
 
+    /** Visibility scope of the test (PUBLIC or PRIVATE) */
     @Enumerated(EnumType.STRING)
     @Column(name = "visibility", nullable = false, length = 16)
     @Builder.Default
     private ReadingTestVisibility visibility = ReadingTestVisibility.PRIVATE;
 
+    /** Readiness status of the test */
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)
     @Builder.Default
     private ReadingTestStatus status = ReadingTestStatus.READY;
 
+    /** Origin source type of the test content */
     @Enumerated(EnumType.STRING)
     @Column(name = "source_type", nullable = false, length = 32)
     @Builder.Default
     private ReadingSourceType sourceType = ReadingSourceType.TEXT_PASTE;
 
+    /** Original uploaded file name, if applicable */
     @Column(name = "source_file_name", length = 255)
     private String sourceFileName;
 
+    /** Number of passages included in the test */
     @Column(name = "passage_count", nullable = false)
     @Builder.Default
     private int passageCount = 1;
 
+    /** Total number of questions across all passages */
     @Column(name = "total_questions", nullable = false)
     @Builder.Default
     private int totalQuestions = 0;
 
+    /** Recommended completion time in minutes */
     @Column(name = "recommended_time_minutes", nullable = false)
     @Builder.Default
     private int recommendedTimeMinutes = 60;
 
+    /** Provenance of the test's answer key */
     @Enumerated(EnumType.STRING)
     @Column(name = "answer_source", nullable = false, length = 32)
     @Builder.Default
     private ReadingAnswerSource answerSource = ReadingAnswerSource.MISSING;
 
-    @Column(name = "system_seed", nullable = false)
-    @Builder.Default
-    private boolean systemSeed = false;
-
-    @Column(name = "seed_slug", unique = true, length = 120)
-    private String seedSlug;
-
+    /** JSON array of reading passages */
     @Column(name = "passages_json", nullable = false, columnDefinition = "TEXT")
     private String passagesJson;
 
+    /** JSON array of question groups */
     @Column(name = "question_groups_json", nullable = false, columnDefinition = "TEXT")
     private String questionGroupsJson;
 
+    /** JSON map or list of answer specifications */
     @Column(name = "answer_key_json", columnDefinition = "TEXT")
     private String answerKeyJson;
 
+    /** Comma-separated question type tags for filtering */
     @Column(name = "question_type_tags", length = 500)
     private String questionTypeTags;
 }

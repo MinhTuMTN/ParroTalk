@@ -32,21 +32,17 @@ import lombok.extern.slf4j.Slf4j;
 @Configuration
 public class CacheConfig implements CachingConfigurer {
 
-    private static final Map<String, Duration> CACHE_TTLS = Map.of(
-            CacheNames.LESSON_SEARCH_CACHE,
-            Duration.ofMinutes(5),
-            CacheNames.LESSON_DETAIL_CACHE,
-            Duration.ofHours(1),
-            CacheNames.FEATURED_LESSONS_CACHE,
-            Duration.ofMinutes(30),
-            CacheNames.USER_CACHE,
-            Duration.ofHours(2),
-            CacheNames.ADMIN_USER_DETAIL_CACHE,
-            Duration.ofMinutes(15),
-            CacheNames.LIBRARY_SECTIONS_CACHE,
-            Duration.ofMinutes(5),
-            CacheNames.SEMANTIC_QUERY_EMBEDDING_CACHE,
-            Duration.ofMinutes(5));
+    private static final Map<String, Duration> CACHE_TTLS = Map.ofEntries(
+            Map.entry(CacheNames.LESSON_SEARCH_CACHE, Duration.ofMinutes(5)),
+            Map.entry(CacheNames.LESSON_DETAIL_CACHE, Duration.ofHours(1)),
+            Map.entry(CacheNames.FEATURED_LESSONS_CACHE, Duration.ofMinutes(30)),
+            Map.entry(CacheNames.USER_CACHE, Duration.ofHours(2)),
+            Map.entry(CacheNames.ADMIN_USER_DETAIL_CACHE, Duration.ofMinutes(15)),
+            Map.entry(CacheNames.LIBRARY_SECTIONS_CACHE, Duration.ofMinutes(5)),
+            Map.entry(CacheNames.SEMANTIC_QUERY_EMBEDDING_CACHE, Duration.ofMinutes(5)),
+            Map.entry(CacheNames.READING_PUBLIC_TESTS_CACHE, Duration.ofMinutes(15)),
+            Map.entry(CacheNames.READING_MY_TESTS_CACHE, Duration.ofMinutes(15)),
+            Map.entry(CacheNames.READING_CATEGORIES_CACHE, Duration.ofMinutes(15)));
 
     @Bean
     public ObjectMapper objectMapper() {

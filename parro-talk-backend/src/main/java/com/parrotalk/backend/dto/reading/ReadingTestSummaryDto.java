@@ -15,28 +15,56 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Summary card representation of an IELTS Reading test for hub listings.
+ *
+ * @author MinhTuMTN
+ */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class ReadingTestSummaryDto {
+    /** Reading test ID */
     private UUID id;
-    private String title;
-    private String description;
-    private ReadingTestType testType;
-    private ReadingTestVisibility visibility;
-    private ReadingTestStatus status;
-    private ReadingSourceType sourceType;
-    private String sourceFileName;
-    private int passageCount;
-    private int totalQuestions;
-    private int recommendedTimeMinutes;
-    private ReadingAnswerSource answerSource;
-    private boolean systemSeed;
-    private boolean owner;
 
+    /** Test title */
+    private String title;
+
+    /** Optional test description */
+    private String description;
+
+    /** IELTS Reading module type */
+    private ReadingTestType testType;
+
+    /** Visibility scope */
+    private ReadingTestVisibility visibility;
+
+    /** Readiness status */
+    private ReadingTestStatus status;
+
+    /** Origin source type */
+    private ReadingSourceType sourceType;
+
+    /** Original uploaded file name, if any */
+    private String sourceFileName;
+
+    /** Number of passages */
+    private int passageCount;
+
+    /** Total number of questions */
+    private int totalQuestions;
+
+    /** Recommended completion time in minutes */
+    private int recommendedTimeMinutes;
+
+    /** Provenance of the answer key */
+    private ReadingAnswerSource answerSource;
+
+    /** Question type tags present in the test */
     @Builder.Default
     private List<String> questionTypeTags = new ArrayList<>();
 
+    /** Creation timestamp */
     private LocalDateTime createdAt;
 }

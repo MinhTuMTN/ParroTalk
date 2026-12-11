@@ -1,5 +1,10 @@
 package com.parrotalk.backend.constant.reading;
 
+/**
+ * Origin source type of an IELTS Reading test.
+ *
+ * @author MinhTuMTN
+ */
 public enum ReadingSourceType {
     SYSTEM_SEED,
     PDF_UPLOAD,
