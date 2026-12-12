@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 from pathlib import Path
@@ -9,8 +10,9 @@ from typing import Any
 
 import yaml
 
-ROOT = Path(os.getenv("REPO_ROOT", Path(__file__).resolve().parent.parent.parent))
-MANIFEST = Path(os.getenv("JOBS_MANIFEST", ROOT / "ops-console" / "jobs.yaml"))
+BATCH_DIR = Path(os.getenv("BATCH_DIR", Path(__file__).resolve().parent.parent))
+ROOT = Path(os.getenv("REPO_ROOT", BATCH_DIR.parent))
+MANIFEST = Path(os.getenv("JOBS_MANIFEST", BATCH_DIR / "jobs.yaml"))
 
 
 class ArgError(ValueError):
@@ -18,8 +20,8 @@ class ArgError(ValueError):
 
 
 def load_jobs() -> dict[str, dict[str, Any]]:
-    data = yaml.safe_load(MANIFEST.read_text(encoding="utf-8"))
-    return {j["id"]: j for j in data["jobs"]}
+    data = yaml.safe_load(MANIFEST.read_text(encoding="utf-8")) or {}
+    return {j["id"]: j for j in data.get("jobs", [])}
 
 
 def strip_secrets(job: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
@@ -48,9 +50,16 @@ def _coerce(arg: dict[str, Any], raw: Any) -> Any:
         return None
     try:
         if kind == "int":
+            if isinstance(raw, bool):
+                raise ArgError(f"{arg['name']}: invalid int")
             return int(raw)
         if kind == "float":
-            return float(raw)
+            if isinstance(raw, bool):
+                raise ArgError(f"{arg['name']}: invalid float")
+            val_f = float(raw)
+            if not math.isfinite(val_f):
+                raise ArgError(f"{arg['name']}: invalid float")
+            return val_f
         if kind == "bool":
             if isinstance(raw, str):
                 return raw.lower() in ("1", "true", "yes", "on")
@@ -87,7 +96,7 @@ def build_command(job: dict[str, Any], values: dict[str, Any]) -> tuple[list[str
         if val is None and arg["kind"] != "bool":
             fb = arg.get("fallback_env")
             if fb and os.getenv(fb):
-                val = os.environ[fb]
+                val = _coerce(arg, os.environ[fb])
             else:
                 continue
         secret = arg["kind"] == "secret"

@@ -1,6 +1,12 @@
+from pathlib import Path
+import sys
 import unittest
 
-from scripts.backfill_edge_tts import (
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from backfill_edge_tts import (  # noqa: E402
     PronunciationTarget,
     build_unique_synthesis_items,
     prepare_targets,

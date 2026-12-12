@@ -32,8 +32,8 @@ logging.basicConfig(level=logging.INFO)
 USER = os.getenv("OPS_USER", "admin")
 PASSWORD = os.getenv("OPS_PASSWORD", "")
 DEFAULT_TZ = os.getenv("TZ", "Asia/Ho_Chi_Minh")
-MAX_CONCURRENT = int(os.getenv("MAX_CONCURRENT_RUNS", "2"))
-RETENTION_DAYS = int(os.getenv("LOG_RETENTION_DAYS", "30"))
+MAX_CONCURRENT = max(1, int(os.getenv("MAX_CONCURRENT_RUNS", "2")))
+RETENTION_DAYS = max(1, int(os.getenv("LOG_RETENTION_DAYS", "30")))
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
 JOBS = load_jobs()
@@ -79,7 +79,7 @@ def _sync_schedule(s: dict[str, Any]) -> None:
 
 def _schedule_out(s: dict[str, Any]) -> dict[str, Any]:
     job = scheduler.get_job(f"s{s['id']}")
-    last = db.one("SELECT id,status,started_at,finished_at FROM runs WHERE schedule_id=? ORDER BY id DESC LIMIT 1",
+    last = db.one("SELECT id,status,created_at,started_at,finished_at FROM runs WHERE schedule_id=? ORDER BY id DESC LIMIT 1",
                   (s["id"],))
     return {**s, "enabled": bool(s["enabled"]), "args": json.loads(s["args"]),
             "next_run": job.next_run_time.timestamp() if job and job.next_run_time else None, "last_run": last}
@@ -88,7 +88,7 @@ def _schedule_out(s: dict[str, Any]) -> dict[str, Any]:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global runner
-    if not PASSWORD:
+    if not PASSWORD.strip():
         raise RuntimeError("OPS_PASSWORD must be set")
     db.init()
     db.execute("UPDATE runs SET status='failed', finished_at=? WHERE status IN ('queued','running')", (db.now(),))
@@ -104,6 +104,7 @@ async def lifespan(_: FastAPI):
     yield
     await runner.shutdown()
     scheduler.shutdown(wait=False)
+    db.close()
 
 
 app = FastAPI(title="ParroTalk Ops", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -220,9 +221,15 @@ async def stream_log(run_id: int, request: Request):
     _run(run_id)
     path = db.log_path(run_id)
 
+    try:
+        start_pos = max(0, int(request.headers.get("last-event-id", "0") or 0))
+    except ValueError:
+        start_pos = 0
+
     async def gen():
-        pos = 0
+        pos = start_pos
         buf = b""
+        idle_ticks = 0
         while True:
             if await request.is_disconnected():
                 return
@@ -233,20 +240,26 @@ async def stream_log(run_id: int, request: Request):
                 if chunk:
                     pos += len(chunk)
                     buf += chunk
+                    idle_ticks = 0
                     *lines, buf = buf.split(b"\n")
                     if lines:
                         text = "\n".join(l.decode("utf-8", "replace").rstrip("\r") for l in lines)
-                        yield f"data: {json.dumps(text)}\n\n"
+                        emitted_pos = pos - len(buf)
+                        yield f"id: {emitted_pos}\ndata: {json.dumps(text)}\n\n"
                     continue
             r = db.one("SELECT status FROM runs WHERE id=?", (run_id,))
             if not r or r["status"] not in ("queued", "running"):
                 if path.exists() and path.stat().st_size > pos:
                     continue
                 if buf:
-                    yield f"data: {json.dumps(buf.decode('utf-8', 'replace'))}\n\n"
+                    text = buf.decode("utf-8", "replace").rstrip("\r")
+                    yield f"id: {pos}\ndata: {json.dumps(text)}\n\n"
                 yield f"event: end\ndata: {json.dumps(r['status'] if r else 'unknown')}\n\n"
                 return
-            yield ": keepalive\n\n"
+            idle_ticks += 1
+            if idle_ticks >= 30:
+                idle_ticks = 0
+                yield ": keepalive\n\n"
             await asyncio.sleep(0.5)
 
     return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache",
@@ -267,9 +280,19 @@ def _validate_schedule(body: dict[str, Any]) -> dict[str, Any]:
     policy = body.get("policy", "skip")
     if policy not in ("skip", "allow"):
         raise HTTPException(422, "policy must be skip|allow")
+    raw_retries = body.get("retries", 0)
+    if raw_retries in (None, ""):
+        retries = 0
+    elif isinstance(raw_retries, bool):
+        raise HTTPException(422, "retries must be an integer")
+    else:
+        try:
+            retries = max(0, min(int(raw_retries), 10))
+        except (TypeError, ValueError) as e:
+            raise HTTPException(422, "retries must be an integer") from e
     return {"job_id": job["id"], "cron": cron, "timezone": tz, "args": json.dumps(args),
             "enabled": 1 if body.get("enabled", True) else 0, "policy": policy,
-            "retries": max(0, min(int(body.get("retries", 0)), 10))}
+            "retries": retries}
 
 
 @app.get("/api/schedules")
@@ -319,7 +342,10 @@ async def toggle_schedule(sid: int):
     s = db.one("SELECT * FROM schedules WHERE id=?", (sid,))
     if not s:
         raise HTTPException(404, "schedule not found")
-    db.execute("UPDATE schedules SET enabled=? WHERE id=?", (0 if s["enabled"] else 1, sid))
+    new_enabled = 0 if s["enabled"] else 1
+    if new_enabled:
+        _trigger(s["cron"], s["timezone"])
+    db.execute("UPDATE schedules SET enabled=? WHERE id=?", (new_enabled, sid))
     s = db.one("SELECT * FROM schedules WHERE id=?", (sid,))
     _sync_schedule(s)  # type: ignore[arg-type]
     return _schedule_out(s)  # type: ignore[arg-type]
@@ -330,7 +356,10 @@ async def run_schedule_now(sid: int):
     s = db.one("SELECT * FROM schedules WHERE id=?", (sid,))
     if not s:
         raise HTTPException(404, "schedule not found")
-    rid = runner.start(_job(s["job_id"]), json.loads(s["args"]), "manual", sid, 1, 0)
+    try:
+        rid = runner.start(_job(s["job_id"]), json.loads(s["args"]), "manual", sid, 1, 0)
+    except ArgError as e:
+        raise HTTPException(422, str(e)) from e
     return {"run_id": rid}
 
 

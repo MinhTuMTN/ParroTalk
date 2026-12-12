@@ -1,8 +1,10 @@
 # Build context is the repo root; only send what the image needs.
 *
-!scripts/
 !parro-talk-audio-service/app/
-!ops-console/
-ops-console/.env
+!parro-talk-batch/
+**/.env
+**/.env.*
+!parro-talk-batch/.env.example
+parro-talk-batch/scripts/.*
 **/__pycache__
 **/.pytest_cache

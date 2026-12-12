@@ -15,10 +15,19 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * Unit tests for {@link ReadingAnswerGrader} and {@link ReadingBandCalculator}.
+ *
+ * @author MinhTuMTN
+ */
 class ReadingAnswerGraderTest {
 
+    /** Grader instance under test */
     private final ReadingAnswerGrader grader = new ReadingAnswerGrader();
 
+    /**
+     * Verifies case-insensitive matching, optional parenthetical words, slash alternatives, and UK/US spelling.
+     */
     @Test
     void gradesCaseInsensitiveParenthesesSlashesAndUkUsEquivalence() {
         ReadingQuestionGroupDto completionGroup = ReadingQuestionGroupDto.builder()
@@ -59,6 +68,9 @@ class ReadingAnswerGraderTest {
         assertThat(result.getAccuracyPercent()).isEqualTo(100.0);
     }
 
+    /**
+     * Verifies word-limit enforcement and TRUE/FALSE/NOT GIVEN shorthand normalization.
+     */
     @Test
     void enforcesWordLimitAndHandlesTfngYnngShorthands() {
         ReadingQuestionGroupDto tfng = ReadingQuestionGroupDto.builder()
@@ -114,6 +126,9 @@ class ReadingAnswerGraderTest {
         assertThat(result.getQuestionResults().get(4).isCorrect()).isTrue();
     }
 
+    /**
+     * Verifies order-independent multi-select grading, duplicate prevention, and partial credit.
+     */
     @Test
     void gradesMultipleChoiceMultipleOrderIndependentlyWithPartialCredit() {
         ReadingQuestionGroupDto multi = ReadingQuestionGroupDto.builder()
@@ -165,6 +180,9 @@ class ReadingAnswerGraderTest {
         assertThat(partialSingleSlot.getQuestionResults().get(1).isSkipped()).isTrue();
     }
 
+    /**
+     * Verifies matching of prefixed option keys (e.g., {@code iv. ...}, {@code B. ...}, {@code C) ...}).
+     */
     @Test
     void matchesPrefixedOptionKeysAcrossMatchingHeadingsFeaturesAndMcq() {
         ReadingQuestionGroupDto headings = ReadingQuestionGroupDto.builder()
@@ -199,6 +217,9 @@ class ReadingAnswerGraderTest {
         assertThat(res.getCorrectCount()).isEqualTo(3);
     }
 
+    /**
+     * Verifies official Academic, General Training, and proportionally scaled band calculations.
+     */
     @Test
     void calculatesOfficialAcademicGeneralAndScaledBands() {
         assertThat(ReadingBandCalculator.calculate(40, 40, ReadingTestType.ACADEMIC).getBand()).isEqualTo(9.0);

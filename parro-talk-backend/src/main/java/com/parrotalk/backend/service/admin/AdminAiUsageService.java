@@ -210,7 +210,7 @@ public class AdminAiUsageService {
             return null;
         }
         String s = search.trim().toLowerCase(Locale.ROOT)
-                .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+                .replace("!", "!!").replace("%", "!%").replace("_", "!_");
         return "%" + s + "%";
     }
 

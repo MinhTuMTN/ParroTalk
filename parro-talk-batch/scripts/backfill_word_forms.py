@@ -50,8 +50,10 @@ def connect_db():
     try:
         from dotenv import load_dotenv
 
-        root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        batch_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        root_dir = os.getenv("REPO_ROOT") or os.path.dirname(batch_dir)
         for env_path in (
+            os.path.join(batch_dir, ".env"),
             os.path.join(root_dir, "parro-talk-audio-service", ".env"),
             os.path.join(root_dir, ".env"),
         ):

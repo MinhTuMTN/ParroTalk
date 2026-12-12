@@ -51,8 +51,18 @@ def init() -> None:
     _conn = sqlite3.connect(DATA_DIR / "ops.db", check_same_thread=False)
     _conn.row_factory = sqlite3.Row
     _conn.execute("PRAGMA journal_mode=WAL")
+    _conn.execute("PRAGMA synchronous=NORMAL")
+    _conn.execute("PRAGMA busy_timeout=5000")
     _conn.executescript(SCHEMA)
     _conn.commit()
+
+
+def close() -> None:
+    global _conn
+    with _lock:
+        if _conn is not None:
+            _conn.close()
+            _conn = None
 
 
 def query(sql: str, params: tuple | list = ()) -> list[dict[str, Any]]:

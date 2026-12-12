@@ -164,7 +164,6 @@ export function ReadingTestEditorModal({
     try {
       const updated = await readingService.updateTest(detail.id, {
         title: title.trim() || detail.title,
-        description: detail.description,
         testType,
         passages,
         questionGroups: groups,

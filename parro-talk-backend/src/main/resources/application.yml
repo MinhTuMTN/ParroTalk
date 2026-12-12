@@ -1,16 +1,30 @@
+# ==============================================================================
+# Server
+# ==============================================================================
 server:
   port: 8080
   compression:
     enabled: true
     mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json,application/xml
     min-response-size: 2048
-  error:
-    include-stacktrace: never
-    include-message: never
 
+# ==============================================================================
+# Spring Core & Infrastructure
+# ==============================================================================
 spring:
   application:
     name: parro-talk-backend
+
+  web:
+    error:
+      include-stacktrace: never
+      include-message: never
+
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
   datasource:
     url: ${DB_URL:jdbc:postgresql://100.114.196.98:5432/parrotalk}
     username: ${DB_USERNAME:admin}
@@ -23,11 +37,13 @@ spring:
       max-lifetime: 1800000
       data-source-properties:
         reWriteBatchedInserts: true
+
   flyway:
     # enabled: ${FLYWAY_ENABLED:true}
     enabled: false
     baseline-on-migrate: true
     baseline-version: "20260912.01"
+
   jpa:
     open-in-view: false
     hibernate:
@@ -42,10 +58,16 @@ spring:
         jdbc:
           batch_size: 50
 
-  servlet:
-    multipart:
-      max-file-size: 50MB
-      max-request-size: 50MB
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 60000
+      repositories:
+        enabled: false
+
+  cache:
+    type: redis
 
   rabbitmq:
     host: ${RABBITMQ_HOST:100.114.196.98}
@@ -56,31 +78,6 @@ spring:
       simple:
         concurrency: 3
         max-concurrency: 10
-
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      timeout: 60000
-      repositories:
-        enabled: false
-    cache:
-      type: redis
-      redis:
-        time-to-live: 3600000 # 1 hour default cache TTL
-        cache-null-values: false
-
-  mail:
-    host: ${MAIL_HOST:localhost}
-    port: ${MAIL_PORT:1025}
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
-    properties:
-      mail:
-        smtp:
-          auth: ${MAIL_SMTP_AUTH:false}
-          starttls:
-            enable: ${MAIL_STARTTLS_ENABLE:false}
 
   security:
     oauth2:
@@ -94,15 +91,21 @@ spring:
               - email
               - profile
 
+# ==============================================================================
+# General Settings (AppSetting)
+# ==============================================================================
+settings:
+  default-audio-thumbnail: https://res.cloudinary.com/dgrjyts1r/image/upload/v1778946072/default-audio-thumbnail.png
+
+# ==============================================================================
+# App Features & External Services
+# ==============================================================================
 app:
-  upload:
-    dir: uploads
-  python-service:
-    url: ${PYTHON_SERVICE_URL:http://localhost:8000/upload}
   cloudinary:
     cloud_name: ${CLOUDINARY_CLOUD_NAME:your_cloud_name}
     api_key: ${CLOUDINARY_API_KEY:your_api_key}
     api_secret: ${CLOUDINARY_API_SECRET:your_api_secret}
+
   tts:
     cache-dir: ${TTS_CACHE_DIR:uploads/tts}
     python-command: ${TTS_PYTHON_CMD:python}
@@ -113,17 +116,23 @@ app:
       enabled: ${TTS_PREWARM_ENABLED:true}
       max-clips: ${TTS_PREWARM_MAX_CLIPS:40}
       mode: ${TTS_PREWARM_MODE:rabbitmq}
+
   vocab-crawler:
     base-url: ${VOCAB_CRAWLER_URL:http://127.0.0.1:8002}
     timeout-seconds: ${VOCAB_CRAWLER_TIMEOUT_SECONDS:15}
+
   reading:
     upload-limit:
       standard: ${READING_DAILY_UPLOAD_LIMIT:1}
       pro: ${READING_PRO_DAILY_UPLOAD_LIMIT:30}
 
+# ==============================================================================
+# Application Auth, Security & AI
+# ==============================================================================
 application:
   auth:
     registration-enabled: ${AUTH_REGISTRATION_ENABLED:false}
+
   frontend:
     base-url: ${FRONTEND_BASE_URL:http://localhost:3000}
     allowed-origins:
@@ -132,16 +141,7 @@ application:
       - http://127.0.0.1:3000
       - https://parrotalk.fun
       - http://192.168.1.107:3000
-  email-verification:
-    token-expiration-minutes: ${EMAIL_VERIFICATION_TOKEN_EXPIRATION_MINUTES:30}
-    resend-cooldown-seconds: ${EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS:60}
-    metadata-retention-minutes: ${EMAIL_VERIFICATION_METADATA_RETENTION_MINUTES:1440}
-  password-reset:
-    token-expiration-minutes: ${PASSWORD_RESET_TOKEN_EXPIRATION_MINUTES:30}
-    max-requests-per-hour: ${PASSWORD_RESET_MAX_REQUESTS_PER_HOUR:5}
-  mail:
-    app-name: ${APP_MAIL_NAME:ParroTalk}
-    support-email: ${APP_SUPPORT_EMAIL:}
+
   security:
     public-endpoints: /api/auth/**, /api/lessons/featured, /api/lessons/sse/**, /api/vocabulary/topics/**, /api/vocabulary, /api/library/**
     jwt:
@@ -149,12 +149,16 @@ application:
       expiration: 86400000 # 1 day
       refresh-token:
         expiration: 604800000 # 7 days
-  settings:
-    default-audio-thumbnail: https://res.cloudinary.com/dgrjyts1r/image/upload/v1778946072/default-audio-thumbnail.png
-  ai-usage:
-    retention-days: ${AI_USAGE_RETENTION_DAYS:30}
-    flush-interval-ms: ${AI_USAGE_FLUSH_INTERVAL_MS:5000}
-    queue-capacity: ${AI_USAGE_QUEUE_CAPACITY:10000}
+
+  email-verification:
+    token-expiration-minutes: ${EMAIL_VERIFICATION_TOKEN_EXPIRATION_MINUTES:30}
+    resend-cooldown-seconds: ${EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS:60}
+    metadata-retention-minutes: ${EMAIL_VERIFICATION_METADATA_RETENTION_MINUTES:1440}
+
+  password-reset:
+    token-expiration-minutes: ${PASSWORD_RESET_TOKEN_EXPIRATION_MINUTES:30}
+    max-requests-per-hour: ${PASSWORD_RESET_MAX_REQUESTS_PER_HOUR:5}
+
   ai:
     default-provider: ${AI_DEFAULT_PROVIDER:gemini-vocab}
     timeout-seconds: ${AI_TIMEOUT_SECONDS:30}
@@ -183,6 +187,12 @@ application:
         model:
           - openai/gpt-oss-120b
           - qwen/qwen3.8-27b
+
+  ai-usage:
+    retention-days: ${AI_USAGE_RETENTION_DAYS:30}
+    flush-interval-ms: ${AI_USAGE_FLUSH_INTERVAL_MS:5000}
+    queue-capacity: ${AI_USAGE_QUEUE_CAPACITY:10000}
+
   vocab-lookup:
     provider-order: ${VOCAB_LOOKUP_PROVIDER_ORDER:gemini-vocab,gemini,groq}
     rate-limit:
@@ -192,6 +202,7 @@ application:
       min-interval-ms: ${VOCAB_LOOKUP_GROQ_MIN_INTERVAL_MS:3000}
       max-rpm: ${VOCAB_LOOKUP_GROQ_MAX_RPM:12}
       max-wait-ms: ${VOCAB_LOOKUP_GROQ_MAX_WAIT_MS:8000}
+
   cloudflare:
     enabled: ${CLOUDFLARE_EMBEDDING_ENABLED:true}
     account-id: ${CLOUDFLARE_ACCOUNT_ID:}
@@ -199,6 +210,9 @@ application:
     embedding-model: ${CLOUDFLARE_EMBEDDING_MODEL:@cf/baai/bge-m3}
     min-similarity: ${CLOUDFLARE_MIN_SIMILARITY:0.30}
 
+# ==============================================================================
+# Email (Resend)
+# ==============================================================================
 email:
   provider: ${EMAIL_PROVIDER:resend}
   from: ${EMAIL_FROM:welcome@parrotalk.fun}
@@ -208,6 +222,9 @@ email:
     api-key: ${RESEND_API_KEY:YOUR_RESEND_API_KEY}
     base-url: ${RESEND_BASE_URL:https://api.resend.com}
 
+# ==============================================================================
+# Logging
+# ==============================================================================
 logging:
   level:
     root: INFO
@@ -215,5 +232,4 @@ logging:
     org.springframework.security: INFO
     org.springframework.web.servlet.handler.HandlerMappingIntrospector: ERROR
     com.parrotalk.backend.config.CacheConfig: OFF
-    org.hibernate.SQL: DEBUG
-    org.hibernate.orm.jdbc.bind: TRACE
+    org.hibernate.SQL: OFF

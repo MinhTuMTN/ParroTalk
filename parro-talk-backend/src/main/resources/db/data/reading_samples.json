@@ -2,7 +2,6 @@
   {
     "seedSlug": "ielts-academic-full-mock-1",
     "title": "IELTS Academic Reading Full Mock Test 01",
-    "description": "Đề thi thử Academic chuẩn 3 Passages (40 câu - 60 phút) bao phủ TFNG, Note Completion, Matching Headings, Multiple Choice Multi, Summary Completion, YNNG và Word Bank.",
     "testType": "ACADEMIC",
     "recommendedTimeMinutes": 60,
     "passages": [
@@ -1035,7 +1034,6 @@
   {
     "seedSlug": "ielts-academic-marine-bioacoustics",
     "title": "Marine Bioacoustics: Listening to Shifting Oceans",
-    "description": "Bài đọc lẻ Academic 1 Passage (13 câu - 20 phút) luyện Matching Information, Sentence Completion và Short Answer.",
     "testType": "ACADEMIC",
     "recommendedTimeMinutes": 20,
     "passages": [
@@ -1373,7 +1371,6 @@
   {
     "seedSlug": "ielts-academic-geothermal-exchanger",
     "title": "Closed-Loop Geothermal Heat Exchangers",
-    "description": "Bài đọc lẻ Academic 1 Passage (13 câu - 20 phút) có sơ đồ Diagram Label Completion kèm Matching Features và True/False/Not Given.",
     "testType": "ACADEMIC",
     "recommendedTimeMinutes": 20,
     "passages": [
@@ -1695,7 +1692,6 @@
   {
     "seedSlug": "ielts-gt-workplace-ergonomics-charter",
     "title": "General Training: Workplace Ergonomics & Sabbatical Charter",
-    "description": "Bài đọc General Training (14 câu - 20 phút) luyện Table Completion, True/False/Not Given và Multiple Choice Single.",
     "testType": "GENERAL_TRAINING",
     "recommendedTimeMinutes": 20,
     "passages": [

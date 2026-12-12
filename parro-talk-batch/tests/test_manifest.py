@@ -16,9 +16,9 @@ def tail(job_id, values):
 
 
 def test_all_scripts_exist():
-    root = Path(__file__).resolve().parents[2]
+    batch_dir = Path(__file__).resolve().parent.parent
     for job in JOBS.values():
-        assert (root / job["script"]).is_file(), job["script"]
+        assert (batch_dir / job["script"]).is_file(), job["script"]
 
 
 def test_flags_and_bools():
@@ -61,6 +61,20 @@ def test_validation_errors():
         build_command(JOBS["retry_lessons_gradually"], {"visibility": "PUBLIC"})
     with pytest.raises(ArgError):
         build_command(JOBS["backfill_lesson_embeddings"], {"search": "a\nb"})
+    with pytest.raises(ArgError):
+        build_command(JOBS["backfill_edge_tts"], {"limit": True})
+    with pytest.raises(ArgError):
+        build_command(JOBS["check_groq_keys"], {"timeout": True})
+    with pytest.raises(ArgError):
+        build_command(JOBS["check_groq_keys"], {"timeout": "nan"})
+    with pytest.raises(ArgError):
+        build_command(JOBS["check_groq_keys"], {"timeout": "inf"})
+
+
+def test_fallback_env_is_validated(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEYS", "line1\nline2")
+    with pytest.raises(ArgError):
+        build_command(JOBS["check_groq_keys"], {})
 
 
 def test_strip_secrets():

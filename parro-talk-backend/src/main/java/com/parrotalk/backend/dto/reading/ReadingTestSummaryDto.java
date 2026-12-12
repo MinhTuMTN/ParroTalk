@@ -31,9 +31,6 @@ public class ReadingTestSummaryDto {
     /** Test title */
     private String title;
 
-    /** Optional test description */
-    private String description;
-
     /** IELTS Reading module type */
     private ReadingTestType testType;
 
@@ -64,6 +61,12 @@ public class ReadingTestSummaryDto {
     /** Question type tags present in the test */
     @Builder.Default
     private List<String> questionTypeTags = new ArrayList<>();
+
+    /** Book or collection category */
+    private String category;
+
+    /** CEFR proficiency level (A1, A2, B1, B2, C1, C2) */
+    private String cefrLevel;
 
     /** Creation timestamp */
     private LocalDateTime createdAt;

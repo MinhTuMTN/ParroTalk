@@ -10,7 +10,7 @@ import signal
 from typing import Any
 
 from . import db
-from .manifest import ROOT, build_command
+from .manifest import BATCH_DIR, build_command
 
 ACTIVE = ("queued", "running")
 
@@ -37,8 +37,9 @@ class Runner:
         retries: int = 0,
     ) -> int:
         argv, shown = build_command(job, values)
+        args_spec = job.get("args", [])
         masked_values = {
-            k: ("****" if next((a for a in job["args"] if a["name"] == k), {}).get("kind") == "secret" and v else v)
+            k: ("****" if next((a for a in args_spec if a["name"] == k), {}).get("kind") == "secret" and v else v)
             for k, v in values.items()
         }
         run_id = db.execute(
@@ -48,7 +49,7 @@ class Runner:
         )
         task = asyncio.create_task(self._run(run_id, job, values, argv, trigger, schedule_id, attempt, retries))
         self.tasks[run_id] = task
-        task.add_done_callback(lambda _t, rid=run_id: self.tasks.pop(rid, None))
+        task.add_done_callback(lambda _t, rid=run_id: (self.tasks.pop(rid, None), self.stopping.discard(rid)))
         return run_id
 
     async def _run(self, run_id, job, values, argv, trigger, schedule_id, attempt, retries) -> None:
@@ -62,15 +63,16 @@ class Runner:
                 with open(db.log_path(run_id), "ab", buffering=0) as log:
                     log.write(f"$ {db_command(run_id)}\n".encode())
                     try:
-                        proc = await asyncio.create_subprocess_exec(
-                            *argv,
-                            cwd=str(ROOT),
-                            env=env,
-                            stdin=asyncio.subprocess.DEVNULL,
-                            stdout=log,
-                            stderr=asyncio.subprocess.STDOUT,
-                            start_new_session=True,
-                        )
+                        proc_kwargs: dict[str, Any] = {
+                            "cwd": str(BATCH_DIR),
+                            "env": env,
+                            "stdin": asyncio.subprocess.DEVNULL,
+                            "stdout": log,
+                            "stderr": asyncio.subprocess.STDOUT,
+                        }
+                        if os.name == "posix":
+                            proc_kwargs["start_new_session"] = True
+                        proc = await asyncio.create_subprocess_exec(*argv, **proc_kwargs)
                     except OSError as e:
                         log.write(f"[ops] failed to start: {e}\n".encode())
                         code = 127
@@ -88,8 +90,12 @@ class Runner:
                 "UPDATE runs SET status=?, exit_code=?, finished_at=? WHERE id=?", (status, code, db.now(), run_id)
             )
         if status == "failed" and attempt <= retries:
-            await asyncio.sleep(5)
-            self.start(job, values, trigger, schedule_id, attempt + 1, retries)
+            try:
+                await asyncio.sleep(5)
+            except asyncio.CancelledError:
+                return
+            if run_id not in self.stopping:
+                self.start(job, values, trigger, schedule_id, attempt + 1, retries)
 
     async def stop(self, run_id: int) -> bool:
         proc = self.procs.get(run_id)
@@ -110,13 +116,25 @@ class Runner:
     @staticmethod
     def _signal(proc: asyncio.subprocess.Process, sig: int) -> None:
         try:
-            os.killpg(proc.pid, sig)
+            if os.name == "posix" and hasattr(os, "killpg"):
+                os.killpg(proc.pid, sig)
+            elif sig == getattr(signal, "SIGKILL", None):
+                proc.kill()
+            else:
+                proc.terminate()
         except ProcessLookupError:
             pass
 
     async def shutdown(self) -> None:
+        # Cancel queued or retry-sleeping tasks first so releasing the semaphore cannot start new procs.
+        for rid, task in list(self.tasks.items()):
+            self.stopping.add(rid)
+            if rid not in self.procs:
+                task.cancel()
         for rid in list(self.procs):
             await self.stop(rid)
+        if self.tasks:
+            await asyncio.gather(*list(self.tasks.values()), return_exceptions=True)
 
 
 def db_command(run_id: int) -> str:

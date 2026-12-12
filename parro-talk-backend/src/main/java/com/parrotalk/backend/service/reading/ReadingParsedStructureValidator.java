@@ -42,29 +42,34 @@ import java.util.stream.Collectors;
 @Component
 public class ReadingParsedStructureValidator {
 
-    /** Regex matching parenthetical numbered blanks such as {@code (1) ____} */
-    private static final Pattern PARENTHETICAL_BLANK = Pattern.compile("\\(\\s*(\\d{1,3})\\s*\\)\\s*[._\\u2026-]{2,}");
+    /** Regex matching underscore-wrapped blanks such as {@code ___ 1 ___} or {@code ___ (1) ___} */
+    private static final Pattern UNDERSCORE_WRAPPED_BLANK =
+            Pattern.compile("_{2,}\\s*[(\\[]?\\s*([1-9]\\d{0,2})\\s*[)\\]]?\\s*_{2,}");
 
-    /** Regex matching number-followed-by-dots blanks such as {@code 1. ......} */
-    private static final Pattern NUMBER_DOT_BLANK = Pattern.compile("(?<!\\d)([1-9]|[1-5]\\d|60)[.)]?\\s*[._\\u2026]{3,}");
+    /** Regex matching parenthetical numbered blanks such as {@code (1) ____} or {@code (1) …} */
+    private static final Pattern PARENTHETICAL_BLANK =
+            Pattern.compile("\\(\\s*([1-9]\\d{0,2})\\s*\\)\\s*(?:[._-]{2,}|\\u2026+)");
 
-    /** Regex matching underscore-wrapped blanks such as {@code ___ 1 ___} */
-    private static final Pattern UNDERSCORE_WRAPPED_BLANK = Pattern.compile("_{2,}\\s*(\\d{1,3})\\s*_{2,}");
+    /** Regex matching bracketed blanks such as {@code [1]} or {@code [1] ...} without consuming trailing whitespace */
+    private static final Pattern BRACKET_BLANK =
+            Pattern.compile("\\[\\s*([1-9]\\d{0,2})\\s*](?:\\s*(?:[._]{2,}|\\u2026+))?");
 
-    /** Regex matching bracketed blanks such as {@code [1] ...} */
-    private static final Pattern BRACKET_BLANK = Pattern.compile("\\[\\s*(\\d{1,3})\\s*]\\s*(?:[._\\u2026]{2,})?");
+    /** Regex matching number-followed-by-dots blanks such as {@code 1. ......} or {@code 1. …} */
+    private static final Pattern NUMBER_DOT_BLANK =
+            Pattern.compile("(?<![\\d.,])([1-5]\\d|60|[1-9])[.)]?\\s*(?:[._]{3,}|\\u2026+)");
 
     /** Regex matching canonical {@code {{n}}} blank markers */
-    private static final Pattern EXISTING_CANONICAL_BLANK = Pattern.compile("\\{\\{\\s*(\\d{1,3})\\s*}}");
+    private static final Pattern EXISTING_CANONICAL_BLANK =
+            Pattern.compile("\\{\\{\\s*([1-9]\\d{0,2})\\s*}}");
 
-    /** Regex matching ranged answer key lines such as {@code 14-15. B, E} */
+    /** Regex matching ranged answer key lines such as {@code 14-15. B, E} or {@code 14/15   B and E} */
     private static final Pattern ANSWER_RANGE_LINE = Pattern.compile(
-            "^\\s*(?:Q\\.?\\s*)?(\\d{1,3})\\s*(?:-|–|&|and|to)\\s*(\\d{1,3})\\s*[.):\\-]+\\s*(.+?)\\s*$",
+            "^\\s*(?:Q\\.?\\s*)?([1-9]\\d{0,2})\\s*(?:[-\\u2013\\u2014&,/]|and|to)\\s*([1-9]\\d{0,2})(?:\\s*[.):\\-\\u2013\\u2014]\\s*|\\t+|\\s{2,})(.+?)\\s*$",
             Pattern.CASE_INSENSITIVE);
 
-    /** Regex matching single answer key lines such as {@code 1. TRUE} */
+    /** Regex matching single answer key lines such as {@code 1. TRUE}, {@code 1 – TRUE}, or {@code 1\tTRUE} */
     private static final Pattern ANSWER_SINGLE_LINE = Pattern.compile(
-            "^\\s*(?:Q\\.?\\s*)?(\\d{1,3})\\s*[.):\\-]+\\s*(.+?)\\s*$",
+            "^\\s*(?:Q\\.?\\s*)?([1-9]\\d{0,2})(?:\\s*[.):\\-\\u2013\\u2014]\\s*|\\t+|\\s{2,})(.+?)\\s*$",
             Pattern.CASE_INSENSITIVE);
 
     /**
@@ -79,9 +84,6 @@ public class ReadingParsedStructureValidator {
     public static class NormalizedReadingTest {
         /** Normalized test title */
         private String title;
-
-        /** Optional test description */
-        private String description;
 
         /** IELTS Reading module type */
         private ReadingTestType testType;
@@ -156,7 +158,6 @@ public class ReadingParsedStructureValidator {
 
         return NormalizedReadingTest.builder()
                 .title(finalTitle)
-                .description(null)
                 .testType(fallbackType != null ? fallbackType : ReadingTestType.ACADEMIC)
                 .passages(passages)
                 .questionGroups(questionGroups)
@@ -180,8 +181,8 @@ public class ReadingParsedStructureValidator {
         }
         String result = template;
         result = EXISTING_CANONICAL_BLANK.matcher(result).replaceAll("{{$1}}");
-        result = PARENTHETICAL_BLANK.matcher(result).replaceAll("{{$1}}");
         result = UNDERSCORE_WRAPPED_BLANK.matcher(result).replaceAll("{{$1}}");
+        result = PARENTHETICAL_BLANK.matcher(result).replaceAll("{{$1}}");
         result = BRACKET_BLANK.matcher(result).replaceAll("{{$1}}");
         result = NUMBER_DOT_BLANK.matcher(result).replaceAll("{{$1}}");
         return result.trim();
@@ -307,7 +308,7 @@ public class ReadingParsedStructureValidator {
                 int end = Integer.parseInt(rangeMatcher.group(2));
                 String rawVal = rangeMatcher.group(3).trim();
                 if (end >= start && end - start <= 5) {
-                    String[] tokens = rawVal.split("[,;/\\s]+");
+                    String[] tokens = rawVal.split("(?i)(?:\\s+and\\s+|[,;/&\\s]+)");
                     List<String> cleanTokens = new ArrayList<>();
                     for (String t : tokens) {
                         if (StringUtils.isNotBlank(t)) {
@@ -322,9 +323,9 @@ public class ReadingParsedStructureValidator {
                                 parsed.put(q, buildAnswerSpec(q, cleanTokens.get(idx)));
                             }
                         }
-                        continue;
                     }
                 }
+                continue;
             }
 
             Matcher singleMatcher = ANSWER_SINGLE_LINE.matcher(trimmed);

@@ -26,7 +26,8 @@ try:
 except ImportError:  # pragma: no cover - optional when env vars are pre-set
     load_dotenv = None
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+BATCH_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(os.getenv("REPO_ROOT", BATCH_DIR.parent))
 AUDIO_SERVICE_DIR = REPO_ROOT / "parro-talk-audio-service"
 if str(AUDIO_SERVICE_DIR) not in sys.path:
     sys.path.insert(0, str(AUDIO_SERVICE_DIR))
@@ -53,7 +54,7 @@ class PronunciationTarget:
 def _load_env_files() -> None:
     if load_dotenv is None:
         return
-    for env_path in (AUDIO_SERVICE_DIR / ".env", REPO_ROOT / ".env"):
+    for env_path in (BATCH_DIR / ".env", AUDIO_SERVICE_DIR / ".env", REPO_ROOT / ".env"):
         if env_path.is_file():
             load_dotenv(env_path, override=False)
 

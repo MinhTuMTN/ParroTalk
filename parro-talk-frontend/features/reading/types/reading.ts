@@ -130,7 +130,6 @@ export interface ReadingStructureGroupSummary {
 export interface ReadingStructureVerificationDto {
   testId: string;
   title: string;
-  description?: string | null;
   testType: ReadingTestType;
   visibility: ReadingTestVisibility;
   status: ReadingTestStatus;
@@ -149,7 +148,6 @@ export interface ReadingStructureVerificationDto {
 export interface ReadingTestSummaryDto {
   id: string;
   title: string;
-  description?: string | null;
   testType: ReadingTestType;
   visibility: ReadingTestVisibility;
   status: ReadingTestStatus;
@@ -173,7 +171,6 @@ export interface ReadingCategoryCountDto {
 export interface ReadingTestDetailDto {
   id: string;
   title: string;
-  description?: string | null;
   testType: ReadingTestType;
   visibility: ReadingTestVisibility;
   status: ReadingTestStatus;
@@ -252,7 +249,6 @@ export interface ReadingSessionResponseDto {
   timeLimitSeconds?: number | null;
   elapsedSeconds: number;
   status: ReadingSessionStatus;
-  guestToken?: string | null;
   passages: ReadingPassageDto[];
   questionGroups: ReadingQuestionGroupDto[];
   userAnswers: Record<string, string>;

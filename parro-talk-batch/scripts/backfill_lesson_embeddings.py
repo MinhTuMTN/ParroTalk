@@ -26,7 +26,8 @@ DEFAULT_MAX_RETRIES = 4
 MAX_RETRY_AFTER_SECONDS = 120
 EXIT_RATE_LIMITED = 2
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+BATCH_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = Path(os.getenv("REPO_ROOT", BATCH_DIR.parent))
 
 
 class RateLimitExhaustedError(RuntimeError):
@@ -211,6 +212,7 @@ def load_env_files(
         if default_env_paths is not None
         else [
             Path(__file__).resolve().parent / ".env",
+            BATCH_DIR / ".env",
             ROOT_DIR / "parro-talk-audio-service" / ".env",
             ROOT_DIR / ".env",
         ]

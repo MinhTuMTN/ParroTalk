@@ -261,6 +261,16 @@ public class AiCoreClient {
     /**
      * Executes a multimodal vision AI prompt with attached JPEG page images using the specified ordered
      * provider chain, parses the output into the specified target class, and applies a custom validator.
+     *
+     * @param providerOrder ordered provider names
+     * @param systemPrompt  system prompt text
+     * @param userPrompt    user prompt text
+     * @param jpegPages     ordered JPEG page byte arrays to attach as vision media
+     * @param responseType  target response class
+     * @param validator     validator/mapper for the parsed entity
+     * @param <T>           raw response entity type
+     * @param <R>           validated return type
+     * @return validated response value
      */
     public <T, R> R callVisionAndValidate(
             List<String> providerOrder,
@@ -316,6 +326,15 @@ public class AiCoreClient {
                 .call();
     }
 
+    /**
+     * Invokes Spring AI {@link ChatClient} with optional JPEG page images on the selected {@link ChatModelNode}.
+     *
+     * @param node         target model node
+     * @param systemPrompt system prompt text
+     * @param userPrompt   user prompt text
+     * @param jpegPages    ordered JPEG page byte arrays to attach
+     * @return Spring AI call response specification
+     */
     private ChatClient.CallResponseSpec promptVision(
             ChatModelNode node,
             String systemPrompt,
@@ -325,6 +344,7 @@ public class AiCoreClient {
                 .system(systemPrompt)
                 .user(spec -> {
                     spec.text(userPrompt);
+                    // Attach each non-empty JPEG page as multimodal media
                     if (jpegPages != null) {
                         for (byte[] pageBytes : jpegPages) {
                             if (pageBytes != null && pageBytes.length > 0) {

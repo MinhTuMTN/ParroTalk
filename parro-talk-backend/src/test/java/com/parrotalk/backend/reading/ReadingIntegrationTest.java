@@ -1,5 +1,6 @@
 package com.parrotalk.backend.reading;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.parrotalk.backend.client.ResendClient;
@@ -8,7 +9,10 @@ import com.parrotalk.backend.constant.reading.ReadingAnswerSource;
 import com.parrotalk.backend.constant.reading.ReadingPracticeMode;
 import com.parrotalk.backend.constant.reading.ReadingQuestionType;
 import com.parrotalk.backend.constant.reading.ReadingSessionStatus;
+import com.parrotalk.backend.constant.reading.ReadingSourceType;
+import com.parrotalk.backend.constant.reading.ReadingTestStatus;
 import com.parrotalk.backend.constant.reading.ReadingTestType;
+import com.parrotalk.backend.constant.reading.ReadingTestVisibility;
 import com.parrotalk.backend.constant.reading.ReadingTimerMode;
 import com.parrotalk.backend.dto.reading.ReadingAnswerSpecDto;
 import com.parrotalk.backend.dto.reading.ReadingContextualLookupResponseDto;
@@ -22,13 +26,14 @@ import com.parrotalk.backend.repository.ReadingTestRepository;
 import com.parrotalk.backend.repository.UserRepository;
 import com.parrotalk.backend.security.JwtUtils;
 import com.parrotalk.backend.service.AiCoreClient;
+import com.parrotalk.backend.service.reading.ReadingParsedStructureValidator;
 import com.parrotalk.backend.service.reading.ReadingParserAiService;
-import com.parrotalk.backend.service.reading.ReadingSampleDataInitializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -40,10 +45,13 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -66,52 +74,76 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * End-to-end integration tests for IELTS Reading endpoints, session lifecycle,
+ * AI upload/answer flows, and soft-delete quota preservation.
+ *
+ * @author MinhTuMTN
+ */
 @SpringBootTest
 @ActiveProfiles("test")
 @Transactional
 class ReadingIntegrationTest {
 
+    /** Mocked Resend email client */
     @MockitoBean
     private ResendClient resendClient;
 
+    /** Mocked Redis connection factory */
     @MockitoBean
     private ConnectionFactory connectionFactory;
 
+    /** Mocked Redis string template */
     @MockitoBean
     private StringRedisTemplate redisTemplate;
 
+    /** Mocked AI core client for deterministic test stubbing */
     @MockitoBean
     private AiCoreClient aiCoreClient;
 
+    /** Spring web application context for MockMvc setup */
     @Autowired
     private WebApplicationContext context;
 
+    /** JWT token generator for authenticated test requests */
     @Autowired
     private JwtUtils jwtUtils;
 
+    /** User repository for creating test users */
     @Autowired
     private UserRepository userRepository;
 
+    /** Reading test repository */
     @Autowired
     private ReadingTestRepository readingTestRepository;
 
+    /** Structure validator for seeding sample reading tests in test DB */
     @Autowired
-    private ReadingSampleDataInitializer sampleDataInitializer;
+    private ReadingParsedStructureValidator structureValidator;
 
+    /** JSON mapper */
     @Autowired
     private ObjectMapper objectMapper;
 
+    /** Configured MockMvc client */
     private MockMvc mockMvc;
+
+    /** Test user entity */
     private User regularUser;
+
+    /** Bearer JWT for {@link #regularUser} */
     private String userJwt;
 
+    /**
+     * Initializes MockMvc with Spring Security, seeds sample reading tests, and creates a test user.
+     */
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         mockMvc = MockMvcBuilders.webAppContextSetup(context)
                 .apply(springSecurity())
                 .build();
 
-        sampleDataInitializer.seedSamples();
+        seedSampleTestsForTest();
 
         regularUser = userRepository.save(User.builder()
                 .email("reader-" + UUID.randomUUID() + "@parrotalk.test")
@@ -123,10 +155,25 @@ class ReadingIntegrationTest {
         userJwt = jwtUtils.generateToken(regularUser);
     }
 
+    /**
+     * Verifies unauthenticated requests are rejected and an authenticated user can slice passage practice
+     * with zero spoiler leaks before submission.
+     *
+     * @throws Exception if MockMvc request fails
+     */
     @Test
-    void publicCatalogLoadsAndGuestCanSlicePassagePracticeWithZeroSpoilerLeakBeforeSubmit() throws Exception {
-        // 1. Public list returns seeded tests
-        MvcResult listRes = mockMvc.perform(get("/api/reading/tests"))
+    void unauthenticatedRequestsAreRejectedAndAuthenticatedUserCanSlicePassagePracticeWithZeroSpoilerLeakBeforeSubmit() throws Exception {
+        // 0. Unauthenticated requests to Reading endpoints are rejected
+        mockMvc.perform(get("/api/reading/tests"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/reading/sessions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized());
+
+        // 1. Authenticated catalog list returns seeded tests
+        MvcResult listRes = mockMvc.perform(get("/api/reading/tests")
+                        .header("Authorization", "Bearer " + userJwt))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.content", hasSize(greaterThanOrEqualTo(4))))
                 .andReturn();
@@ -141,8 +188,9 @@ class ReadingIntegrationTest {
         }
         assertThat(fullMockId).isNotNull();
 
-        // 2. Guest starts Mode 1 EXAM session selecting ONLY Passage 2 (questions 14..26)
+        // 2. Authenticated user starts Mode 1 EXAM session selecting ONLY Passage 2 (questions 14..26)
         MvcResult startRes = mockMvc.perform(post("/api/reading/sessions")
+                        .header("Authorization", "Bearer " + userJwt)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "testId", fullMockId,
@@ -161,12 +209,11 @@ class ReadingIntegrationTest {
 
         JsonNode sessionNode = objectMapper.readTree(startRes.getResponse().getContentAsString()).path("result");
         String sessionId = sessionNode.path("sessionId").asText();
-        String guestToken = sessionNode.path("guestToken").asText();
-        assertThat(guestToken).isNotBlank();
+        assertThat(sessionNode.has("guestToken")).isFalse();
 
-        // 3. Auto-save answers & highlights using X-Reading-Guest-Token
+        // 3. Auto-save answers & highlights as authenticated user
         mockMvc.perform(patch("/api/reading/sessions/" + sessionId)
-                        .header("X-Reading-Guest-Token", guestToken)
+                        .header("Authorization", "Bearer " + userJwt)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "elapsedSeconds", 180,
@@ -185,7 +232,7 @@ class ReadingIntegrationTest {
 
         // 4. Reload session still hides answerKey while IN_PROGRESS
         mockMvc.perform(get("/api/reading/sessions/" + sessionId)
-                        .header("X-Reading-Guest-Token", guestToken))
+                        .header("Authorization", "Bearer " + userJwt))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.status").value(ReadingSessionStatus.IN_PROGRESS.name()))
                 .andExpect(jsonPath("$.result.elapsedSeconds").value(180))
@@ -193,7 +240,7 @@ class ReadingIntegrationTest {
 
         // 5. Submit session -> grades answers, returns answerKey + evidence quotes
         mockMvc.perform(post("/api/reading/sessions/" + sessionId + "/submit")
-                        .header("X-Reading-Guest-Token", guestToken))
+                        .header("Authorization", "Bearer " + userJwt))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.status").value("SUBMITTED"))
                 .andExpect(jsonPath("$.result.correctCount").value(6))
@@ -202,13 +249,17 @@ class ReadingIntegrationTest {
                 .andExpect(jsonPath("$.result.gradingResult.questionResults", hasSize(13)));
     }
 
+    /**
+     * Verifies TXT upload without answers, attaching/AI-solving answers, and practicing in dictionary mode.
+     *
+     * @throws Exception if MockMvc request fails
+     */
     @Test
     @SuppressWarnings("unchecked")
     void authenticatedUserCanUploadTxtWithoutAnswersThenAttachOrAiSolveAndPracticeInDictionaryMode() throws Exception {
         // Stub AiCoreClient for structured parsing + AI answer solving + contextual lookup
         ReadingParserAiService.ParsedTestAiPayload mockParsed = new ReadingParserAiService.ParsedTestAiPayload(
                 "Urban Heat Islands",
-                "Short passage on urban cooling",
                 ReadingTestType.ACADEMIC,
                 List.of(ReadingPassageDto.builder()
                         .passageNumber(1)
@@ -335,12 +386,16 @@ class ReadingIntegrationTest {
                 .andExpect(jsonPath("$.result.gradingResult.questionResults[0].aiGenerated").value(true));
     }
 
+    /**
+     * Verifies AI question explanation caching, soft-delete quota preservation, and seed slug safety.
+     *
+     * @throws Exception if MockMvc request fails
+     */
     @Test
     @SuppressWarnings("unchecked")
     void explainQuestionPersistsOnReloadAndSoftDeletesPreserveQuotaAndSeedSlugSafety() throws Exception {
         ReadingParserAiService.ParsedTestAiPayload mockParsed = new ReadingParserAiService.ParsedTestAiPayload(
                 "Tidal Barrages",
-                "Marine engineering passage",
                 ReadingTestType.ACADEMIC,
                 List.of(ReadingPassageDto.builder()
                         .passageNumber(1)
@@ -446,14 +501,147 @@ class ReadingIntegrationTest {
 
         assertThat(readingTestRepository.countUploadsByOwnerSince(
                 regularUser.getId(), LocalDateTime.now().minusHours(24))).isEqualTo(1L);
+    }
 
-        // Soft-deleting a seeded test must not break idempotent re-seeding on startup
-        ReadingTest seededTest = readingTestRepository.findAll().stream()
-                .filter(ReadingTest::isSystemSeed)
-                .findFirst()
-                .orElseThrow();
-        readingTestRepository.softDeleteById(seededTest.getId());
+    @Test
+    void listPublicCategoriesAndFilterTestsByCategoryAndPagination() throws Exception {
+        List<ReadingTest> all = readingTestRepository.findAll();
+        assertThat(all).isNotEmpty();
 
-        sampleDataInitializer.seedSamples();
+        ReadingTest base = all.get(0);
+        ReadingTest academicExtra = readingTestRepository.save(ReadingTest.builder()
+                .title("Cambridge 18 Academic Test 1")
+                .testType(ReadingTestType.ACADEMIC)
+                .visibility(ReadingTestVisibility.PUBLIC)
+                .status(ReadingTestStatus.READY)
+                .sourceType(ReadingSourceType.SYSTEM_SEED)
+                .passageCount(base.getPassageCount())
+                .totalQuestions(base.getTotalQuestions())
+                .recommendedTimeMinutes(60)
+                .answerSource(ReadingAnswerSource.CURATED)
+                .passagesJson(base.getPassagesJson())
+                .questionGroupsJson(base.getQuestionGroupsJson())
+                .answerKeyJson(base.getAnswerKeyJson())
+                .questionTypeTags(base.getQuestionTypeTags())
+                .category("Cambridge Academic")
+                .cefrLevel("C1")
+                .build());
+
+        ReadingTest academicExtra2 = readingTestRepository.save(ReadingTest.builder()
+                .title("Cambridge 18 Academic Test 2")
+                .testType(ReadingTestType.ACADEMIC)
+                .visibility(ReadingTestVisibility.PUBLIC)
+                .status(ReadingTestStatus.READY)
+                .sourceType(ReadingSourceType.SYSTEM_SEED)
+                .passageCount(base.getPassageCount())
+                .totalQuestions(base.getTotalQuestions())
+                .recommendedTimeMinutes(60)
+                .answerSource(ReadingAnswerSource.CURATED)
+                .passagesJson(base.getPassagesJson())
+                .questionGroupsJson(base.getQuestionGroupsJson())
+                .answerKeyJson(base.getAnswerKeyJson())
+                .questionTypeTags(base.getQuestionTypeTags())
+                .category("Cambridge Academic")
+                .cefrLevel("B2")
+                .build());
+
+        readingTestRepository.save(ReadingTest.builder()
+                .title("Cambridge 18 General Test 1")
+                .testType(ReadingTestType.GENERAL_TRAINING)
+                .visibility(ReadingTestVisibility.PUBLIC)
+                .status(ReadingTestStatus.READY)
+                .sourceType(ReadingSourceType.SYSTEM_SEED)
+                .passageCount(base.getPassageCount())
+                .totalQuestions(base.getTotalQuestions())
+                .recommendedTimeMinutes(60)
+                .answerSource(ReadingAnswerSource.CURATED)
+                .passagesJson(base.getPassagesJson())
+                .questionGroupsJson(base.getQuestionGroupsJson())
+                .answerKeyJson(base.getAnswerKeyJson())
+                .questionTypeTags(base.getQuestionTypeTags())
+                .category("Cambridge General")
+                .cefrLevel("B1")
+                .build());
+
+        mockMvc.perform(get("/api/reading/categories")
+                        .header("Authorization", "Bearer " + userJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result", hasSize(2)))
+                .andExpect(jsonPath("$.result[0].category", is("Cambridge Academic")))
+                .andExpect(jsonPath("$.result[0].testCount", is(2)))
+                .andExpect(jsonPath("$.result[1].category", is("Cambridge General")))
+                .andExpect(jsonPath("$.result[1].testCount", is(1)));
+
+        mockMvc.perform(get("/api/reading/categories")
+                        .param("testType", "GENERAL_TRAINING")
+                        .header("Authorization", "Bearer " + userJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result", hasSize(1)))
+                .andExpect(jsonPath("$.result[0].category", is("Cambridge General")));
+
+        mockMvc.perform(get("/api/reading/tests")
+                        .param("category", "Cambridge Academic")
+                        .param("page", "0")
+                        .param("size", "1")
+                        .header("Authorization", "Bearer " + userJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.totalElements", is(2)))
+                .andExpect(jsonPath("$.result.totalPages", is(2)))
+                .andExpect(jsonPath("$.result.content", hasSize(1)))
+                .andExpect(jsonPath("$.result.content[0].category", is("Cambridge Academic")));
+
+        mockMvc.perform(get("/api/reading/tests")
+                        .param("cefrLevel", "B2")
+                        .header("Authorization", "Bearer " + userJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.totalElements", is(1)))
+                .andExpect(jsonPath("$.result.content", hasSize(1)))
+                .andExpect(jsonPath("$.result.content[0].cefrLevel", is("B2")))
+                .andExpect(jsonPath("$.result.content[0].title", is("Cambridge 18 Academic Test 2")));
+
+        assertThat(academicExtra.getId()).isNotEqualTo(academicExtra2.getId());
+    }
+
+    private void seedSampleTestsForTest() throws Exception {
+        if (readingTestRepository.count() > 0) {
+            return;
+        }
+        ClassPathResource resource = new ClassPathResource("db/data/reading_samples.json");
+        List<ReadingSampleDataVerificationTest.SampleTestSeed> seeds;
+        try (InputStream is = resource.getInputStream()) {
+            seeds = objectMapper.readValue(is, new TypeReference<>() {});
+        }
+        for (ReadingSampleDataVerificationTest.SampleTestSeed seed : seeds) {
+            ReadingParsedStructureValidator.NormalizedReadingTest normalized = structureValidator.normalize(
+                    seed.getTitle(),
+                    seed.getTestType(),
+                    seed.getPassages(),
+                    seed.getQuestionGroups(),
+                    seed.getAnswerKey(),
+                    List.of());
+            Set<String> tags = new LinkedHashSet<>();
+            normalized.getQuestionGroups().forEach(g -> tags.add(g.getQuestionType().name()));
+
+            ReadingTest entity = ReadingTest.builder()
+                    .owner(null)
+                    .title(normalized.getTitle())
+                    .testType(normalized.getTestType())
+                    .visibility(ReadingTestVisibility.PUBLIC)
+                    .status(ReadingTestStatus.READY)
+                    .sourceType(ReadingSourceType.SYSTEM_SEED)
+                    .sourceFileName(null)
+                    .passageCount(normalized.getPassages().size())
+                    .totalQuestions(normalized.getTotalQuestions())
+                    .recommendedTimeMinutes(seed.getRecommendedTimeMinutes() > 0
+                            ? seed.getRecommendedTimeMinutes()
+                            : normalized.getRecommendedTimeMinutes())
+                    .answerSource(ReadingAnswerSource.CURATED)
+                    .passagesJson(objectMapper.writeValueAsString(normalized.getPassages()))
+                    .questionGroupsJson(objectMapper.writeValueAsString(normalized.getQuestionGroups()))
+                    .answerKeyJson(objectMapper.writeValueAsString(normalized.getAnswerKey()))
+                    .questionTypeTags(String.join(",", tags))
+                    .build();
+            readingTestRepository.save(entity);
+        }
     }
 }

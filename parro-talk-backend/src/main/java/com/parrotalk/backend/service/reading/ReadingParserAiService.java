@@ -1,10 +1,19 @@
 package com.parrotalk.backend.service.reading;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.stereotype.Service;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.parrotalk.backend.ai.AiFeature;
 import com.parrotalk.backend.ai.AiUsageContext;
 import com.parrotalk.backend.constant.ErrorCode;
-import com.parrotalk.backend.constant.reading.ReadingQuestionType;
+import com.parrotalk.backend.constant.reading.ReadingAnswerSource;
 import com.parrotalk.backend.constant.reading.ReadingTestType;
 import com.parrotalk.backend.dto.reading.ReadingAnswerSpecDto;
 import com.parrotalk.backend.dto.reading.ReadingContextualLookupRequestDto;
@@ -20,35 +29,37 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.Supplier;
 
 /**
  * AI-powered IELTS Reading parser, answer key extractor/solver, evidence explainer,
  * and contextual dictionary lookup service.
+ *
+ * @author MinhTuMTN
  */
 @Service
 @Slf4j
 @RequiredArgsConstructor
 public class ReadingParserAiService {
 
+    /** Ordered AI provider chain for test structure parsing and answer solving */
     private static final List<String> PARSE_PROVIDER_ORDER = List.of("gemini", "gemini-vocab", "groq");
+
+    /** Ordered multimodal vision AI provider chain for scanned PDF OCR */
     private static final List<String> VISION_PROVIDER_ORDER = List.of("gemini", "gemini-vocab");
+
+    /** Ordered low-latency provider chain for answer parsing, explanations, and lookups */
     private static final List<String> FAST_PROVIDER_ORDER = List.of("groq", "gemini", "gemini-vocab");
 
+    /** Maximum character length of extracted text sent to the structure parser */
     private static final int MAX_INPUT_TEXT_CHARS = 75_000;
 
+    /** Shared AI client handling provider fallback and usage logging */
     private final AiCoreClient aiCoreClient;
+
+    /** Validator/normalizer for parsed reading test structures */
     private final ReadingParsedStructureValidator validator;
 
+    /** System prompt instructing the AI to separate passages, question groups, and explicit answer keys */
     private static final String STRUCTURE_PARSE_SYSTEM_PROMPT = """
             You are an expert IELTS Reading test digitizer and curriculum parser.
             Your task is to take raw extracted IELTS Reading text (from PDF, DOCX, TXT, or pasted text) and cleanly separate:
@@ -71,9 +82,11 @@ public class ReadingParserAiService {
             - For MULTIPLE_CHOICE_MULTIPLE (e.g. "Choose TWO letters, A-E" for Questions 21-22):
               create one ReadingQuestionItemDto per question number (21 and 22), put the shared options A-E on item 21 (or both), set maxSelections = 2, and set linkedQuestionNumbers = [21, 22] on both items.
             - NEVER invent answers if no Answer Key section exists in the source text. Leave answerKey as [] when absent.
+            - If no user-provided title is given, generate a concise, descriptive English title for the test. If no user-selected testType is given, classify testType as ACADEMIC or GENERAL_TRAINING based on the passage style and topic.
             - Return ONLY valid JSON matching the schema. No markdown fences.
             """;
 
+    /** System prompt for multimodal vision OCR on scanned IELTS Reading pages */
     private static final String VISION_OCR_SYSTEM_PROMPT = """
             You are a high-precision OCR transcriber for IELTS Reading exam pages.
             Transcribe all reading passages, paragraph labels (A, B, C...), instructions, numbered questions, options,
@@ -82,6 +95,7 @@ public class ReadingParserAiService {
             Return JSON with field "transcribedText".
             """;
 
+    /** System prompt for normalizing messy user-pasted answer key text */
     private static final String ANSWER_KEY_PARSE_SYSTEM_PROMPT = """
             You extract IELTS Reading answer keys from messy user-pasted text into structured JSON.
             Match each answer to the closest valid questionNumber. Keep parenthetical optional words e.g. "(the) moon"
@@ -89,6 +103,7 @@ public class ReadingParserAiService {
             Set aiGenerated = false for every item. Output ONLY valid JSON.
             """;
 
+    /** System prompt for solving passage questions with verbatim evidence quotes */
     private static final String SOLVE_PASSAGE_SYSTEM_PROMPT = """
             You are a senior IELTS Reading examiner (Band 9.0).
             Given ONE IELTS Reading passage and its question groups, determine the exact answer for every question,
@@ -103,6 +118,7 @@ public class ReadingParserAiService {
             - Output ONLY valid JSON.
             """;
 
+    /** System prompt for generating a Vietnamese explanation and evidence quote for one question */
     private static final String EXPLAIN_SINGLE_SYSTEM_PROMPT = """
             You are an expert IELTS Reading tutor for Vietnamese learners.
             Given a passage, a specific question, and (if known) its correct answer, provide:
@@ -113,6 +129,7 @@ public class ReadingParserAiService {
             Output ONLY valid JSON.
             """;
 
+    /** System prompt for contextual English-Vietnamese phrase lookup */
     private static final String CONTEXTUAL_LOOKUP_SYSTEM_PROMPT = """
             You are an English-Vietnamese dictionary and IELTS Reading coach.
             Given a selected English word or phrase and the exact sentence from an IELTS passage where it appears, explain its precise meaning in that context.
@@ -124,35 +141,70 @@ public class ReadingParserAiService {
             - paraphraseIeltsEn: 1-3 common IELTS Reading synonyms or paraphrases in English
             """;
 
+    /**
+     * Raw AI response payload containing parsed passages, question groups, and optional answer key.
+     *
+     * @author MinhTuMTN
+     */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ParsedTestAiPayload {
+        /** Parsed test title */
         private String title;
-        private String description;
+
+        /** Detected IELTS Reading module type */
         private ReadingTestType testType;
+
+        /** Extracted reading passages */
         private List<ReadingPassageDto> passages;
+
+        /** Extracted question groups */
         private List<ReadingQuestionGroupDto> questionGroups;
+
+        /** Extracted answer key if present in the source document */
         private List<ReadingAnswerSpecDto> answerKey;
     }
 
+    /**
+     * AI response payload containing OCR-transcribed text from scanned PDF pages.
+     *
+     * @author MinhTuMTN
+     */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class VisionOcrPayload {
+        /** Transcribed text from the scanned page batch */
         private String transcribedText;
     }
 
+    /**
+     * AI response wrapper containing a list of parsed or solved answer specifications.
+     *
+     * @author MinhTuMTN
+     */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class AnswerKeyListPayload {
+        /** List of question answer specifications */
         private List<ReadingAnswerSpecDto> answers;
     }
 
+    /**
+     * Parses an extracted reading document (digital text and/or scanned page JPEGs) into a normalized test.
+     *
+     * @param extracted            extracted document text, scanned pages, and embedded diagrams
+     * @param optionalTitle        optional user-specified test title
+     * @param optionalType         optional user-specified IELTS module type
+     * @param optionalRawAnswerKey optional user-pasted answer key text
+     * @param user                 authenticated user for AI usage attribution
+     * @return normalized reading test structure
+     */
     public ReadingParsedStructureValidator.NormalizedReadingTest parseDocument(
             ReadingDocumentExtractor.ExtractedDocument extracted,
             String optionalTitle,
@@ -233,22 +285,26 @@ public class ReadingParserAiService {
                 aiPayload.getAnswerKey(),
                 extracted.getEmbeddedImages());
 
-        if (StringUtils.isNotBlank(aiPayload.getDescription())) {
-            normalized.setDescription(aiPayload.getDescription().trim());
-        }
-
         if (StringUtils.isNotBlank(optionalRawAnswerKey)) {
             List<ReadingAnswerSpecDto> userParsed = parseUserProvidedAnswerKey(
                     normalized.getQuestionGroups(), optionalRawAnswerKey, user);
             if (!userParsed.isEmpty()) {
                 normalized.setAnswerKey(userParsed);
-                normalized.setAnswerSource(com.parrotalk.backend.constant.reading.ReadingAnswerSource.USER_PROVIDED);
+                normalized.setAnswerSource(ReadingAnswerSource.USER_PROVIDED);
             }
         }
 
         return normalized;
     }
 
+    /**
+     * Parses user-provided raw answer key text deterministically first, falling back to AI for messy inputs.
+     *
+     * @param groups        question groups defining valid question numbers
+     * @param rawAnswerText raw answer key text
+     * @param user          authenticated user for AI usage attribution
+     * @return parsed list of answer specifications
+     */
     public List<ReadingAnswerSpecDto> parseUserProvidedAnswerKey(
             List<ReadingQuestionGroupDto> groups,
             String rawAnswerText,
@@ -295,6 +351,14 @@ public class ReadingParserAiService {
         return new ArrayList<>(merged.values());
     }
 
+    /**
+     * Uses AI to solve every question in each passage and attach verbatim evidence quotes.
+     *
+     * @param passages reading passages
+     * @param groups   question groups belonging to those passages
+     * @param user     authenticated user for AI usage attribution
+     * @return AI-generated answer key specifications
+     */
     public List<ReadingAnswerSpecDto> solveAnswersWithAi(
             List<ReadingPassageDto> passages,
             List<ReadingQuestionGroupDto> groups,
@@ -342,6 +406,16 @@ public class ReadingParserAiService {
         return new ArrayList<>(solvedByQuestion.values());
     }
 
+    /**
+     * Generates a Vietnamese explanation and passage evidence quote for a single reading question.
+     *
+     * @param passage      passage containing the relevant text
+     * @param group        question group containing the item
+     * @param item         target question item
+     * @param existingSpec existing answer specification, if available
+     * @param user         authenticated user for AI usage attribution
+     * @return enriched answer specification with explanation and evidence
+     */
     public ReadingAnswerSpecDto explainQuestionWithAi(
             ReadingPassageDto passage,
             ReadingQuestionGroupDto group,
@@ -388,6 +462,13 @@ public class ReadingParserAiService {
                 "question explanation");
     }
 
+    /**
+     * Looks up the contextual Vietnamese meaning and IELTS paraphrase for a selected phrase.
+     *
+     * @param request lookup request with selection, sentence context, and passage title
+     * @param user    authenticated user for AI usage attribution
+     * @return contextual dictionary lookup response
+     */
     public ReadingContextualLookupResponseDto lookupContextualMeaning(
             ReadingContextualLookupRequestDto request,
             User user) {
@@ -420,6 +501,14 @@ public class ReadingParserAiService {
                 "contextual lookup");
     }
 
+    /**
+     * Executes an AI supplier call and translates unexpected runtime failures into {@link ErrorCode#READING_AI_PARSE_FAILED}.
+     *
+     * @param call       AI invocation supplier
+     * @param actionName descriptive action name for warning logs
+     * @param <T>        return type
+     * @return AI call result
+     */
     private <T> T runAiOrThrow(Supplier<T> call, String actionName) {
         try {
             return call.get();
@@ -431,6 +520,14 @@ public class ReadingParserAiService {
         }
     }
 
+    /**
+     * Builds the user prompt for structure parsing with optional title/type hints.
+     *
+     * @param optionalTitle optional user-provided title
+     * @param optionalType  optional user-selected test type
+     * @param rawText       extracted document text
+     * @return formatted prompt string
+     */
     private static String buildParsePrompt(String optionalTitle, ReadingTestType optionalType, String rawText) {
         StringBuilder sb = new StringBuilder();
         if (StringUtils.isNotBlank(optionalTitle)) {
@@ -444,6 +541,13 @@ public class ReadingParserAiService {
         return sb.toString();
     }
 
+    /**
+     * Builds the user prompt for solving all question groups belonging to a single passage.
+     *
+     * @param passage reading passage
+     * @param groups  question groups for that passage
+     * @return formatted prompt string
+     */
     private static String buildSolvePrompt(ReadingPassageDto passage, List<ReadingQuestionGroupDto> groups) {
         StringBuilder sb = new StringBuilder();
         sb.append("=== PASSAGE ").append(passage.getPassageNumber()).append(": ").append(passage.getTitle()).append(" ===\n");
@@ -480,6 +584,12 @@ public class ReadingParserAiService {
         return sb.toString();
     }
 
+    /**
+     * Collects all positive question numbers across the given question groups in ascending order.
+     *
+     * @param groups question groups
+     * @return sorted set of question numbers
+     */
     private static Set<Integer> collectQuestionNumbers(List<ReadingQuestionGroupDto> groups) {
         Set<Integer> nums = new java.util.TreeSet<>();
         if (groups != null) {

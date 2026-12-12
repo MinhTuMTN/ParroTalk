@@ -182,7 +182,8 @@ class AdminAiUsageServiceTest {
 
     @Test
     void searchPatternEscapesWildcards() {
-        assertEquals("%a\\%b\\_c%", AdminAiUsageService.toLikePattern(" A%B_c "));
+        assertEquals("%a!%b!_c%", AdminAiUsageService.toLikePattern(" A%B_c "));
+        assertEquals("%a!!b%", AdminAiUsageService.toLikePattern("a!b"));
         assertNull(AdminAiUsageService.toLikePattern("  "));
     }
 }

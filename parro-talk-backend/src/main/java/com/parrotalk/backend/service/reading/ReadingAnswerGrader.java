@@ -34,17 +34,34 @@ import java.util.regex.Pattern;
  * - TRUE/FALSE/NOT GIVEN & YES/NO/NOT GIVEN shorthands
  * - Word-limit validation on completion & short-answer questions
  * - Order-independent multi-select grading across linked question numbers
+ *
+ * @author MinhTuMTN
  */
 @Component
 public class ReadingAnswerGrader {
 
+    /** Regex matching optional parenthetical segments such as {@code (the)} */
     private static final Pattern PARENTHETICAL_PATTERN = Pattern.compile("\\(([^()]{1,40})\\)");
+
+    /** Regex extracting leading option letters or Roman numerals from prefixed choices */
     private static final Pattern PREFIXED_OPTION_KEY = Pattern.compile(
             "^([A-Z]|I{1,3}|IV|VI{0,3}|IX|X{1,2})(?:[.):\\-]\\s+|\\s+).+$");
+
+    /** Cap on expanded acceptable-answer variants per candidate */
     private static final int MAX_EXPANSION_VARIANTS = 16;
 
+    /** Lookup map converting UK spellings to canonical US equivalents */
     private static final Map<String, String> UK_TO_US = buildUkToUsSpellingMap();
 
+    /**
+     * Grades all questions in a reading session and computes accuracy, band score, and type breakdown.
+     *
+     * @param groups      question groups included in the session
+     * @param answerKey   authoritative answer key specifications
+     * @param userAnswers map of question number string to user answer
+     * @param testType    IELTS module type for band score lookup
+     * @return aggregated grading result
+     */
     public ReadingGradingResultDto grade(
             List<ReadingQuestionGroupDto> groups,
             List<ReadingAnswerSpecDto> answerKey,
@@ -115,6 +132,16 @@ public class ReadingAnswerGrader {
                 .build();
     }
 
+    /**
+     * Grades a single non-multi-select question and records its result and type counts.
+     *
+     * @param qType      question type
+     * @param item       question item metadata
+     * @param spec       answer key specification, or {@code null} if missing
+     * @param safeAnswers map of user answers
+     * @param results    accumulator list for per-question results
+     * @param typeCounts accumulator map for per-type [correct, total] counts
+     */
     private void gradeSingleQuestion(
             ReadingQuestionType qType,
             ReadingQuestionItemDto item,
@@ -154,6 +181,15 @@ public class ReadingAnswerGrader {
         }
     }
 
+    /**
+     * Grades a {@code MULTIPLE_CHOICE_MULTIPLE} group using order-independent cluster matching.
+     *
+     * @param group          question group
+     * @param answerByNumber answer key map keyed by question number
+     * @param safeAnswers    map of user answers
+     * @param results        accumulator list for per-question results
+     * @param typeCounts     accumulator map for per-type [correct, total] counts
+     */
     private void gradeMcqMultipleGroup(
             ReadingQuestionGroupDto group,
             Map<Integer, ReadingAnswerSpecDto> answerByNumber,
@@ -241,6 +277,12 @@ public class ReadingAnswerGrader {
         }
     }
 
+    /**
+     * Partitions multi-select question items into linked clusters (e.g., questions 21-22).
+     *
+     * @param items question items in the group
+     * @return ordered list of question clusters
+     */
     private List<List<ReadingQuestionItemDto>> partitionMcqMultipleClusters(List<ReadingQuestionItemDto> items) {
         List<List<ReadingQuestionItemDto>> clusters = new ArrayList<>();
         Set<Integer> visited = new HashSet<>();
@@ -273,6 +315,16 @@ public class ReadingAnswerGrader {
         return clusters;
     }
 
+    /**
+     * Evaluates whether a single user answer matches the canonical answer or any acceptable variant.
+     *
+     * @param qType             question type
+     * @param item              question item metadata (used for word-limit checks)
+     * @param userRaw           raw user answer
+     * @param correctRaw        canonical correct answer
+     * @param acceptableAnswers additional acceptable answers
+     * @return {@code true} if the user answer is accepted
+     */
     public boolean isAnswerCorrect(
             ReadingQuestionType qType,
             ReadingQuestionItemDto item,
@@ -337,6 +389,12 @@ public class ReadingAnswerGrader {
         return false;
     }
 
+    /**
+     * Expands slash-separated alternatives and optional parentheticals into concrete answer variants.
+     *
+     * @param raw raw answer specification string
+     * @return list of expanded acceptable strings
+     */
     static List<String> expandAcceptableVariants(String raw) {
         if (StringUtils.isBlank(raw)) {
             return List.of();
@@ -348,6 +406,12 @@ public class ReadingAnswerGrader {
         return new ArrayList<>(results);
     }
 
+    /**
+     * Splits slash-delimited answer alternatives at both phrase and token levels.
+     *
+     * @param raw raw answer string
+     * @return list of alternative phrases
+     */
     private static List<String> expandSlashAlternatives(String raw) {
         if (raw == null) {
             return List.of();
@@ -369,6 +433,12 @@ public class ReadingAnswerGrader {
         return expandTokenSlashes(trimmed);
     }
 
+    /**
+     * Expands inline token slashes (e.g., {@code town/city}) into full phrase combinations.
+     *
+     * @param phrase phrase containing zero or more token-level slashes
+     * @return expanded phrase combinations
+     */
     private static List<String> expandTokenSlashes(String phrase) {
         String[] words = phrase.split("\\s+");
         List<String> combos = new ArrayList<>();
@@ -394,6 +464,12 @@ public class ReadingAnswerGrader {
         return combos;
     }
 
+    /**
+     * Recursively expands optional parenthetical segments into variants with and without the inner text.
+     *
+     * @param input phrase to expand
+     * @param out   accumulator set of expanded variants
+     */
     private static void expandParentheses(String input, Set<String> out) {
         if (out.size() >= MAX_EXPANSION_VARIANTS) {
             return;
@@ -412,6 +488,13 @@ public class ReadingAnswerGrader {
         expandParentheses(withoutInner, out);
     }
 
+    /**
+     * Normalizes free-text answers by standardizing quotes/dashes, stripping outer punctuation,
+     * and canonicalizing UK/US spelling per token.
+     *
+     * @param raw raw answer text
+     * @return canonicalized lowercase string
+     */
     static String canonicalizeFreeText(String raw) {
         if (raw == null) {
             return "";
@@ -447,6 +530,12 @@ public class ReadingAnswerGrader {
         return sb.toString();
     }
 
+    /**
+     * Maps a single lowercase token from UK to US spelling where applicable.
+     *
+     * @param token lowercase word token
+     * @return canonicalized spelling token
+     */
     private static String canonicalizeSpellingToken(String token) {
         String mapped = UK_TO_US.get(token);
         if (mapped != null) {
@@ -471,6 +560,12 @@ public class ReadingAnswerGrader {
         return token;
     }
 
+    /**
+     * Checks whether a word ending in {@code -ise} is always spelled with {@code -ise} in both UK and US English.
+     *
+     * @param token lowercase word token
+     * @return {@code true} if {@code -ise} must not be converted to {@code -ize}
+     */
     private static boolean isAlwaysIse(String token) {
         return Set.of("advise", "arise", "comprise", "compromise", "despise", "devise",
                 "disguise", "enterprise", "exercise", "franchise", "improvise", "merchandise",
@@ -478,6 +573,12 @@ public class ReadingAnswerGrader {
                 "surprise", "televise", "wise").contains(token);
     }
 
+    /**
+     * Counts whitespace-separated words in an answer after stripping outer punctuation.
+     *
+     * @param raw raw user answer
+     * @return word count
+     */
     public static int countWords(String raw) {
         if (StringUtils.isBlank(raw)) {
             return 0;
@@ -491,6 +592,12 @@ public class ReadingAnswerGrader {
                 .count();
     }
 
+    /**
+     * Returns whether a question type is graded by option key (letter or Roman numeral) rather than free text.
+     *
+     * @param type question type
+     * @return {@code true} if graded by normalized option key
+     */
     private static boolean isKeySelectionType(ReadingQuestionType type) {
         return type == ReadingQuestionType.MULTIPLE_CHOICE_SINGLE
                 || type == ReadingQuestionType.MATCHING_HEADINGS
@@ -500,6 +607,12 @@ public class ReadingAnswerGrader {
                 || type == ReadingQuestionType.SUMMARY_COMPLETION_WORD_BANK;
     }
 
+    /**
+     * Normalizes TRUE/FALSE/NOT GIVEN answers and shorthands (T, F, NG).
+     *
+     * @param raw raw answer text
+     * @return canonical uppercase label
+     */
     private static String normalizeTfng(String raw) {
         if (raw == null) return "";
         String norm = raw.trim().toUpperCase(Locale.ROOT).replaceAll("[._-]+", " ").replaceAll("\\s+", " ");
@@ -511,6 +624,12 @@ public class ReadingAnswerGrader {
         };
     }
 
+    /**
+     * Normalizes YES/NO/NOT GIVEN answers and shorthands (Y, N, NG).
+     *
+     * @param raw raw answer text
+     * @return canonical uppercase label
+     */
     private static String normalizeYnng(String raw) {
         if (raw == null) return "";
         String norm = raw.trim().toUpperCase(Locale.ROOT).replaceAll("[._-]+", " ").replaceAll("\\s+", " ");
@@ -522,6 +641,12 @@ public class ReadingAnswerGrader {
         };
     }
 
+    /**
+     * Normalizes an option key by stripping surrounding brackets/punctuation and extracting any leading label.
+     *
+     * @param raw raw option value
+     * @return uppercase normalized key
+     */
     private static String normalizeOptionKey(String raw) {
         if (raw == null) return "";
         String trimmed = raw.trim().replaceAll("^[(\\[]|[)\\].:]+$", "").trim().toUpperCase(Locale.ROOT);
@@ -532,6 +657,12 @@ public class ReadingAnswerGrader {
         return trimmed;
     }
 
+    /**
+     * Extracts individual choice letters/tokens from a multi-select answer string.
+     *
+     * @param raw raw multi-select answer string
+     * @return list of uppercase alphanumeric choice tokens
+     */
     private static List<String> extractChoiceLetters(String raw) {
         if (StringUtils.isBlank(raw)) {
             return List.of();
@@ -548,6 +679,11 @@ public class ReadingAnswerGrader {
         return letters;
     }
 
+    /**
+     * Builds the immutable UK-to-US spelling equivalence dictionary.
+     *
+     * @return immutable map of UK spellings to US spellings
+     */
     private static Map<String, String> buildUkToUsSpellingMap() {
         Map<String, String> m = new HashMap<>();
         m.put("colour", "color");

@@ -1,14 +1,18 @@
 package com.parrotalk.backend.reading;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.parrotalk.backend.constant.reading.ReadingQuestionType;
+import com.parrotalk.backend.constant.reading.ReadingTestType;
 import com.parrotalk.backend.dto.reading.ReadingAnswerSpecDto;
 import com.parrotalk.backend.dto.reading.ReadingParagraphDto;
 import com.parrotalk.backend.dto.reading.ReadingPassageDto;
 import com.parrotalk.backend.dto.reading.ReadingQuestionGroupDto;
 import com.parrotalk.backend.dto.reading.ReadingQuestionItemDto;
-import com.parrotalk.backend.service.reading.ReadingSampleDataInitializer;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 
@@ -21,16 +25,44 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * Verification tests for curated IELTS Reading sample data in {@code db/data/reading_samples.json}.
+ *
+ * @author MinhTuMTN
+ */
 class ReadingSampleDataVerificationTest {
 
+    /** JSON mapper for loading sample seed definitions */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /**
+     * Deserialized seed entry representing a curated IELTS Reading test.
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class SampleTestSeed {
+        private String seedSlug;
+        private String title;
+        private ReadingTestType testType;
+        private int recommendedTimeMinutes;
+        private List<ReadingPassageDto> passages;
+        private List<ReadingQuestionGroupDto> questionGroups;
+        private List<ReadingAnswerSpecDto> answerKey;
+    }
+
+    /**
+     * Verifies sample dataset completeness, question numbering, verbatim evidence quotes, and question type coverage.
+     *
+     * @throws Exception if reading the classpath resource fails
+     */
     @Test
     void sampleDatasetIsValidAndAllEvidenceQuotesMatchPassagesVerbatim() throws Exception {
         ClassPathResource resource = new ClassPathResource("db/data/reading_samples.json");
         assertThat(resource.exists()).isTrue();
 
-        List<ReadingSampleDataInitializer.SampleTestSeed> seeds;
+        List<SampleTestSeed> seeds;
         try (InputStream is = resource.getInputStream()) {
             seeds = objectMapper.readValue(is, new TypeReference<>() {});
         }
@@ -38,7 +70,7 @@ class ReadingSampleDataVerificationTest {
         assertThat(seeds).hasSize(4);
 
         Set<ReadingQuestionType> coveredTypes = new HashSet<>();
-        for (ReadingSampleDataInitializer.SampleTestSeed seed : seeds) {
+        for (SampleTestSeed seed : seeds) {
             Map<String, String> paragraphsById = new HashMap<>();
             for (ReadingPassageDto passage : seed.getPassages()) {
                 for (ReadingParagraphDto para : passage.getParagraphs()) {

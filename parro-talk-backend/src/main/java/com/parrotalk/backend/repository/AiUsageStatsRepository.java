@@ -141,10 +141,10 @@ public interface AiUsageStatsRepository extends org.springframework.data.reposit
             WHERE
             """ + FILTER + """
               AND (CAST(:search AS text) IS NULL
-                   OR LOWER(u.email) LIKE CAST(:search AS text) ESCAPE '\\'
-                   OR LOWER(u.full_name) LIKE CAST(:search AS text) ESCAPE '\\'
-                   OR LOWER(u.username) LIKE CAST(:search AS text) ESCAPE '\\'
-                   OR (e.user_id IS NULL AND 'system' LIKE CAST(:search AS text) ESCAPE '\\'))
+                   OR LOWER(u.email) LIKE CAST(:search AS text) ESCAPE '!'
+                   OR LOWER(u.full_name) LIKE CAST(:search AS text) ESCAPE '!'
+                   OR LOWER(u.username) LIKE CAST(:search AS text) ESCAPE '!'
+                   OR (e.user_id IS NULL AND 'system' LIKE CAST(:search AS text) ESCAPE '!'))
             GROUP BY e.user_id, u.email, u.full_name, u.username, u.is_deleted
             """, nativeQuery = true)
     List<UserRow> byUser(@Param("from") Instant from, @Param("to") Instant to,

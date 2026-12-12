@@ -1,11 +1,11 @@
 # ParroTalk Ops
 
-Lightweight web console to run and schedule the scripts in `../scripts`.
+Lightweight web console to run and schedule the scripts in `./scripts`.
 FastAPI + APScheduler + SQLite, vanilla Alpine.js UI (no build step), live logs via SSE.
 
 ## Deploy (on the VPS)
 ```bash
-cd ops-console
+cd parro-talk-batch
 cp .env.example .env && nano .env      # set OPS_PASSWORD, DATABASE_URL, API keys, PARROTALK_NETWORK
 docker compose up -d --build
 # open http://100.89.60.10:8088  (Basic auth: OPS_USER / OPS_PASSWORD)

@@ -26,39 +26,6 @@ interface ApiResponse<T> {
   result: T;
 }
 
-const GUEST_TOKENS_STORAGE_KEY = "parrotalk_reading_guest_tokens";
-
-function readGuestTokensMap(): Record<string, string> {
-  if (typeof window === "undefined") return {};
-  try {
-    const raw = localStorage.getItem(GUEST_TOKENS_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
-  } catch {
-    return {};
-  }
-}
-
-export function saveReadingGuestToken(sessionId: string, token: string | null | undefined): void {
-  if (typeof window === "undefined" || !token) return;
-  try {
-    const map = readGuestTokensMap();
-    map[sessionId] = token;
-    localStorage.setItem(GUEST_TOKENS_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-export function getReadingGuestToken(sessionId: string): string | undefined {
-  const map = readGuestTokensMap();
-  return map[sessionId];
-}
-
-function guestHeader(sessionId: string): Record<string, string> {
-  const token = getReadingGuestToken(sessionId);
-  return token ? { "X-Reading-Guest-Token": token } : {};
-}
-
 export const readingService = {
   async listPublicTests(params?: {
     testType?: ReadingTestType;
@@ -145,7 +112,6 @@ export const readingService = {
     testId: string,
     payload: {
       title: string;
-      description?: string | null;
       testType?: ReadingTestType;
       visibility?: ReadingTestVisibility;
       recommendedTimeMinutes?: number;
@@ -216,11 +182,7 @@ export const readingService = {
       "/reading/sessions",
       payload
     );
-    const result = res.data.result;
-    if (result.guestToken) {
-      saveReadingGuestToken(result.sessionId, result.guestToken);
-    }
-    return result;
+    return res.data.result;
   },
 
   async listMySessions(page = 0, size = 15): Promise<PageResponse<ReadingSessionSummaryDto>> {
@@ -240,8 +202,7 @@ export const readingService = {
 
   async getSession(sessionId: string): Promise<ReadingSessionResponseDto> {
     const res = await axiosInstance.get<ApiResponse<ReadingSessionResponseDto>>(
-      `/reading/sessions/${sessionId}`,
-      { headers: guestHeader(sessionId) }
+      `/reading/sessions/${sessionId}`
     );
     return res.data.result;
   },
@@ -252,8 +213,7 @@ export const readingService = {
   ): Promise<ReadingSessionResponseDto> {
     const res = await axiosInstance.patch<ApiResponse<ReadingSessionResponseDto>>(
       `/reading/sessions/${sessionId}`,
-      payload,
-      { headers: guestHeader(sessionId) }
+      payload
     );
     return res.data.result;
   },
@@ -264,8 +224,7 @@ export const readingService = {
   ): Promise<ReadingSessionResponseDto> {
     const res = await axiosInstance.post<ApiResponse<ReadingSessionResponseDto>>(
       `/reading/sessions/${sessionId}/submit`,
-      finalState ?? {},
-      { headers: guestHeader(sessionId) }
+      finalState ?? {}
     );
     return res.data.result;
   },

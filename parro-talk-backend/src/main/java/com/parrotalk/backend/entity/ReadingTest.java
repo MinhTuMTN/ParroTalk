@@ -35,7 +35,9 @@ import java.util.UUID;
 @Entity
 @Table(name = "reading_tests", indexes = {
         @Index(name = "idx_reading_tests_visibility_created", columnList = "visibility, status, created_at"),
-        @Index(name = "idx_reading_tests_owner_created", columnList = "owner_id, created_at")
+        @Index(name = "idx_reading_tests_owner_created", columnList = "owner_id, created_at"),
+        @Index(name = "idx_reading_tests_public_category", columnList = "visibility, status, category, created_at"),
+        @Index(name = "idx_reading_tests_public_cefr", columnList = "visibility, status, cefr_level, created_at")
 })
 @Getter
 @Setter
@@ -59,10 +61,6 @@ public class ReadingTest extends BaseEntity {
     /** Display title of the reading test */
     @Column(name = "title", nullable = false, length = 300)
     private String title;
-
-    /** Optional description or summary of the test */
-    @Column(name = "description", columnDefinition = "TEXT")
-    private String description;
 
     /** IELTS Reading module type (Academic or General Training) */
     @Enumerated(EnumType.STRING)
@@ -128,4 +126,12 @@ public class ReadingTest extends BaseEntity {
     /** Comma-separated question type tags for filtering */
     @Column(name = "question_type_tags", length = 500)
     private String questionTypeTags;
+
+    /** Book or collection category for catalog grouping */
+    @Column(name = "category", length = 120)
+    private String category;
+
+    /** CEFR proficiency level (A1, A2, B1, B2, C1, C2) */
+    @Column(name = "cefr_level", length = 16)
+    private String cefrLevel;
 }

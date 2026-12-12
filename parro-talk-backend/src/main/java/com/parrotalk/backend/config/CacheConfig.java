@@ -3,6 +3,7 @@ package com.parrotalk.backend.config;
 import java.time.Duration;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.interceptor.CacheErrorHandler;
 import org.springframework.cache.interceptor.SimpleCacheErrorHandler;
@@ -53,6 +54,7 @@ public class CacheConfig implements CachingConfigurer {
     }
 
     @Bean
+    @ConditionalOnProperty(name = "spring.cache.type", havingValue = "redis", matchIfMissing = true)
     public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory, ObjectMapper baseMapper) {
         ObjectMapper redisMapper = baseMapper.copy();
         redisMapper.registerModule(new CoreJackson2Module());
