@@ -1,0 +1,31 @@
+# Run from this folder:  docker compose up -d --build
+services:
+  ops:
+    build:
+      context: ..
+      dockerfile: ops-console/Dockerfile
+    image: parrotalk-ops:latest
+    container_name: parrotalk-ops
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    ports:
+      # Only reachable from inside the VPS (Tailscale/internal address)
+      - "${BIND_ADDR:-100.89.60.10}:${OPS_PORT:-8088}:8088"
+    volumes:
+      - ops-data:/data
+      - ../scripts:/repo/scripts:ro
+      - ../parro-talk-audio-service/app:/repo/parro-talk-audio-service/app:ro
+      - ./jobs.yaml:/repo/ops-console/jobs.yaml:ro
+    networks: [default, parrotalk]
+    mem_limit: 1g
+
+volumes:
+  ops-data:
+
+networks:
+  parrotalk:
+    # Existing docker network where Postgres/backend live (docker network ls)
+    name: ${PARROTALK_NETWORK:-parrotalk_default}
+    external: true

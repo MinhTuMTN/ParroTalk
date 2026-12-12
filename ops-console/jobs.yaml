@@ -1,0 +1,113 @@
+# Manifest of runnable scripts. Add a new entry here to expose a new script in the UI.
+# arg kinds: int | float | text | secret | bool | select
+#   bool: store_true flag (or `negatable: true` for argparse.BooleanOptionalAction -> --x / --no-x)
+#   positional: true -> value appended without a flag
+# requires_env: list of alternatives; UI warns when none is fully set in the container env
+jobs:
+  - id: backfill_edge_tts
+    name: Backfill Edge-TTS
+    script: scripts/backfill_edge_tts.py
+    description: Thay audio_url thiếu hoặc bị chặn trong vocabulary_pronunciations bằng audio Edge TTS upload lên Cloudinary.
+    tags: [python, db, cloudinary]
+    requires_env: ["CLOUDINARY_CLOUD_NAME,CLOUDINARY_API_KEY,CLOUDINARY_API_SECRET"]
+    args:
+      - {name: concurrency, flag: --concurrency, kind: int, default: 8, label: Concurrency}
+      - {name: batch_size, flag: --batch-size, kind: int, default: 50, label: Batch size}
+      - {name: limit, flag: --limit, kind: int, label: Limit, help: Để trống = không giới hạn}
+      - {name: dry_run, flag: --dry-run, kind: bool, default: true, label: Dry run}
+
+  - id: backfill_lesson_embeddings
+    name: Backfill Lesson Embeddings
+    script: scripts/backfill_lesson_embeddings.py
+    description: Tạo embedding bge-m3 cho lesson qua Cloudflare Workers AI (hoặc chạy thử semantic search).
+    tags: [python, db, cloudflare]
+    requires_env: ["CLOUDFLARE_ACCOUNT_ID,CLOUDFLARE_API_TOKEN"]
+    args:
+      - {name: limit, flag: --limit, kind: int, label: Limit}
+      - {name: batch_size, flag: --batch-size, kind: int, default: 8, label: Batch size}
+      - {name: delay_ms, flag: --delay-ms, kind: int, default: 150, label: Delay (ms)}
+      - {name: max_retries, flag: --max-retries, kind: int, default: 4, label: Max retries}
+      - {name: force, flag: --force, kind: bool, label: Force re-embed}
+      - {name: include_all, flag: --include-all, kind: bool, label: Include all lessons}
+      - {name: dry_run, flag: --dry-run, kind: bool, default: true, label: Dry run}
+      - {name: search, flag: --search, kind: text, label: Search query, advanced: true, help: Nếu nhập sẽ chạy smoke test thay vì backfill}
+      - {name: top_k, flag: --top-k, kind: int, default: 5, label: Top K, advanced: true}
+      - {name: model, flag: --model, kind: text, label: Model, advanced: true}
+
+  - id: backfill_word_forms
+    name: Backfill Word Forms
+    script: scripts/backfill_word_forms.py
+    description: Điền vocabularies.word_forms bằng lemminflect.
+    tags: [python, db]
+    args:
+      - {name: only_empty, flag: --only-empty, kind: bool, negatable: true, default: true, label: Only empty}
+      - {name: workers, flag: --workers, kind: int, label: Workers}
+      - {name: batch_size, flag: --batch-size, kind: int, default: 500, label: Batch size}
+      - {name: dry_run, flag: --dry-run, kind: bool, default: true, label: Dry run}
+      - {name: sample, flag: --sample, kind: text, label: Sample words, advanced: true, help: "vd: story,find,child (không cần DB)"}
+
+  - id: check_groq_keys
+    name: Check Groq Keys
+    script: scripts/check_groq_keys.py
+    description: Kiểm tra danh sách Groq API key. Key để trống sẽ lấy GROQ_API_KEYS từ môi trường container.
+    tags: [python, groq]
+    args:
+      - {name: keys, kind: secret, positional: true, fallback_env: GROQ_API_KEYS, label: Keys (comma-separated), help: Để trống = dùng GROQ_API_KEYS trong .env}
+      - {name: timeout, flag: --timeout, kind: float, default: 15, label: Timeout (s)}
+      - {name: strict_ok, flag: --strict-ok, kind: bool, label: Strict OK only}
+      - {name: print_valid, flag: --print-valid, kind: bool, label: Print valid keys (masked)}
+      - {name: model, flag: --model, kind: text, label: Model, advanced: true}
+    fixed_args: [--no-clipboard]
+
+  - id: classify_unclassified_lessons
+    name: Classify Lessons
+    script: scripts/classify_unclassified_lessons.py
+    description: Gán category cho lesson chưa phân loại bằng Cloudflare Workers AI.
+    tags: [python, db, cloudflare]
+    requires_env: ["CLOUDFLARE_ACCOUNT_ID,CLOUDFLARE_API_TOKEN"]
+    args:
+      - {name: limit, flag: --limit, kind: int, label: Limit}
+      - {name: max_categories, flag: --max-categories, kind: int, label: Max categories}
+      - {name: delay_ms, flag: --delay-ms, kind: int, label: Delay (ms)}
+      - {name: max_retries, flag: --max-retries, kind: int, label: Max retries}
+      - {name: force, flag: --force, kind: bool, label: Force re-classify}
+      - {name: include_all, flag: --include-all, kind: bool, label: Include all lessons}
+      - {name: dry_run, flag: --dry-run, kind: bool, default: true, label: Dry run}
+      - {name: exclude_slugs, flag: --exclude-slugs, kind: text, label: Exclude slugs, advanced: true}
+      - {name: model, flag: --model, kind: text, label: Model, advanced: true}
+
+  - id: estimate_translation_tokens
+    name: Estimate Translation Tokens
+    script: scripts/estimate_translation_tokens.py
+    description: Ước tính token và chi phí dịch lại toàn bộ lesson trên nhiều model LLM. Chỉ đọc DB.
+    tags: [python, db, read-only]
+    args:
+      - {name: target_language, flag: --target-language, kind: text, default: vi, label: Target language}
+      - {name: batch_size, flag: --batch-size, kind: int, default: 20, label: Batch size}
+      - {name: context_window, flag: --context-window, kind: int, default: 3, label: Context window}
+      - {name: limit, flag: --limit, kind: int, label: Limit}
+      - {name: usd_to_vnd, flag: --usd-to-vnd, kind: float, default: 25500, label: USD → VND}
+      - {name: missing_only, flag: --missing-only, kind: bool, label: Missing only}
+
+  - id: retry_lessons_gradually
+    name: Retry Lessons Gradually
+    script: scripts/retry_lessons_gradually.py
+    description: Retry dần các lesson trên production trong giới hạn quota Groq (tuần tự, có cooldown). Cần PARROTALK_ADMIN_* trong .env.
+    tags: [python, api, groq]
+    # any one alternative must be fully set (comma = all of)
+    requires_env: ["PARROTALK_ADMIN_TOKEN", "PARROTALK_ADMIN_EMAIL,PARROTALK_ADMIN_PASSWORD"]
+    args:
+      - {name: max_lessons, flag: --max-lessons, kind: int, label: Max lessons}
+      - {name: max_minutes, flag: --max-minutes, kind: int, label: Max audio minutes}
+      - {name: max_groq_tokens, flag: --max-groq-tokens, kind: int, label: Max Groq tokens}
+      - {name: visibility, flag: --visibility, kind: select, choices: [PUBLISHED, HIDDEN], label: Visibility}
+      - {name: delay_seconds, flag: --delay-seconds, kind: int, default: 15, label: Delay (s)}
+      - {name: safety_ratio, flag: --safety-ratio, kind: float, label: Safety ratio}
+      - {name: retry_failed, flag: --retry-failed, kind: bool, label: Retry failed}
+      - {name: no_cutoff, flag: --no-cutoff, kind: bool, label: No cutoff}
+      - {name: dry_run, flag: --dry-run, kind: bool, default: true, label: Dry run}
+      - {name: cutoff, flag: --cutoff, kind: text, label: Cutoff (ISO), advanced: true}
+      - {name: lesson_timeout, flag: --lesson-timeout, kind: int, default: 900, label: Lesson timeout (s), advanced: true}
+      - {name: max_consecutive_failures, flag: --max-consecutive-failures, kind: int, default: 2, label: Max consecutive failures, advanced: true}
+    # scripts/ is mounted read-only; keep the checkpoint in the persistent data volume
+    fixed_args: [--checkpoint=/data/retry_lessons_checkpoint.json]

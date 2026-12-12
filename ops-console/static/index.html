@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ParroTalk Ops</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2322C55E'/%3E%3Cpath d='M7 8l4 4-4 4M13 16h4' stroke='%230F172A' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/vendor/alpine.min.js"></script>
+<script src="/app.js"></script>
+</head>
+<body x-data="ops()" x-init="init()" @keydown.window="onKey($event)">
+
+<aside class="sidebar">
+  <a class="brand" href="#/">
+    <span class="logo" x-html="icon('terminal')"></span>
+    <span><b>ParroTalk Ops</b><small>Internal job console</small></span>
+  </a>
+  <nav>
+    <template x-for="n in nav" :key="n.id">
+      <a :href="'#/' + n.path" class="nav-item" :class="{active: section === n.id}">
+        <span x-html="icon(n.icon)"></span><span x-text="n.label"></span>
+        <em class="badge-count" x-show="n.id==='runs' && stats.running>0" x-text="stats.running"></em>
+      </a>
+    </template>
+  </nav>
+  <div class="side-foot">
+    <span class="dot ok"></span> <span x-text="'Max ' + config.max_concurrent + ' concurrent · ' + config.timezone"></span>
+  </div>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <div class="crumbs">
+      <template x-for="(c, i) in crumbs" :key="i">
+        <span><a :href="c.href" x-text="c.label" x-show="c.href"></a><b x-show="!c.href" x-text="c.label"></b><i x-show="i < crumbs.length-1">/</i></span>
+      </template>
+    </div>
+    <div class="top-right">
+      <div class="search">
+        <span x-html="icon('search')"></span>
+        <input x-ref="search" x-model="q" placeholder="Search jobs, runs…" @focus="searchOpen=true" @blur="setTimeout(()=>searchOpen=false,150)">
+        <kbd>⌘K</kbd>
+        <div class="results" x-cloak x-show="searchOpen && q">
+          <template x-for="j in jobs.filter(j => (j.name+j.id).toLowerCase().includes(q.toLowerCase()))" :key="j.id">
+            <a :href="'#/jobs/' + j.id" @click="q=''" x-text="j.name"></a>
+          </template>
+        </div>
+      </div>
+      <span class="pill"><span x-html="icon('lock')"></span> Private</span>
+    </div>
+  </header>
+
+  <main class="content">
+    <div class="toast" x-cloak x-show="toast" x-transition.opacity x-text="toast" :class="toastKind"></div>
+
+    <!-- OVERVIEW -->
+    <section x-cloak x-show="section==='overview'">
+      <h1>Overview</h1>
+      <div class="stats">
+        <div class="card stat"><span>Running now</span><b x-text="stats.running"></b><small>queued + running</small></div>
+        <div class="card stat"><span>Runs · 24h</span><b x-text="stats.runs_24h"></b><small>all triggers</small></div>
+        <div class="card stat" :class="{bad: stats.failures_24h>0}"><span>Failures · 24h</span><b x-text="stats.failures_24h"></b><small x-text="stats.failures_24h ? 'needs attention' : 'all healthy'"></small></div>
+        <div class="card stat"><span>Next scheduled</span><b class="accent" x-text="stats.next_run ? rel(stats.next_run) : '—'"></b><small x-text="stats.active_schedules + ' active schedules'"></small></div>
+      </div>
+      <h2>Jobs</h2>
+      <div class="job-grid">
+        <template x-for="j in jobs" :key="j.id">
+          <a class="card job-card" :href="'#/jobs/' + j.id">
+            <div class="row"><b x-text="j.name"></b><span class="dot" :class="dotClass(j.last_run && j.last_run.status)"></span></div>
+            <p x-text="j.description"></p>
+            <div class="tags"><template x-for="t in j.tags" :key="t"><span class="tag" x-text="t"></span></template></div>
+          </a>
+        </template>
+      </div>
+      <h2>Recent runs</h2>
+      <table class="tbl"><thead><tr><th>Status</th><th>Run</th><th>Job</th><th>Trigger</th><th>Duration</th><th>Started</th></tr></thead>
+        <tbody>
+          <template x-for="r in runs.slice(0,8)" :key="r.id">
+            <tr class="click" @click="location.hash='#/runs/'+r.id">
+              <td><span class="status" :class="r.status" x-text="r.status"></span></td>
+              <td class="mono" x-text="'#'+r.id"></td><td x-text="jobName(r.job_id)"></td>
+              <td x-text="r.trigger + (r.attempt>1 ? ' · retry '+(r.attempt-1) : '')"></td>
+              <td class="mono" x-text="duration(r)"></td><td x-text="ago(r.started_at||r.created_at)"></td>
+            </tr>
+          </template>
+          <tr x-show="!runs.length"><td colspan="6" class="empty">No runs yet — open a job and press Run now.</td></tr>
+        </tbody></table>
+    </section>
+
+    <!-- JOBS LIST -->
+    <section x-cloak x-show="section==='jobs' && !jobId">
+      <h1>Jobs</h1>
+      <p class="sub">Scripts exposed from <code>ops-console/jobs.yaml</code></p>
+      <div class="job-grid">
+        <template x-for="j in jobs" :key="j.id">
+          <a class="card job-card" :href="'#/jobs/' + j.id">
+            <div class="row"><b x-text="j.name"></b><span class="dot" :class="dotClass(j.last_run && j.last_run.status)"></span></div>
+            <small class="warn-t" x-show="j.missing_env && j.missing_env.length">⚠ missing env</small>
+            <code class="path" x-text="j.script"></code>
+            <p x-text="j.description"></p>
+            <div class="tags"><template x-for="t in j.tags" :key="t"><span class="tag" x-text="t"></span></template></div>
+          </a>
+        </template>
+      </div>
+    </section>
+
+    <!-- JOB DETAIL -->
+    <section x-cloak x-show="section==='jobs' && jobId" class="split">
+      <template x-if="job">
+        <div class="card form-card">
+          <h2 x-text="job.name"></h2>
+          <code class="path" x-text="job.script"></code>
+          <p class="desc" x-text="job.description"></p>
+          <div class="tags"><template x-for="t in job.tags" :key="t"><span class="tag" x-text="t"></span></template></div>
+          <div class="warnbox" x-show="job.missing_env && job.missing_env.length">
+            Thiếu biến môi trường trong <code>.env</code>, cần một trong: <b x-text="job.missing_env.join('  hoặc  ')"></b>
+          </div>
+          <hr>
+          <div class="fields">
+            <template x-for="a in job.args.filter(a => !a.advanced)" :key="a.name">
+              <div class="field" :class="{wide: a.kind==='secret'||a.kind==='text', sw: a.kind==='bool'}">
+                <template x-if="a.kind==='bool'"><label class="switch"><input type="checkbox" x-model="form[a.name]" @change="refreshPreview()"><i></i><span x-text="a.label"></span></label></template>
+                <template x-if="a.kind!=='bool'"><div>
+                  <label x-text="a.label"></label>
+                  <template x-if="a.kind==='select'"><select x-model="form[a.name]" @change="refreshPreview()"><option value="">—</option><template x-for="c in a.choices"><option :value="c" x-text="c"></option></template></select></template>
+                  <template x-if="a.kind==='int'||a.kind==='float'"><input type="number" :step="a.kind==='float'?'any':1" x-model="form[a.name]" @input="refreshPreview()"></template>
+                  <template x-if="a.kind==='text'"><input type="text" x-model="form[a.name]" @input="refreshPreview()"></template>
+                  <template x-if="a.kind==='secret'"><input type="password" autocomplete="off" x-model="form[a.name]" @input="refreshPreview()"></template>
+                  <small x-show="a.help" x-text="a.help"></small>
+                </div></template>
+              </div>
+            </template>
+          </div>
+          <details x-show="job.args.some(a => a.advanced)">
+            <summary>Advanced options</summary>
+            <div class="fields">
+              <template x-for="a in job.args.filter(a => a.advanced)" :key="a.name">
+                <div class="field" :class="{wide: a.kind==='text'||a.kind==='secret'}">
+                  <label x-text="a.label"></label>
+                  <template x-if="a.kind==='text'"><input type="text" x-model="form[a.name]" @input="refreshPreview()"></template>
+                  <template x-if="a.kind==='int'||a.kind==='float'"><input type="number" :step="a.kind==='float'?'any':1" x-model="form[a.name]" @input="refreshPreview()"></template>
+                  <small x-show="a.help" x-text="a.help"></small>
+                </div>
+              </template>
+            </div>
+          </details>
+          <label class="cap">Command preview</label>
+          <pre class="cmd" x-text="preview"></pre>
+          <div class="actions">
+            <button class="btn primary" @click="runJob()" :disabled="busy"><span x-html="icon('play')"></span> Run now</button>
+            <button class="btn" @click="openSchedule(null, job.id)"><span x-html="icon('clock')"></span> Schedule…</button>
+          </div>
+        </div>
+      </template>
+      <div class="card viewer-card" x-show="viewer.run">
+        <template x-if="viewer.run"><div class="viewer-head">
+          <div><h2 x-text="'Run #' + viewer.run.id"></h2><span class="status" :class="viewer.status" x-text="viewer.status"></span><span class="mono muted" x-text="elapsed"></span></div>
+          <div class="actions">
+            <button class="btn danger" x-show="active(viewer.status)" @click="stopRun(viewer.run.id)">Stop</button>
+            <a class="btn" :href="'/api/runs/'+viewer.run.id+'/log'">Download log</a>
+          </div>
+        </div></template>
+        <div class="logtools">
+          <div class="search-in"><span x-html="icon('search')"></span><input x-model="viewer.filter" placeholder="Search in log"></div>
+          <label class="switch"><input type="checkbox" x-model="viewer.follow"><i></i><span>Follow</span></label>
+        </div>
+        <div class="log" @scroll="onLogScroll($event)">
+          <template x-for="l in visibleLines" :key="l.n">
+            <div class="ln" :class="l.cls"><span class="no" x-text="l.n"></span><span class="tx" x-text="l.t"></span></div>
+          </template>
+          <div class="ln" x-show="!viewer.lines.length"><span class="tx muted">Waiting for output…</span></div>
+        </div>
+      </div>
+      <div class="card viewer-card empty-viewer" x-show="!viewer.run"><span x-html="icon('terminal')"></span><p>Run output will stream here.</p></div>
+    </section>
+
+    <!-- SCHEDULES -->
+    <section x-cloak x-show="section==='schedules'">
+      <div class="page-head"><div><h1>Schedules</h1><p class="sub">Cron-based recurring jobs</p></div>
+        <button class="btn primary" @click="openSchedule(null)"><span x-html="icon('plus')"></span> New schedule</button></div>
+      <table class="tbl">
+        <thead><tr><th>Enabled</th><th>Job</th><th>Cron</th><th>Next run</th><th>Last run</th><th></th></tr></thead>
+        <tbody>
+          <template x-for="s in schedules" :key="s.id">
+            <tr>
+              <td><label class="switch"><input type="checkbox" :checked="s.enabled" @change="toggleSchedule(s)"><i></i></label></td>
+              <td><b x-text="jobName(s.job_id)"></b><small class="block" x-text="s.timezone + ' · ' + s.policy + (s.retries ? ' · retry×'+s.retries : '')"></small></td>
+              <td class="mono" x-text="s.cron"></td>
+              <td x-text="s.enabled && s.next_run ? fmt(s.next_run) + ' (' + rel(s.next_run) + ')' : 'Paused'"></td>
+              <td><template x-if="s.last_run"><a :href="'#/runs/'+s.last_run.id"><span class="status" :class="s.last_run.status" x-text="s.last_run.status"></span> <span class="muted" x-text="ago(s.last_run.started_at)"></span></a></template><span x-show="!s.last_run" class="muted">—</span></td>
+              <td class="row-actions"><button class="btn sm" @click="runSchedule(s)">Run now</button><button class="btn sm" @click="openSchedule(s)">Edit</button><button class="btn sm danger-o" @click="deleteSchedule(s)">Delete</button></td>
+            </tr>
+          </template>
+          <tr x-show="!schedules.length"><td colspan="6" class="empty">No schedules yet.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- RUNS -->
+    <section x-cloak x-show="section==='runs' && !runId">
+      <div class="page-head"><div><h1>Runs</h1><p class="sub">Latest 100 runs</p></div>
+        <select x-model="runFilter" class="sel"><option value="">All jobs</option><template x-for="j in jobs"><option :value="j.id" x-text="j.name"></option></template></select></div>
+      <table class="tbl">
+        <thead><tr><th>Status</th><th>Run</th><th>Job</th><th>Trigger</th><th>Duration</th><th>Exit</th><th>Started</th></tr></thead>
+        <tbody>
+          <template x-for="r in runs.filter(r => !runFilter || r.job_id===runFilter)" :key="r.id">
+            <tr class="click" @click="location.hash='#/runs/'+r.id">
+              <td><span class="status" :class="r.status" x-text="r.status"></span></td>
+              <td class="mono" x-text="'#'+r.id"></td><td x-text="jobName(r.job_id)"></td>
+              <td x-text="r.trigger + (r.attempt>1 ? ' · retry '+(r.attempt-1) : '')"></td>
+              <td class="mono" x-text="duration(r)"></td><td class="mono" x-text="r.exit_code ?? '—'"></td>
+              <td x-text="fmt(r.started_at||r.created_at)"></td>
+            </tr>
+          </template>
+          <tr x-show="!runs.length"><td colspan="7" class="empty">No runs yet.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <template x-if="section==='runs' && runId"><section>
+      <div class="card viewer-card full" x-show="viewer.run">
+        <template x-if="viewer.run"><div class="viewer-head">
+          <div><h2 x-text="'Run #' + viewer.run.id + ' · ' + jobName(viewer.run.job_id)"></h2><span class="status" :class="viewer.status" x-text="viewer.status"></span><span class="mono muted" x-text="elapsed"></span>
+            <code class="path block" x-text="viewer.run.command"></code></div>
+          <div class="actions">
+            <button class="btn danger" x-show="active(viewer.status)" @click="stopRun(viewer.run.id)">Stop</button>
+            <a class="btn" :href="'/api/runs/'+viewer.run.id+'/log'">Download log</a>
+          </div>
+        </div></template>
+        <div class="logtools">
+          <div class="search-in"><span x-html="icon('search')"></span><input x-model="viewer.filter" placeholder="Search in log"></div>
+          <label class="switch"><input type="checkbox" x-model="viewer.follow"><i></i><span>Follow</span></label>
+        </div>
+        <div class="log" @scroll="onLogScroll($event)">
+          <template x-for="l in visibleLines" :key="l.n">
+            <div class="ln" :class="l.cls"><span class="no" x-text="l.n"></span><span class="tx" x-text="l.t"></span></div>
+          </template>
+          <div class="ln" x-show="!viewer.lines.length"><span class="tx muted">Waiting for output…</span></div>
+        </div>
+      </div>
+    </section></template>
+  </main>
+</div>
+
+<!-- schedule drawer -->
+<div class="scrim" x-cloak x-show="drawer" x-transition.opacity @click="drawer=null"></div>
+<aside class="drawer" x-cloak x-show="drawer" x-transition:enter="slide-in" x-transition:leave="slide-out" @keydown.escape.window="drawer=null">
+  <template x-if="drawer">
+    <div class="drawer-body">
+      <div class="drawer-head"><h2 x-text="drawer.id ? 'Edit schedule' : 'New schedule'"></h2><button class="icon-btn" @click="drawer=null" aria-label="Close" x-html="icon('x')"></button></div>
+      <label>Job</label>
+      <select x-model="drawer.job_id" @change="drawer.args=defaults(jobOf(drawer.job_id))"><template x-for="j in jobs" :key="j.id"><option :value="j.id" x-text="j.name"></option></template></select>
+      <label>Cron expression</label>
+      <input class="mono" x-model="drawer.cron" @input.debounce.300ms="previewSchedule()" placeholder="0 2 * * *">
+      <div class="chips"><template x-for="p in presets" :key="p.cron"><button type="button" class="chip" :class="{on: drawer.cron===p.cron}" @click="drawer.cron=p.cron; previewSchedule()" x-text="p.label"></button></template></div>
+      <label>Timezone</label>
+      <input x-model="drawer.timezone" @input.debounce.300ms="previewSchedule()" placeholder="Asia/Ho_Chi_Minh">
+      <label>Arguments</label>
+      <div class="fields tight">
+        <template x-for="a in jobOf(drawer.job_id).args" :key="a.name">
+          <div class="field" :class="{wide: a.kind==='text'||a.kind==='secret'}">
+            <template x-if="a.kind==='bool'"><label class="switch"><input type="checkbox" x-model="drawer.args[a.name]"><i></i><span x-text="a.label"></span></label></template>
+            <template x-if="a.kind!=='bool' && a.kind!=='secret'"><div><label x-text="a.label"></label>
+              <template x-if="a.kind==='select'"><select x-model="drawer.args[a.name]"><option value="">—</option><template x-for="c in a.choices"><option :value="c" x-text="c"></option></template></select></template>
+              <template x-if="a.kind==='int'||a.kind==='float'"><input type="number" step="any" x-model="drawer.args[a.name]"></template>
+              <template x-if="a.kind==='text'"><input x-model="drawer.args[a.name]"></template></div></template>
+          </div>
+        </template>
+      </div>
+      <div class="two">
+        <div><label>Overlap policy</label><select x-model="drawer.policy"><option value="skip">Skip if running</option><option value="allow">Allow overlap</option></select></div>
+        <div><label>Retries on failure</label><input type="number" min="0" max="10" x-model.number="drawer.retries"></div>
+      </div>
+      <label class="switch top"><input type="checkbox" x-model="drawer.enabled"><i></i><span>Enabled</span></label>
+      <div class="upcoming"><b>Upcoming runs</b>
+        <p class="err" x-show="drawerErr" x-text="drawerErr"></p>
+        <ul><template x-for="t in upcoming" :key="t"><li class="mono" x-text="fmt(t)"></li></template></ul></div>
+      <div class="actions sticky"><button class="btn primary" @click="saveSchedule()">Save</button><button class="btn" @click="drawer=null">Cancel</button></div>
+    </div>
+  </template>
+</aside>
+</body>
+</html>

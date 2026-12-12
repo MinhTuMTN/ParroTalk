@@ -1,0 +1,11 @@
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+apscheduler>=3.10,<4
+pyyaml>=6
+# --- dependencies of the scripts/ folder ---
+requests>=2.32
+psycopg2-binary
+python-dotenv
+lemminflect
+edge-tts>=6.1.12
+cloudinary>=1.41.0
