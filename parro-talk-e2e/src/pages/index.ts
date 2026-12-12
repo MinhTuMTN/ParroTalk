@@ -1,3 +1,3 @@
-export * from './base.page';
-export * from './login.page';
-export * from './library.page';
+export * from './BasePage';
+export * from './LoginPage';
+export * from './LibraryPage';
