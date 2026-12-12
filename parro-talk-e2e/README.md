@@ -19,5 +19,6 @@ npm run test:smoke
 - `src/utils/` – logger, wait helpers
 - `tests/setup/auth.setup.ts` – API login once per role → `.auth/<role>.json`
 - `tests/spec/<function>/` – test cases, one subfolder per function under test (e.g. `tests/spec/smoke/`)
+- `tests/spec/e2e/` – multi-step end-to-end user journeys
 
 Targets staging/prod URLs: only use dedicated test accounts and avoid destructive writes.
