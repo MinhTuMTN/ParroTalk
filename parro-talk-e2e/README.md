@@ -18,6 +18,6 @@ npm run test:smoke
 - `src/data/factory.ts` – test data factories (prefixed `e2e`)
 - `src/utils/` – logger, wait helpers
 - `tests/setup/auth.setup.ts` – API login once per role → `.auth/<role>.json`
-- `tests/smoke/` – sample tests
+- `tests/spec/<function>/` – test cases, one subfolder per function under test (e.g. `tests/spec/smoke/`)
 
 Targets staging/prod URLs: only use dedicated test accounts and avoid destructive writes.

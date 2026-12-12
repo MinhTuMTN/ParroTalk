@@ -1,5 +1,5 @@
-import { test, expect } from '../../src/fixtures';
-import { authFile, hasCredentials } from '../../src/config/env';
+import { test, expect } from '../../../src/fixtures';
+import { authFile, hasCredentials } from '../../../src/config/env';
 
 test.describe('smoke @smoke', () => {
   test('login page renders', async ({ loginPage }) => {
