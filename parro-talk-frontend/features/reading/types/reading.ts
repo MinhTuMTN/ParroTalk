@@ -277,6 +277,7 @@ export interface ReadingSessionSummaryDto {
   elapsedSeconds: number;
   timeLimitSeconds?: number | null;
   status: ReadingSessionStatus;
+  answeredCount?: number | null;
   correctCount?: number | null;
   totalQuestions?: number | null;
   accuracyPercent?: number | null;
@@ -284,6 +285,15 @@ export interface ReadingSessionSummaryDto {
   createdAt: string;
   updatedAt?: string | null;
   submittedAt?: string | null;
+}
+
+export interface ReadingStartSessionRequestDto {
+  testId: string;
+  mode: ReadingPracticeMode;
+  timerMode?: ReadingTimerMode;
+  customTimeMinutes?: number;
+  selectedPassageNumbers?: number[];
+  replaceExisting?: boolean;
 }
 
 export interface ReadingContextualLookupRequestDto {

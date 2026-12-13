@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -15,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -625,11 +627,6 @@ public class ReadingService {
         ReadingTest test = findTestOrThrow(req.getTestId());
         ensureCanReadTest(test, user);
 
-        if (test.getStatus() == ReadingTestStatus.PENDING_REVIEW && isOwnerOrAdmin(test, user)) {
-            test.setStatus(ReadingTestStatus.READY);
-            readingTestRepository.save(test);
-        }
-
         List<ReadingPassageDto> allPassages = readPassages(test);
         Set<Integer> availablePassageNumbers = new LinkedHashSet<>();
         for (ReadingPassageDto p : allPassages) {
@@ -653,6 +650,18 @@ public class ReadingService {
                     HttpStatus.BAD_REQUEST);
         }
         selectedPassages.sort(Integer::compareTo);
+
+        if (Boolean.TRUE.equals(req.getReplaceExisting())) {
+            readingSessionRepository.hardDeleteInProgressByUserIdAndTestId(user.getId(), test.getId());
+        } else if (readingSessionRepository.existsByTestIdAndUserIdAndStatus(
+                test.getId(), user.getId(), ReadingSessionStatus.IN_PROGRESS)) {
+            throw new ParroTalkException(ErrorCode.READING_ACTIVE_SESSION_EXISTS);
+        }
+
+        if (test.getStatus() == ReadingTestStatus.PENDING_REVIEW && isOwnerOrAdmin(test, user)) {
+            test.setStatus(ReadingTestStatus.READY);
+            test = readingTestRepository.save(test);
+        }
 
         ReadingPracticeMode mode = req.getMode();
         ReadingTimerMode timerMode;
@@ -689,8 +698,33 @@ public class ReadingService {
                 .uiPreferencesJson(writeJson(ReadingUiPreferencesDto.builder().build()))
                 .build();
 
-        ReadingSession saved = readingSessionRepository.save(session);
+        ReadingSession saved;
+        try {
+            saved = readingSessionRepository.saveAndFlush(session);
+        } catch (DataIntegrityViolationException ex) {
+            if (isActiveSessionUniqueViolation(ex)) {
+                throw new ParroTalkException(ErrorCode.READING_ACTIVE_SESSION_EXISTS);
+            }
+            throw ex;
+        }
         return toSessionResponse(saved);
+    }
+
+    private boolean isActiveSessionUniqueViolation(DataIntegrityViolationException ex) {
+        Throwable current = ex;
+        for (int depth = 0; current != null && depth < 20; depth++) {
+            String message = current.getMessage();
+            if (message != null
+                    && message.toLowerCase(Locale.ROOT).contains("uq_reading_sessions_user_test_in_progress")) {
+                return true;
+            }
+            Throwable next = current.getCause();
+            if (next == current) {
+                break;
+            }
+            current = next;
+        }
+        return false;
     }
 
     /**
@@ -718,7 +752,7 @@ public class ReadingService {
     }
 
     /**
-     * Lists up to five most recently updated in-progress sessions for the authenticated user.
+     * Lists all in-progress reading sessions for the authenticated user, ordered most recently updated first.
      *
      * @param user authenticated user
      * @return list of active session summaries
@@ -726,10 +760,26 @@ public class ReadingService {
     @Transactional(readOnly = true)
     public List<ReadingSessionSummaryDto> listActiveSessions(User user) {
         return readingSessionRepository
-                .findTop5ByUserIdAndStatusOrderByUpdatedAtDesc(user.getId(), ReadingSessionStatus.IN_PROGRESS)
+                .findByUserIdAndStatusOrderByUpdatedAtDesc(user.getId(), ReadingSessionStatus.IN_PROGRESS)
                 .stream()
                 .map(this::toSessionSummary)
                 .toList();
+    }
+
+    /**
+     * Retrieves the active in-progress reading session summary for a specific test and user, if any.
+     *
+     * @param testId reading test ID
+     * @param user   authenticated user
+     * @return active session summary, or {@code null} if no in-progress session exists
+     */
+    @Transactional(readOnly = true)
+    public ReadingSessionSummaryDto getActiveSessionForTest(UUID testId, User user) {
+        return readingSessionRepository
+                .findFirstByUserIdAndTestIdAndStatusOrderByUpdatedAtDesc(
+                        user.getId(), testId, ReadingSessionStatus.IN_PROGRESS)
+                .map(this::toSessionSummary)
+                .orElse(null);
     }
 
     /**
@@ -1057,6 +1107,24 @@ public class ReadingService {
      * @return session summary DTO
      */
     private ReadingSessionSummaryDto toSessionSummary(ReadingSession session) {
+        List<Integer> selectedPassages = readSelectedPassages(session);
+        Map<String, String> userAnswers = readUserAnswers(session);
+        int answeredCount = (int) userAnswers.values().stream()
+                .filter(StringUtils::isNotBlank)
+                .count();
+
+        Integer totalQuestions = session.getTotalQuestions();
+        if (totalQuestions == null && session.getTest() != null) {
+            List<ReadingQuestionGroupDto> activeGroups = filterGroupsByPassages(
+                    readQuestionGroups(session.getTest()), selectedPassages);
+            int selectedQuestionCount = activeGroups.stream()
+                    .mapToInt(g -> g.getQuestions() != null ? g.getQuestions().size() : 0)
+                    .sum();
+            totalQuestions = selectedQuestionCount > 0
+                    ? selectedQuestionCount
+                    : session.getTest().getTotalQuestions();
+        }
+
         return ReadingSessionSummaryDto.builder()
                 .sessionId(session.getId())
                 .testId(session.getTest().getId())
@@ -1064,12 +1132,13 @@ public class ReadingService {
                 .testType(session.getTest().getTestType())
                 .mode(session.getMode())
                 .timerMode(session.getTimerMode())
-                .selectedPassages(readSelectedPassages(session))
+                .selectedPassages(selectedPassages)
                 .elapsedSeconds(session.getElapsedSeconds())
                 .timeLimitSeconds(session.getTimeLimitSeconds())
                 .status(session.getStatus())
+                .answeredCount(answeredCount)
                 .correctCount(session.getCorrectCount())
-                .totalQuestions(session.getTotalQuestions())
+                .totalQuestions(totalQuestions)
                 .accuracyPercent(session.getAccuracyPercent())
                 .estimatedBand(session.getEstimatedBand())
                 .createdAt(session.getCreatedAt())

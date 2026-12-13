@@ -41,4 +41,7 @@ public class ReadingStartSessionRequestDto {
 
     /** Optional subset of 1-based passage numbers to include */
     private List<Integer> selectedPassageNumbers;
+
+    /** Whether to replace an existing in-progress session for the same test (defaults to false) */
+    private Boolean replaceExisting;
 }

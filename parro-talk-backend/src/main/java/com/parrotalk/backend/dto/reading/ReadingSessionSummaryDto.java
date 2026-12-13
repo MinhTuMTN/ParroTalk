@@ -55,6 +55,9 @@ public class ReadingSessionSummaryDto {
     /** Session status */
     private ReadingSessionStatus status;
 
+    /** Number of questions with non-blank user answers */
+    private int answeredCount;
+
     /** Correct answer count after submission */
     private Integer correctCount;
 

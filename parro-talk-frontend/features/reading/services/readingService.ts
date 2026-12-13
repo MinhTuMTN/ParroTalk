@@ -5,16 +5,15 @@ import type {
   ReadingCategoryCountDto,
   ReadingContextualLookupRequestDto,
   ReadingContextualLookupResponseDto,
-  ReadingPracticeMode,
   ReadingSessionResponseDto,
   ReadingSessionSaveRequestPayload,
   ReadingSessionSummaryDto,
+  ReadingStartSessionRequestDto,
   ReadingStructureVerificationDto,
   ReadingTestDetailDto,
   ReadingTestSummaryDto,
   ReadingTestType,
   ReadingTestVisibility,
-  ReadingTimerMode,
   ReadingPassageDto,
   ReadingQuestionGroupDto,
 } from "../types/reading";
@@ -171,13 +170,9 @@ export const readingService = {
     return res.data.result;
   },
 
-  async startSession(payload: {
-    testId: string;
-    mode: ReadingPracticeMode;
-    timerMode?: ReadingTimerMode;
-    customTimeMinutes?: number;
-    selectedPassageNumbers?: number[];
-  }): Promise<ReadingSessionResponseDto> {
+  async startSession(
+    payload: ReadingStartSessionRequestDto
+  ): Promise<ReadingSessionResponseDto> {
     const res = await axiosInstance.post<ApiResponse<ReadingSessionResponseDto>>(
       "/reading/sessions",
       payload
@@ -198,6 +193,13 @@ export const readingService = {
       "/reading/sessions/active"
     );
     return res.data.result ?? [];
+  },
+
+  async getActiveSessionForTest(testId: string): Promise<ReadingSessionSummaryDto | null> {
+    const res = await axiosInstance.get<ApiResponse<ReadingSessionSummaryDto | null>>(
+      `/reading/tests/${testId}/active-session`
+    );
+    return res.data?.result ?? null;
   },
 
   async getSession(sessionId: string): Promise<ReadingSessionResponseDto> {

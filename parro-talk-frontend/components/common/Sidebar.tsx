@@ -5,6 +5,7 @@ import { useUserSettings } from "@/features/settings/hooks/useUserSettings";
 import { getSettingsCopy } from "@/features/settings/types";
 import {
   BarChart3,
+  BookOpen,
   BrainCircuit,
   Boxes,
   FileText,
@@ -62,6 +63,12 @@ export default function Sidebar({
       label: "Lessons",
       path: "/admin/lessons",
       active: pathname.startsWith("/admin/lessons"),
+    },
+    {
+      icon: BookOpen,
+      label: "Reading Tests",
+      path: "/admin/reading",
+      active: pathname.startsWith("/admin/reading"),
     },
     {
       icon: Layers,

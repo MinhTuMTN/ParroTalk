@@ -43,6 +43,7 @@ import {
   formatTestTypeLabel,
 } from "../../utils/questionLabels";
 import { StartReadingModal, type StartReadingTarget } from "./StartReadingModal";
+import { ResumeOrRestartSessionModal } from "./ResumeOrRestartSessionModal";
 import { ReadingStructureConfirmCard } from "../upload/ReadingStructureConfirmCard";
 import { ReadingCategoryBar } from "./ReadingCategoryBar";
 import { ReadingPaginationBar } from "./ReadingPaginationBar";
@@ -157,6 +158,13 @@ export function ReadingHubPage() {
   const [loadingHistory, setLoadingHistory] = useState(false);
 
   const [startTarget, setStartTarget] = useState<StartReadingTarget | null>(null);
+  const [resumeChoiceSession, setResumeChoiceSession] =
+    useState<ReadingSessionSummaryDto | null>(null);
+  const [resumeChoiceTest, setResumeChoiceTest] =
+    useState<StartReadingTarget | null>(null);
+  const [replaceExistingSession, setReplaceExistingSession] =
+    useState<ReadingSessionSummaryDto | null>(null);
+  const [checkingActiveTestId, setCheckingActiveTestId] = useState<string | null>(null);
   const [inspectVerification, setInspectVerification] =
     useState<ReadingStructureVerificationDto | null>(null);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
@@ -164,6 +172,7 @@ export function ReadingHubPage() {
 
   const resultsTopRef = useRef<HTMLDivElement>(null);
   const prevDebouncedSearchRef = useRef(initialSearch);
+  const checkActiveRequestRef = useRef(0);
 
   // Debounce search input before updating debouncedSearch
   useEffect(() => {
@@ -361,6 +370,24 @@ export function ReadingHubPage() {
     }
   }, [isAuthenticated, fetchSessions]);
 
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        readingService
+          .listActiveSessions()
+          .then((activeRes) => {
+            setActiveSessions(activeRes ?? []);
+          })
+          .catch(() => {
+            // Ignore transient refresh failures
+          });
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [isAuthenticated]);
+
   const totalCategoryTestCount = useMemo(
     () => categories.reduce((sum, item) => sum + item.testCount, 0),
     [categories]
@@ -393,16 +420,65 @@ export function ReadingHubPage() {
     resultsTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const openStartForTest = (t: ReadingTestSummaryDto) => {
-    setStartTarget({
-      testId: t.id,
-      title: t.title,
-      testType: t.testType,
-      passageCount: t.passageCount,
-      totalQuestions: t.totalQuestions,
-      recommendedTimeMinutes: t.recommendedTimeMinutes,
-      answerSource: t.answerSource,
-    });
+  const activeSessionByTestId = useMemo(() => {
+    const map = new Map<string, ReadingSessionSummaryDto>();
+    for (const session of activeSessions) {
+      if (session.status === "IN_PROGRESS" && !map.has(session.testId)) {
+        map.set(session.testId, session);
+      }
+    }
+    return map;
+  }, [activeSessions]);
+
+  const toStartTarget = (t: ReadingTestSummaryDto): StartReadingTarget => ({
+    testId: t.id,
+    title: t.title,
+    testType: t.testType,
+    passageCount: t.passageCount,
+    totalQuestions: t.totalQuestions,
+    recommendedTimeMinutes: t.recommendedTimeMinutes,
+    answerSource: t.answerSource,
+  });
+
+  const openStartForTest = async (t: ReadingTestSummaryDto) => {
+    const requestId = ++checkActiveRequestRef.current;
+    const target = toStartTarget(t);
+    const localActive = activeSessionByTestId.get(t.id);
+    if (localActive) {
+      setCheckingActiveTestId(null);
+      setResumeChoiceTest(target);
+      setResumeChoiceSession(localActive);
+      return;
+    }
+
+    if (isAuthenticated) {
+      setCheckingActiveTestId(t.id);
+      try {
+        const remoteActive = await readingService.getActiveSessionForTest(t.id);
+        if (checkActiveRequestRef.current !== requestId) return;
+        if (remoteActive && remoteActive.status === "IN_PROGRESS") {
+          setActiveSessions((prev) =>
+            prev.some((s) => s.sessionId === remoteActive.sessionId)
+              ? prev
+              : [remoteActive, ...prev]
+          );
+          setResumeChoiceTest(target);
+          setResumeChoiceSession(remoteActive);
+          return;
+        }
+      } catch {
+        if (checkActiveRequestRef.current !== requestId) return;
+        // Fallback to StartReadingModal; 409 handling protects against race conditions
+      } finally {
+        if (checkActiveRequestRef.current === requestId) {
+          setCheckingActiveTestId(null);
+        }
+      }
+    }
+
+    if (checkActiveRequestRef.current !== requestId) return;
+    setReplaceExistingSession(null);
+    setStartTarget(target);
   };
 
   const openStructureInspector = async (testId: string) => {
@@ -416,15 +492,21 @@ export function ReadingHubPage() {
 
   const handleConfirmDelete = async () => {
     if (!deleteTargetId) return;
+    const deletedId = deleteTargetId;
     setDeleting(true);
     try {
-      await readingService.deleteTest(deleteTargetId);
+      await readingService.deleteTest(deletedId);
       setDeleteTargetId(null);
+      setActiveSessions((prev) => prev.filter((s) => s.testId !== deletedId));
       if (myTests.length === 1 && myTestsPage > 0) {
         setMyTestsPage((prev) => Math.max(0, prev - 1));
       } else {
         await fetchMyTests();
       }
+      readingService
+        .listActiveSessions()
+        .then((activeRes) => setActiveSessions(activeRes ?? []))
+        .catch(() => {});
     } finally {
       setDeleting(false);
     }
@@ -432,15 +514,32 @@ export function ReadingHubPage() {
 
   const renderTestCard = (test: ReadingTestSummaryDto, isMyLibrary: boolean) => {
     const ansBadge = formatAnswerSourceLabel(test.answerSource);
+    const activeSession = activeSessionByTestId.get(test.id);
+    const isCheckingActive = checkingActiveTestId === test.id;
+
     return (
       <article
         key={test.id}
-        className="group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 shadow-sm hover:shadow-md hover:border-brand-300 dark:hover:border-emerald-700 transition-all flex flex-col justify-between gap-4"
+        className={`group bg-white dark:bg-slate-900 rounded-2xl border p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4 ${
+          activeSession
+            ? "border-amber-300/90 dark:border-amber-800/80 hover:border-amber-400 dark:hover:border-amber-700"
+            : "border-slate-200/80 dark:border-slate-800 hover:border-brand-300 dark:hover:border-emerald-700"
+        }`}
       >
         <div className="space-y-3">
           {/* Header Metadata Row */}
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              {activeSession && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold whitespace-nowrap bg-amber-100 dark:bg-amber-950/75 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700/80">
+                  <span
+                    className="w-1.5 h-1.5 rounded-full bg-amber-600 dark:bg-amber-400 animate-pulse motion-reduce:animate-none shrink-0"
+                    aria-hidden="true"
+                  />
+                  Đang làm dở
+                </span>
+              )}
+
               {test.cefrLevel &&
                 (!isMyLibrary ? (
                   <button
@@ -543,11 +642,11 @@ export function ReadingHubPage() {
         <div className="pt-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3 text-xs font-semibold text-ink-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              <Layers className="w-3.5 h-3.5 shrink-0" />
+              <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               {test.totalQuestions} câu
             </span>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               {test.recommendedTimeMinutes}p
             </span>
           </div>
@@ -568,17 +667,36 @@ export function ReadingHubPage() {
                   aria-label="Xóa đề"
                   className="p-1.5 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                 </button>
               </>
             )}
             <button
               type="button"
+              disabled={checkingActiveTestId !== null}
               onClick={() => openStartForTest(test)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition-colors whitespace-nowrap"
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold shadow-sm transition-colors whitespace-nowrap disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${
+                activeSession
+                  ? "bg-amber-700 hover:bg-amber-800 dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-slate-950 focus-visible:ring-amber-500"
+                  : "bg-brand-600 hover:bg-brand-700 text-white focus-visible:ring-brand-500"
+              }`}
             >
-              <Play className="w-3.5 h-3.5 shrink-0" />
-              Làm bài
+              {isCheckingActive ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                  Đang kiểm tra...
+                </>
+              ) : activeSession ? (
+                <>
+                  <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  Tiếp tục / Làm mới
+                </>
+              ) : (
+                <>
+                  <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  Làm bài
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -674,18 +792,24 @@ export function ReadingHubPage() {
                   className="bg-white dark:bg-slate-900 rounded-2xl border border-amber-200/80 dark:border-amber-800/50 p-3.5 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-amber-700 dark:text-amber-300">
+                    <p className="text-xs font-bold text-amber-800 dark:text-amber-300 truncate">
                       {s.mode === "EXAM" ? "Chế độ 1 · Thi thật" : "Chế độ 2 · Từ điển"} · Passage{" "}
                       {s.selectedPassages.join(", ")}
                     </p>
                     <p className="text-sm font-bold text-ink-900 dark:text-slate-100 truncate">
                       {s.testTitle}
                     </p>
+                    {s.totalQuestions != null && (
+                      <p className="text-[11px] font-medium text-ink-500 dark:text-slate-400 tabular-nums">
+                        Đã trả lời {s.answeredCount ?? 0} / {s.totalQuestions} câu ·{" "}
+                        {formatClockSeconds(s.elapsedSeconds)}
+                      </p>
+                    )}
                   </div>
                   <button
                     type="button"
                     onClick={() => router.push(`/reading/session/${s.sessionId}`)}
-                    className="shrink-0 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-600 text-white"
+                    className="shrink-0 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-700 hover:bg-amber-800 dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-slate-950 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
                   >
                     Làm tiếp
                   </button>
@@ -1103,7 +1227,54 @@ export function ReadingHubPage() {
         )}
       </main>
 
-      <StartReadingModal target={startTarget} onClose={() => setStartTarget(null)} />
+      <ResumeOrRestartSessionModal
+        session={resumeChoiceSession}
+        onClose={() => {
+          setResumeChoiceSession(null);
+          setResumeChoiceTest(null);
+        }}
+        onResume={(session) => {
+          setResumeChoiceSession(null);
+          setResumeChoiceTest(null);
+          router.push(`/reading/session/${session.sessionId}`);
+        }}
+        onStartNew={(session) => {
+          const target = resumeChoiceTest;
+          setResumeChoiceSession(null);
+          setResumeChoiceTest(null);
+          if (target) {
+            setReplaceExistingSession(session);
+            setStartTarget(target);
+          }
+        }}
+      />
+
+      <StartReadingModal
+        target={startTarget}
+        replaceExistingSession={replaceExistingSession}
+        onClose={() => {
+          setStartTarget(null);
+          setReplaceExistingSession(null);
+        }}
+        onResumeExisting={(session) => {
+          setStartTarget(null);
+          setReplaceExistingSession(null);
+          router.push(`/reading/session/${session.sessionId}`);
+        }}
+        onConflictDetected={(existingSession) => {
+          const currentTarget = startTarget;
+          setStartTarget(null);
+          setReplaceExistingSession(null);
+          setActiveSessions((prev) => {
+            const filtered = prev.filter((s) => s.testId !== existingSession.testId);
+            return [existingSession, ...filtered];
+          });
+          if (currentTarget) {
+            setResumeChoiceTest(currentTarget);
+          }
+          setResumeChoiceSession(existingSession);
+        }}
+      />
 
       {/* Structure & Answer Key Inspector Modal for My Tests */}
       {inspectVerification && (

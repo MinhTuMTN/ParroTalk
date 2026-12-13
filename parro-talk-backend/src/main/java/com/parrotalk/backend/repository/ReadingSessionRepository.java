@@ -32,14 +32,26 @@ public interface ReadingSessionRepository extends JpaRepository<ReadingSession, 
     Page<ReadingSession> findByUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable);
 
     /**
-     * Finds up to five most recently updated reading sessions for a user with the given status.
+     * Finds all reading sessions for a user with the given status, ordered most recently updated first.
      *
      * @param userId user ID
      * @param status session status filter
      * @return list of matching reading sessions
      */
     @EntityGraph(attributePaths = {"test"})
-    List<ReadingSession> findTop5ByUserIdAndStatusOrderByUpdatedAtDesc(UUID userId, ReadingSessionStatus status);
+    List<ReadingSession> findByUserIdAndStatusOrderByUpdatedAtDesc(UUID userId, ReadingSessionStatus status);
+
+    /**
+     * Finds the most recently updated reading session for a user, test, and status.
+     *
+     * @param userId user ID
+     * @param testId test ID
+     * @param status session status filter
+     * @return optional matching reading session with its test loaded
+     */
+    @EntityGraph(attributePaths = {"test"})
+    Optional<ReadingSession> findFirstByUserIdAndTestIdAndStatusOrderByUpdatedAtDesc(
+            UUID userId, UUID testId, ReadingSessionStatus status);
 
     /**
      * Finds a reading session by ID with its test, user, and test owner eagerly fetched.
@@ -59,6 +71,16 @@ public interface ReadingSessionRepository extends JpaRepository<ReadingSession, 
      * @return {@code true} if a matching session exists
      */
     boolean existsByTestIdAndUserIdAndStatus(UUID testId, UUID userId, ReadingSessionStatus status);
+
+    /**
+     * Hard-deletes all in-progress reading sessions for the specified user and test.
+     *
+     * @param userId user ID
+     * @param testId test ID
+     */
+    @Modifying(clearAutomatically = false, flushAutomatically = true)
+    @Query(value = "DELETE FROM reading_sessions WHERE user_id = :userId AND test_id = :testId AND status = 'IN_PROGRESS'", nativeQuery = true)
+    void hardDeleteInProgressByUserIdAndTestId(@Param("userId") UUID userId, @Param("testId") UUID testId);
 
     /**
      * Soft-deletes all reading sessions associated with the specified test ID.

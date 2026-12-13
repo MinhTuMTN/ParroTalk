@@ -333,7 +333,7 @@ public class ReadingController {
     }
 
     /**
-     * Lists up to five active in-progress reading sessions for the authenticated user.
+     * Lists all active in-progress reading sessions for the authenticated user.
      *
      * @param user authenticated user
      * @return list of active session summaries
@@ -343,6 +343,22 @@ public class ReadingController {
             @AuthenticationPrincipal User user) {
         return ResponseEntity.ok(ApiResponse.<List<ReadingSessionSummaryDto>>builder()
                 .result(readingService.listActiveSessions(user))
+                .build());
+    }
+
+    /**
+     * Retrieves the active in-progress reading session for a specific test, if one exists.
+     *
+     * @param testId reading test ID
+     * @param user   authenticated user
+     * @return active session summary, or {@code null} result when none exists
+     */
+    @GetMapping("/tests/{testId}/active-session")
+    public ResponseEntity<ApiResponse<ReadingSessionSummaryDto>> getActiveSessionForTest(
+            @PathVariable UUID testId,
+            @AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(ApiResponse.<ReadingSessionSummaryDto>builder()
+                .result(readingService.getActiveSessionForTest(testId, user))
                 .build());
     }
 
