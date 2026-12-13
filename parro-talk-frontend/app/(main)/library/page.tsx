@@ -16,6 +16,7 @@ import {
   AlertCircle,
   RotateCcw,
   Flame,
+  History,
 } from "lucide-react";
 
 import { useAuth } from "@/features/auth/hooks/useAuth";
@@ -42,6 +43,7 @@ import {
   ProcessingModal,
   LibrarySkeleton,
   LibraryEmptyState,
+  LessonHistorySection,
   type ContinueLearningItem,
   type UploadedLessonItem,
   type TopicLessonItem,
@@ -142,8 +144,19 @@ function LibraryContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const initialTab = searchParams.get("tab") === "my-lessons" ? "my-lessons" : "library";
-  const [activeTab, setActiveTab] = useState<"library" | "my-lessons">(initialTab);
+  const tabParam = searchParams.get("tab");
+  const resolvedTab: "library" | "my-lessons" | "history" =
+    tabParam === "my-lessons"
+      ? "my-lessons"
+      : tabParam === "history"
+      ? "history"
+      : "library";
+  const [activeTab, setActiveTab] = useState<"library" | "my-lessons" | "history">(resolvedTab);
+
+  useEffect(() => {
+    setActiveTab((prev) => (prev === resolvedTab ? prev : resolvedTab));
+  }, [resolvedTab]);
+
   // Defers the (potentially heavy) content swap so the tab button itself still
   // responds instantly to the click; see handleTabChange below.
   const [isTabPending, startTabTransition] = useTransition();
@@ -155,7 +168,7 @@ function LibraryContent() {
   const [streakData, setStreakData] = useState<UserStreakResponse | null>(null);
 
   // UI States
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(resolvedTab !== "history");
   const [hasFetchError, setHasFetchError] = useState<boolean>(false);
   const [isProcessingModalOpen, setIsProcessingModalOpen] = useState<boolean>(false);
   const [processingJobs, setProcessingJobs] = useState<ProcessingJobItem[]>([]);
@@ -202,6 +215,12 @@ function LibraryContent() {
   // never toggles the loading/error UI, it just quietly syncs state with the server.
   const fetchLibraryData = useCallback(
     async (opts: { isBackground?: boolean } = {}) => {
+      if (activeTab === "history") {
+        setIsLoading(false);
+        setHasFetchError(false);
+        return;
+      }
+
       const { isBackground = false } = opts;
       const requestId = ++requestIdRef.current;
       const hasCachedData =
@@ -471,9 +490,14 @@ function LibraryContent() {
 
   // Defers the tab content swap (React 18 transition) so the click itself stays
   // snappy even while the new tab's content is still being prepared/painted.
-  const handleTabChange = useCallback((tab: "library" | "my-lessons") => {
-    startTabTransition(() => setActiveTab(tab));
-  }, []);
+  const handleTabChange = useCallback(
+    (tab: "library" | "my-lessons" | "history") => {
+      startTabTransition(() => setActiveTab(tab));
+      const nextUrl = tab === "library" ? "/library" : `/library?tab=${tab}`;
+      window.history.replaceState(null, "", nextUrl);
+    },
+    []
+  );
 
   // Build category chips list from API categories
   const categoryChips: CategoryChipItem[] = useMemo(() => {
@@ -712,6 +736,19 @@ function LibraryContent() {
               </button>
             )}
 
+            <button
+              type="button"
+              onClick={() => handleTabChange("history")}
+              className={`pb-1 cursor-pointer transition-all border-b-2 flex items-center gap-1.5 ${
+                activeTab === "history"
+                  ? "text-emerald-700 border-emerald-600 font-extrabold"
+                  : "text-slate-500 hover:text-slate-900 border-transparent"
+              }`}
+            >
+              <History className="w-4 h-4" />
+              <span>Lịch sử học tập</span>
+            </button>
+
             <Link
               href="/profile"
               prefetch={false}
@@ -731,10 +768,18 @@ function LibraryContent() {
 
       {/* Hero Search Banner */}
       <LibraryHero
-        title={activeTab === "my-lessons" ? "Bài học của bạn" : "Thư viện bài học"}
+        title={
+          activeTab === "my-lessons"
+            ? "Bài học của bạn"
+            : activeTab === "history"
+            ? "Lịch sử học tập"
+            : "Thư viện bài học"
+        }
         subtitle={
           activeTab === "my-lessons"
             ? "Luyện tập với các bài học riêng do bạn tải lên và hệ thống AI tự động phân tích."
+            : activeTab === "history"
+            ? "Xem lại các bài Nghe chép chính tả đã hoàn thành, đối chiếu đáp án từng câu và nghe lại audio."
             : "Khám phá và luyện nghe tiếng Anh qua hàng trăm bài học thực tế từ BBC, TED, VOA."
         }
         categories={activeTab === "library" ? categoryChips : []}
@@ -760,20 +805,20 @@ function LibraryContent() {
         <StreakBanner streak={streakInfo} href="/profile" />
 
         {/* Mobile Tab Switcher */}
-        {isProOrAdmin && (
-          <div className="max-w-6xl mx-auto px-4 md:px-8 lg:hidden">
-            <div className="flex rounded-2xl bg-emerald-50/80 p-1 border border-emerald-200/50">
-              <button
-                type="button"
-                onClick={() => handleTabChange("library")}
-                className={`flex-1 rounded-xl py-2.5 text-xs font-bold transition-all cursor-pointer ${
-                  activeTab === "library"
-                    ? "bg-white text-emerald-800 shadow-xs border border-emerald-100"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Thư viện bài học
-              </button>
+        <div className="max-w-6xl mx-auto px-4 md:px-8 lg:hidden">
+          <div className="flex rounded-2xl bg-emerald-50/80 p-1 border border-emerald-200/50 gap-1">
+            <button
+              type="button"
+              onClick={() => handleTabChange("library")}
+              className={`flex-1 rounded-xl py-2.5 text-xs font-bold transition-all cursor-pointer ${
+                activeTab === "library"
+                  ? "bg-white text-emerald-800 shadow-xs border border-emerald-100"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Thư viện
+            </button>
+            {isProOrAdmin && (
               <button
                 type="button"
                 onClick={() => handleTabChange("my-lessons")}
@@ -783,14 +828,29 @@ function LibraryContent() {
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                Bài học của tôi
+                Bài của tôi
               </button>
-            </div>
+            )}
+            <button
+              type="button"
+              onClick={() => handleTabChange("history")}
+              className={`flex-1 rounded-xl py-2.5 text-xs font-bold transition-all cursor-pointer ${
+                activeTab === "history"
+                  ? "bg-white text-emerald-800 shadow-xs border border-emerald-100"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Lịch sử học tập
+            </button>
           </div>
-        )}
+        </div>
 
         {/* Content States */}
-        {isLoading ? (
+        {activeTab === "history" ? (
+          <LessonHistorySection
+            onExploreLibrary={() => handleTabChange("library")}
+          />
+        ) : isLoading ? (
           <LibrarySkeleton />
         ) : hasFetchError ? (
           <div className="max-w-4xl mx-auto px-4 py-12 text-center">

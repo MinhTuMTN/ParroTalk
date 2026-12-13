@@ -585,4 +585,105 @@ export const lessonService = {
     });
     return response.data.result;
   },
+
+  async getLessonHistory(
+    params: LessonHistoryQueryParams = {},
+  ): Promise<PageResponse<LessonHistorySummary>> {
+    const response = await axiosInstance.get<
+      ApiResponse<PageResponse<LessonHistorySummary>>
+    >("/lessons/history", {
+      params: {
+        q: params.q?.trim() || undefined,
+        mode: params.mode || undefined,
+        sort: params.sort || "latest",
+        page: params.page ?? 0,
+        size: params.size ?? 12,
+      },
+    });
+    return response.data.result;
+  },
+
+  async getLessonHistoryDetail(
+    lessonId: string,
+    attemptId?: string,
+  ): Promise<LessonHistoryDetailResponse> {
+    const response = await axiosInstance.get<
+      ApiResponse<LessonHistoryDetailResponse>
+    >(`/lessons/history/lesson/${encodeURIComponent(lessonId)}`, {
+      params: attemptId ? { attemptId } : undefined,
+    });
+    return response.data.result;
+  },
+
+  async deleteLessonHistoryAttempt(historyId: string): Promise<void> {
+    await axiosInstance.delete(
+      `/lessons/history/${encodeURIComponent(historyId)}`,
+    );
+  },
 };
+
+export type LessonHistorySort = "latest" | "highest_score" | "lowest_score";
+
+export interface LessonHistoryQueryParams {
+  q?: string;
+  mode?: DictationMode;
+  sort?: LessonHistorySort;
+  page?: number;
+  size?: number;
+}
+
+export interface LessonHistorySummary {
+  lessonId: string;
+  lessonTitle: string | null;
+  thumbnailUrl: string | null;
+  duration: number | null;
+  program: string | null;
+  source: string | null;
+  sourceType: "CLOUDINARY" | "YOUTUBE" | string | null;
+  mediaType: "AUDIO" | "VIDEO" | string | null;
+  attemptCount: number;
+  bestScore: number;
+  latestScore: number;
+  latestHistoryId: string;
+  latestDictationMode: DictationMode;
+  lastSubmittedAt: string;
+  modesPracticed: DictationMode[];
+}
+
+export interface LessonHistoryAttemptSummary {
+  historyId: string;
+  attemptNumber: number;
+  dictationMode: DictationMode;
+  overallScore: number;
+  totalTimeSpent: number | null;
+  submittedAt: string;
+}
+
+export interface LessonHistoryAnswerDetail {
+  id: string;
+  segmentId: string;
+  displayOrder: number;
+  startTime: number;
+  endTime: number;
+  referenceText: string;
+  userAnswer: string | null;
+  score: number;
+}
+
+export interface LessonHistoryDetailResponse {
+  lesson: {
+    id: string;
+    title: string | null;
+    thumbnailUrl: string | null;
+    fileUrl: string;
+    duration: number | null;
+    program: string | null;
+    source: string | null;
+    sourceType: "CLOUDINARY" | "YOUTUBE" | string | null;
+    mediaType: "AUDIO" | "VIDEO" | string | null;
+  };
+  attempts: LessonHistoryAttemptSummary[];
+  selectedAttemptId: string;
+  answers: LessonHistoryAnswerDetail[];
+}
+

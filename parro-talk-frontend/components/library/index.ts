@@ -11,3 +11,4 @@ export { default as UploadedLessonsSection } from "./UploadedLessonsSection";
 export { default as TopicLessonCard } from "./TopicLessonCard";
 export { default as CuratedShelfSection } from "./CuratedShelfSection";
 export { default as ProcessingModal } from "./ProcessingModal";
+export { default as LessonHistorySection } from "./LessonHistorySection";

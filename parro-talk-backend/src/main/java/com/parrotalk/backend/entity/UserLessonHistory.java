@@ -22,6 +22,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
+
 /**
  * User lesson history entity.
  * 
@@ -38,6 +41,8 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@SQLDelete(sql = "UPDATE user_lesson_history SET is_deleted = true WHERE history_id = ?")
+@SQLRestriction("is_deleted = false")
 public class UserLessonHistory extends BaseEntity {
 
     /** User lesson history ID */
