@@ -130,9 +130,6 @@ app:
 # Application Auth, Security & AI
 # ==============================================================================
 application:
-  auth:
-    registration-enabled: ${AUTH_REGISTRATION_ENABLED:false}
-
   frontend:
     base-url: ${FRONTEND_BASE_URL:http://localhost:3000}
     allowed-origins:
@@ -231,5 +228,5 @@ logging:
     org.springframework: INFO
     org.springframework.security: INFO
     org.springframework.web.servlet.handler.HandlerMappingIntrospector: ERROR
-    com.parrotalk.backend.config.CacheConfig: OFF
+    com.parrotalk.backend.config.CacheConfig: WARN
     org.hibernate.SQL: OFF

@@ -14,6 +14,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  SlidersHorizontal,
   Tags,
   UsersRound,
   BookType,
@@ -112,6 +113,12 @@ export default function Sidebar({
       label: "Reports",
       path: "/admin/reports",
       active: pathname.startsWith("/admin/reports"),
+    },
+    {
+      icon: SlidersHorizontal,
+      label: "System Settings",
+      path: "/admin/settings",
+      active: pathname.startsWith("/admin/settings"),
     },
     {
       icon: Settings,

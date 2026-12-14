@@ -1,9 +1,11 @@
 package com.parrotalk.backend.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -31,6 +33,7 @@ import com.parrotalk.backend.exception.AuthException;
 import com.parrotalk.backend.mapper.UserMapper;
 import com.parrotalk.backend.mapper.UserMapperImpl;
 import com.parrotalk.backend.security.JwtUtils;
+import com.parrotalk.backend.service.settings.RegistrationSettingsService;
 
 class AuthServiceTest {
 
@@ -40,6 +43,7 @@ class AuthServiceTest {
     private UserMapper userMapper;
     private EmailVerificationService emailVerificationService;
     private TokenService tokenService;
+    private RegistrationSettingsService registrationSettingsService;
     private AuthService authService;
 
     @BeforeEach
@@ -50,6 +54,7 @@ class AuthServiceTest {
         userMapper = mock(UserMapper.class);
         emailVerificationService = mock(EmailVerificationService.class);
         tokenService = mock(TokenService.class);
+        registrationSettingsService = mock(RegistrationSettingsService.class);
         authService = new AuthService(
                 userService,
                 passwordEncoder,
@@ -57,8 +62,8 @@ class AuthServiceTest {
                 authenticationManager,
                 userMapper,
                 tokenService,
-                emailVerificationService);
-        authService.setRegistrationEnabled(true);
+                emailVerificationService,
+                registrationSettingsService);
     }
 
     @Test
@@ -85,6 +90,7 @@ class AuthServiceTest {
 
         authService.register(request);
 
+        verify(registrationSettingsService).assertRegistrationOpen();
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
         verify(userService).save(userCaptor.capture());
         assertFalse(userCaptor.getValue().isEmailVerified());
@@ -108,13 +114,14 @@ class AuthServiceTest {
         when(userService.findByEmailIncludeDeleted(request.getEmail())).thenReturn(Optional.of(existingActiveUser));
 
         AuthException exception = assertThrows(AuthException.class, () -> authService.register(request));
-        org.junit.jupiter.api.Assertions.assertEquals(ErrorCode.DUPLICATE_EMAIL, exception.getErrorCode());
+        assertEquals(ErrorCode.DUPLICATE_EMAIL, exception.getErrorCode());
         verifyNoInteractions(passwordEncoder, emailVerificationService);
     }
 
     @Test
     void registerThrowsRegistrationDisabledWhenDisabled() {
-        authService.setRegistrationEnabled(false);
+        doThrow(new AuthException(ErrorCode.REGISTRATION_DISABLED))
+                .when(registrationSettingsService).assertRegistrationOpen();
         RegisterRequest request = RegisterRequest.builder()
                 .email("test@example.com")
                 .password("secret123")
@@ -122,7 +129,24 @@ class AuthServiceTest {
                 .build();
 
         AuthException exception = assertThrows(AuthException.class, () -> authService.register(request));
-        org.junit.jupiter.api.Assertions.assertEquals(ErrorCode.REGISTRATION_DISABLED, exception.getErrorCode());
+        assertEquals(ErrorCode.REGISTRATION_DISABLED, exception.getErrorCode());
+        verifyNoInteractions(userService, passwordEncoder, emailVerificationService);
+    }
+
+    @Test
+    void registerPropagatesScheduledClosedMessage() {
+        String scheduledMsg = "New user registration is currently disabled. Registration opens at 2026-12-20 00:00 UTC.";
+        doThrow(new AuthException(ErrorCode.REGISTRATION_DISABLED, scheduledMsg))
+                .when(registrationSettingsService).assertRegistrationOpen();
+        RegisterRequest request = RegisterRequest.builder()
+                .email("test@example.com")
+                .password("secret123")
+                .fullName("Test User")
+                .build();
+
+        AuthException exception = assertThrows(AuthException.class, () -> authService.register(request));
+        assertEquals(ErrorCode.REGISTRATION_DISABLED, exception.getErrorCode());
+        assertEquals(scheduledMsg, exception.getMessage());
         verifyNoInteractions(userService, passwordEncoder, emailVerificationService);
     }
 
@@ -229,8 +253,8 @@ class AuthServiceTest {
                 authenticationManager,
                 new UserMapperImpl(),
                 tokenService,
-                emailVerificationService);
-        authServiceWithRealMapper.setRegistrationEnabled(true);
+                emailVerificationService,
+                registrationSettingsService);
 
         User passwordUser = User.builder()
                 .id(UUID.randomUUID())

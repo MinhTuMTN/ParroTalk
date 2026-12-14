@@ -19,6 +19,7 @@ import com.parrotalk.backend.entity.User;
 import com.parrotalk.backend.entity.UserOAuthAccount;
 import com.parrotalk.backend.repository.UserOAuthAccountRepository;
 import com.parrotalk.backend.repository.UserRepository;
+import com.parrotalk.backend.service.settings.RegistrationSettingsService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -37,6 +38,9 @@ public class CustomOAuth2UserService implements OAuth2UserService<OidcUserReques
     /** User OAuth account repository */
     private final UserOAuthAccountRepository userOAuthAccountRepository;
 
+    /** Registration window service */
+    private final RegistrationSettingsService registrationSettingsService;
+
     /** OIDC user service delegate */
     private final OidcUserService delegate = new OidcUserService();
 
@@ -50,7 +54,7 @@ public class CustomOAuth2UserService implements OAuth2UserService<OidcUserReques
     @Override
     @Transactional
     public OidcUser loadUser(OidcUserRequest userRequest) throws OAuth2AuthenticationException {
-        OidcUser oidcUser = delegate.loadUser(userRequest);
+        OidcUser oidcUser = loadOidcUser(userRequest);
 
         String providerId = oidcUser.getSubject();
         String email = oidcUser.getEmail();
@@ -85,18 +89,36 @@ public class CustomOAuth2UserService implements OAuth2UserService<OidcUserReques
                 user);
     }
 
+    protected OidcUser loadOidcUser(OidcUserRequest userRequest) {
+        return delegate.loadUser(userRequest);
+    }
+
     private User linkGoogleAccount(String email, String providerId, String fullName, String avatarUrl) {
-        User user = userRepository.findByEmail(email)
-                .orElseGet(() -> userRepository.save(User.builder()
-                        .email(email)
-                        .displayUsername(buildDefaultUsername(email))
-                        .fullName(resolveFullName(fullName, email))
-                        .avatarUrl(avatarUrl)
-                        .role(Role.USER)
-                        .enabled(true)
-                        .emailVerified(true)
-                        .emailVerifiedAt(LocalDateTime.now())
-                        .build()));
+        User user = userRepository.findByEmailIgnoreCase(email)
+                .orElseGet(() -> {
+                    registrationSettingsService.assertRegistrationOpenForOAuth();
+                    userOAuthAccountRepository.deleteByProviderAndProviderId(AuthProvider.GOOGLE, providerId);
+                    userRepository.findByEmailIncludeDeleted(email).ifPresent(existing -> {
+                        if (existing.isDeleted()) {
+                            String suffix = "_deleted_" + UUID.randomUUID().toString().substring(0, 8);
+                            existing.setEmail(existing.getEmail() + suffix);
+                            if (existing.getDisplayUsername() != null) {
+                                existing.setDisplayUsername(existing.getDisplayUsername() + suffix);
+                            }
+                            userRepository.saveAndFlush(existing);
+                        }
+                    });
+                    return userRepository.save(User.builder()
+                            .email(email)
+                            .displayUsername(buildDefaultUsername(email))
+                            .fullName(resolveFullName(fullName, email))
+                            .avatarUrl(avatarUrl)
+                            .role(Role.USER)
+                            .enabled(true)
+                            .emailVerified(true)
+                            .emailVerifiedAt(LocalDateTime.now())
+                            .build());
+                });
 
         var existingAccount = userOAuthAccountRepository.findByUserAndProvider(user, AuthProvider.GOOGLE);
         existingAccount.ifPresent(account -> {

@@ -30,6 +30,7 @@ import com.parrotalk.backend.entity.UserProgress;
 import com.parrotalk.backend.entity.UserStreak;
 import com.parrotalk.backend.exception.ParroTalkException;
 import com.parrotalk.backend.mapper.admin.AdminUserMapper;
+import com.parrotalk.backend.repository.UserOAuthAccountRepository;
 import com.parrotalk.backend.repository.UserProgressRepository;
 import com.parrotalk.backend.repository.UserRepository;
 import com.parrotalk.backend.repository.UserStreakRepository;
@@ -51,6 +52,7 @@ public class AdminUserService {
             "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%".toCharArray();
 
     private final UserRepository userRepository;
+    private final UserOAuthAccountRepository userOAuthAccountRepository;
     private final UserProgressRepository userProgressRepository;
     private final UserStreakRepository userStreakRepository;
     private final PasswordEncoder passwordEncoder;
@@ -159,6 +161,7 @@ public class AdminUserService {
         }
 
         User user = findUser(id);
+        userOAuthAccountRepository.deleteByUserId(user.getId());
         String suffix = "_deleted_" + UUID.randomUUID().toString().substring(0, 8);
         user.setEmail(user.getEmail() + suffix);
         if (user.getDisplayUsername() != null) {

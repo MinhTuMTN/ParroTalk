@@ -39,4 +39,7 @@ public final class CacheNames {
 
     /** Cache for public IELTS Reading category counts **/
     public static final String READING_CATEGORIES_CACHE = "readingCategoriesCache";
+
+    /** Cache for persistent system settings **/
+    public static final String SYSTEM_SETTINGS_CACHE = "systemSettingsCache";
 }

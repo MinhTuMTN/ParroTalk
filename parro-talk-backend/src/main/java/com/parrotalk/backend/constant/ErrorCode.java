@@ -29,6 +29,8 @@ public enum ErrorCode {
     RATE_LIMIT_EXCEEDED(1015, "Too many requests. Please try again later.", HttpStatus.TOO_MANY_REQUESTS),
     REGISTRATION_DISABLED(1016, "New user registration is currently disabled.", HttpStatus.FORBIDDEN),
     UNAUTHORIZED(1017, "Authentication is required.", HttpStatus.UNAUTHORIZED),
+    INVALID_REGISTRATION_WINDOW(1018, "Registration start time must be before end time.", HttpStatus.BAD_REQUEST),
+    REGISTRATION_SCHEDULED(1019, "New user registration is currently disabled. Registration opens at %s.", HttpStatus.FORBIDDEN),
 
     // AI & Classification
     LESSON_NOT_FOUND(2001, "Lesson not found.", HttpStatus.NOT_FOUND),
@@ -62,7 +64,8 @@ public enum ErrorCode {
     READING_SESSION_ALREADY_SUBMITTED(2307, "This reading session has already been submitted.", HttpStatus.BAD_REQUEST),
     READING_UPLOAD_LIMIT_EXCEEDED(2308, "Daily reading test upload limit reached. Please try again later or upgrade to Pro.", HttpStatus.TOO_MANY_REQUESTS),
 
-    INTERNAL_SERVER_ERROR(1500, "Internal server error.", HttpStatus.INTERNAL_SERVER_ERROR);
+    INTERNAL_SERVER_ERROR(1500, "Internal server error.", HttpStatus.INTERNAL_SERVER_ERROR),
+    SYSTEM_SETTINGS_CACHE_EVICT_FAILED(1501, "Settings were saved to the database, but refreshing the Redis cache failed. Please retry saving.", HttpStatus.SERVICE_UNAVAILABLE);
 
     /** Numeric application error code */
     private final int code;
