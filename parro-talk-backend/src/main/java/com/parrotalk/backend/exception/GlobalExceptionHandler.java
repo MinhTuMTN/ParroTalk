@@ -56,9 +56,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthException.class)
     public ResponseEntity<ApiResponse<Void>> handleAuthException(AuthException e) {
         ErrorCode errorCode = e.getErrorCode();
+        String message = StringUtils.defaultIfBlank(e.getMessage(), errorCode.getMessage());
         return ResponseEntity
                 .status(errorCode.getHttpStatus())
-                .body(buildError(errorCode.getCode(), errorCode.name(), errorCode.getMessage()));
+                .body(buildError(errorCode.getCode(), errorCode.name(), message));
     }
 
     /**

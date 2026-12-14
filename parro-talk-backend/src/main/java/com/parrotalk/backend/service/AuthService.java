@@ -22,10 +22,10 @@ import com.parrotalk.backend.entity.User;
 import com.parrotalk.backend.exception.AuthException;
 import com.parrotalk.backend.mapper.UserMapper;
 import com.parrotalk.backend.security.JwtUtils;
+import com.parrotalk.backend.service.settings.RegistrationSettingsService;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 
 /**
  * Auth Service.
@@ -37,13 +37,6 @@ import org.springframework.beans.factory.annotation.Value;
 @Slf4j
 public class AuthService {
 
-    @Value("${application.auth.registration-enabled:false}")
-    private boolean registrationEnabled = false;
-
-    public void setRegistrationEnabled(boolean registrationEnabled) {
-        this.registrationEnabled = registrationEnabled;
-    }
-
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtils jwtUtils;
@@ -51,6 +44,7 @@ public class AuthService {
     private final UserMapper userMapper;
     private final TokenService tokenService;
     private final EmailVerificationService emailVerificationService;
+    private final RegistrationSettingsService registrationSettingsService;
 
     /**
      * Register a new user.
@@ -60,9 +54,7 @@ public class AuthService {
      */
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        if (!registrationEnabled) {
-            throw new AuthException(ErrorCode.REGISTRATION_DISABLED);
-        }
+        registrationSettingsService.assertRegistrationOpen();
 
         Optional<User> existingUserOpt = userService.findByEmailIncludeDeleted(request.getEmail());
 

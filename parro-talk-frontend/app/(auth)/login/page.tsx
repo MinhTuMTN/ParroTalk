@@ -47,11 +47,38 @@ export default function LoginPage() {
   const [needsVerification, setNeedsVerification] = useState(false);
 
   useEffect(() => {
-    const errorCode = new URLSearchParams(window.location.search).get("error");
-    if (errorCode === "oauth_failed") {
-      const message = "Google login failed. Please try again.";
-      setError(message);
+    const params = new URLSearchParams(window.location.search);
+    const errorCode = params.get("error");
+    if (errorCode !== "oauth_failed" && errorCode !== "registration_disabled") {
+      return;
     }
+
+    if (errorCode === "oauth_failed") {
+      setError("Google login failed. Please try again.");
+    } else {
+      const opensAtRaw = params.get("opensAt");
+      const isoUtcPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+      if (opensAtRaw && isoUtcPattern.test(opensAtRaw)) {
+        const opensAtDate = new Date(opensAtRaw);
+        if (!Number.isNaN(opensAtDate.getTime()) && opensAtDate.getTime() > Date.now()) {
+          setError(
+            `New user registration is currently disabled. Registration opens at ${opensAtDate.toLocaleString()}.`
+          );
+        } else {
+          setError("New user registration is currently disabled.");
+        }
+      } else {
+        setError("New user registration is currently disabled.");
+      }
+    }
+
+    params.delete("error");
+    params.delete("opensAt");
+    const remainingQuery = params.toString();
+    const cleanedUrl = remainingQuery
+      ? `${window.location.pathname}?${remainingQuery}`
+      : window.location.pathname;
+    window.history.replaceState(null, "", cleanedUrl);
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
