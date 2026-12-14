@@ -20,6 +20,7 @@ import {
   formatGenerationSourceBadge,
   formatQuestionCategoryLabel,
 } from "@/features/vocabulary/components/custom-lists/customListUtils";
+import { CUSTOM_LIST_AI_QUESTIONS_ENABLED } from "@/features/vocabulary/constants/featureFlags";
 
 export default function CustomListMcqPracticePage() {
   const params = useParams<{ id: string }>();
@@ -28,7 +29,7 @@ export default function CustomListMcqPracticePage() {
   const shareToken = searchParams.get("shareToken") || undefined;
 
   const [questions, setQuestions] = useState<CustomListMcqResponse[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(CUSTOM_LIST_AI_QUESTIONS_ENABLED);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
@@ -36,15 +37,48 @@ export default function CustomListMcqPracticePage() {
   const [completed, setCompleted] = useState(false);
 
   useEffect(() => {
-    setLoadError(null);
+    if (!CUSTOM_LIST_AI_QUESTIONS_ENABLED) return;
+    let cancelled = false;
     fetchCustomListPracticeQuestions(listId, shareToken)
-      .then((res) => setQuestions(res))
+      .then((res) => {
+        if (cancelled) return;
+        setLoadError(null);
+        setQuestions(res);
+      })
       .catch((err: unknown) => {
+        if (cancelled) return;
         const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
         setLoadError(msg || "Không thể tải câu hỏi luyện tập.");
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [listId, shareToken]);
+
+  if (!CUSTOM_LIST_AI_QUESTIONS_ENABLED) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4 p-8 text-center">
+        <p className="text-base font-bold text-ink-900">
+          Tính năng tạo &amp; luyện tập câu hỏi AI đang tạm ẩn.
+        </p>
+        <p className="text-xs text-ink-500">
+          Hệ thống đang tạm tắt tính năng này để khắc phục sự cố. Bạn vẫn có thể
+          quản lý danh sách từ vựng và chọn nét nghĩa như bình thường.
+        </p>
+        <Link
+          href={`/vocabulary/lists/${listId}${
+            shareToken ? `?shareToken=${encodeURIComponent(shareToken)}` : ""
+          }`}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700"
+        >
+          <ArrowLeft className="h-4 w-4" /> Quay lại danh sách
+        </Link>
+      </div>
+    );
+  }
 
   if (loading) {
     return (

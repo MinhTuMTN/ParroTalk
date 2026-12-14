@@ -7,6 +7,7 @@ import type {
   LookupRelatedWordItem,
   LookupSenseItem,
 } from "../../types/lookup";
+import { CUSTOM_LIST_AI_QUESTIONS_ENABLED } from "../../constants/featureFlags";
 
 function resolveCollocationText(item: LookupCollocationItem | string): {
   label: string;
@@ -153,11 +154,13 @@ export function CuratedSenseCard({
           )}
         </div>
 
-        {typeof sense.questionCount === "number" && sense.questionCount > 0 && (
-          <span className="text-[11px] font-medium text-ink-400">
-            {sense.questionCount} câu hỏi trong kho
-          </span>
-        )}
+        {CUSTOM_LIST_AI_QUESTIONS_ENABLED &&
+          typeof sense.questionCount === "number" &&
+          sense.questionCount > 0 && (
+            <span className="text-[11px] font-medium text-ink-400">
+              {sense.questionCount} câu hỏi trong kho
+            </span>
+          )}
       </div>
 
       {/* Definitions */}

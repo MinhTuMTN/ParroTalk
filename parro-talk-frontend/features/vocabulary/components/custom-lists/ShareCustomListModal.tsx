@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, Link2, Mail, Shield, X } from "lucide-react";
 import type { ShareEntryDto } from "../../types/customList";
+import { CUSTOM_LIST_AI_QUESTIONS_ENABLED } from "../../constants/featureFlags";
 
 export function ShareCustomListModal({
   open,
@@ -83,8 +84,9 @@ export function ShareCustomListModal({
               Chia sẻ &ldquo;{listTitle}&rdquo;
             </h2>
             <p className="text-xs text-ink-500">
-              Người được chia sẻ có quyền Học &amp; Luyện tập (Viewer) hoặc nhân
-              bản (Clone) về danh sách riêng.
+              {CUSTOM_LIST_AI_QUESTIONS_ENABLED
+                ? "Người được chia sẻ có quyền Học & Luyện tập (Viewer) hoặc nhân bản (Clone) về danh sách riêng."
+                : "Người được chia sẻ có quyền Xem (Viewer) hoặc nhân bản (Clone) về danh sách riêng."}
             </p>
           </div>
           <button

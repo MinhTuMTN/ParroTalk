@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { VocabularyListSummaryResponse } from "../../types/customList";
 import { resolveIsOwner } from "./customListUtils";
+import { CUSTOM_LIST_AI_QUESTIONS_ENABLED } from "../../constants/featureFlags";
 
 export function CustomListCard({
   list,
@@ -23,6 +24,9 @@ export function CustomListCard({
   onShare?: (list: VocabularyListSummaryResponse) => void;
 }) {
   const statusBadge = () => {
+    if (!CUSTOM_LIST_AI_QUESTIONS_ENABLED && list.status !== "CRAWLING") {
+      return null;
+    }
     switch (list.status) {
       case "ACTIVE":
         return (
@@ -137,7 +141,7 @@ export function CustomListCard({
           >
             Chi tiết
           </Link>
-          {list.status === "ACTIVE" && (
+          {CUSTOM_LIST_AI_QUESTIONS_ENABLED && list.status === "ACTIVE" && (
             <Link
               href={`/vocabulary/lists/${list.id}/practice`}
               className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700"

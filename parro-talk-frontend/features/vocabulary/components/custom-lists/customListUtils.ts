@@ -187,3 +187,25 @@ export function playPronunciationWithFallback(
   audio.play().catch(triggerFallback);
 }
 
+export interface MinimalNotificationForFilter {
+  type: string;
+  isRead: boolean;
+}
+
+export function filterVisibleNotifications<T extends MinimalNotificationForFilter>(
+  notifications: T[],
+  unreadCount: number,
+  aiQuestionsEnabled: boolean
+): { notifications: T[]; unreadCount: number } {
+  if (aiQuestionsEnabled) {
+    return { notifications, unreadCount };
+  }
+  const visible = notifications.filter(
+    (n) => n.type !== "LIST_QUESTIONS_READY"
+  );
+  return {
+    notifications: visible,
+    unreadCount: visible.filter((n) => !n.isRead).length,
+  };
+}
+

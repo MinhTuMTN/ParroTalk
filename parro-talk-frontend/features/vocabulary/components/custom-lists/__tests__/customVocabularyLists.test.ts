@@ -7,7 +7,9 @@ import {
   formatDataSourceBadge,
   resolveIsOwner,
   resolveItemDisplayWord,
+  filterVisibleNotifications,
 } from "../customListUtils.ts";
+import { CUSTOM_LIST_AI_QUESTIONS_ENABLED } from "../../../constants/featureFlags.ts";
 
 test("getDefaultSelectedSenseIds auto-selects A1 to B2 senses and falls back to first sense if only C1/C2", () => {
   const senses = [
@@ -59,5 +61,29 @@ test("resolveItemDisplayWord falls back from word -> normalizedWord -> rawWord -
   assert.equal(resolveItemDisplayWord({ rawWord: "Cherry" }), "Cherry");
   assert.equal(resolveItemDisplayWord({ rawInputWord: "durian" }), "durian");
   assert.equal(resolveItemDisplayWord(null), "");
+});
+
+test("CUSTOM_LIST_AI_QUESTIONS_ENABLED is temporarily disabled", () => {
+  assert.equal(CUSTOM_LIST_AI_QUESTIONS_ENABLED, false);
+});
+
+test("filterVisibleNotifications hides LIST_QUESTIONS_READY and recalculates unreadCount when disabled", () => {
+  const sample = [
+    { id: "1", type: "LIST_QUESTIONS_READY", isRead: false },
+    { id: "2", type: "LIST_SHARED_WITH_YOU", isRead: false },
+    { id: "3", type: "CRAWL_COMPLETED", isRead: true },
+    { id: "4", type: "LIST_QUESTIONS_READY", isRead: true },
+  ];
+
+  const hidden = filterVisibleNotifications(sample, 2, false);
+  assert.deepEqual(
+    hidden.notifications.map((n) => n.id),
+    ["2", "3"]
+  );
+  assert.equal(hidden.unreadCount, 1);
+
+  const visible = filterVisibleNotifications(sample, 2, true);
+  assert.equal(visible.notifications.length, 4);
+  assert.equal(visible.unreadCount, 2);
 });
 

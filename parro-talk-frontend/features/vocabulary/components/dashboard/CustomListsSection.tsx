@@ -12,6 +12,7 @@ import {
 import { SectionHeader } from "../shared";
 import { CreateCustomListModal } from "../custom-lists/CreateCustomListModal";
 import { resolveIsOwner } from "../custom-lists/customListUtils";
+import { CUSTOM_LIST_AI_QUESTIONS_ENABLED } from "../../constants/featureFlags";
 
 interface Props {
   className?: string;
@@ -113,7 +114,9 @@ export function CustomListsSection({ className = "" }: Props) {
               Lưu bộ từ vựng cá nhân của riêng bạn
             </h3>
             <p className="mt-1 max-w-md text-xs text-ink-500 sm:text-sm">
-              Đăng nhập để tạo danh sách từ vựng, chọn nghĩa CEFR phù hợp và luyện tập trắc nghiệm AI.
+              {CUSTOM_LIST_AI_QUESTIONS_ENABLED
+                ? "Đăng nhập để tạo danh sách từ vựng, chọn nghĩa CEFR phù hợp và luyện tập trắc nghiệm AI."
+                : "Đăng nhập để tạo danh sách từ vựng cá nhân và chọn nghĩa CEFR phù hợp."}
             </p>
             <Link
               href="/login"
@@ -131,8 +134,9 @@ export function CustomListsSection({ className = "" }: Props) {
               Chưa có bộ từ vựng cá nhân nào
             </h3>
             <p className="mt-1 max-w-md text-xs text-ink-500 sm:text-sm">
-              Tạo danh sách từ riêng của bạn, tự động cào từ điển Oxford +
-              Merriam-Webster và tạo bộ bài tập trắc nghiệm thông minh với AI.
+              {CUSTOM_LIST_AI_QUESTIONS_ENABLED
+                ? "Tạo danh sách từ riêng của bạn, tự động cào từ điển Oxford + Merriam-Webster và tạo bộ bài tập trắc nghiệm thông minh với AI."
+                : "Tạo danh sách từ riêng của bạn, tự động cào từ điển Oxford + Merriam-Webster và lưu các nét nghĩa CEFR quan trọng."}
             </p>
             <button
               type="button"
@@ -168,11 +172,12 @@ export function CustomListsSection({ className = "" }: Props) {
                           "My list"
                         )}
                       </span>
-                      {list.status === "ACTIVE" && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                          <Sparkles className="h-3 w-3" /> Ready
-                        </span>
-                      )}
+                      {CUSTOM_LIST_AI_QUESTIONS_ENABLED &&
+                        list.status === "ACTIVE" && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                            <Sparkles className="h-3 w-3" /> Ready
+                          </span>
+                        )}
                     </div>
 
                     <Link
@@ -202,14 +207,15 @@ export function CustomListsSection({ className = "" }: Props) {
                       >
                         Chi tiết
                       </Link>
-                      {list.status === "ACTIVE" && (
-                        <Link
-                          href={`/vocabulary/lists/${list.id}/practice`}
-                          className="rounded-lg bg-brand-50 px-2.5 py-1 font-semibold text-brand-700 transition hover:bg-brand-100"
-                        >
-                          Luyện tập
-                        </Link>
-                      )}
+                      {CUSTOM_LIST_AI_QUESTIONS_ENABLED &&
+                        list.status === "ACTIVE" && (
+                          <Link
+                            href={`/vocabulary/lists/${list.id}/practice`}
+                            className="rounded-lg bg-brand-50 px-2.5 py-1 font-semibold text-brand-700 transition hover:bg-brand-100"
+                          >
+                            Luyện tập
+                          </Link>
+                        )}
                     </div>
                   </div>
                 </div>

@@ -13,6 +13,7 @@ import { CustomListCard } from "@/features/vocabulary/components/custom-lists/Cu
 import { CreateCustomListModal } from "@/features/vocabulary/components/custom-lists/CreateCustomListModal";
 import { ShareCustomListModal } from "@/features/vocabulary/components/custom-lists/ShareCustomListModal";
 import { NotificationBellDropdown } from "@/features/vocabulary/components/custom-lists/NotificationBellDropdown";
+import { CUSTOM_LIST_AI_QUESTIONS_ENABLED } from "@/features/vocabulary/constants/featureFlags";
 
 export default function CustomVocabularyListsPage() {
   const [myLists, setMyLists] = useState<VocabularyListSummaryResponse[]>([]);
@@ -66,8 +67,9 @@ export default function CustomVocabularyListsPage() {
               Danh sách từ vựng cá nhân
             </h1>
             <p className="mt-1 text-sm text-ink-500">
-              Tự tạo bộ từ vựng riêng, tra cứu &amp; cào tự động từ Oxford +
-              Merriam-Webster, chọn nét nghĩa CEFR và tạo bộ câu hỏi AI 8 dạng.
+              {CUSTOM_LIST_AI_QUESTIONS_ENABLED
+                ? "Tự tạo bộ từ vựng riêng, tra cứu & cào tự động từ Oxford + Merriam-Webster, chọn nét nghĩa CEFR và tạo bộ câu hỏi AI 8 dạng."
+                : "Tự tạo bộ từ vựng riêng, tra cứu & cào tự động từ Oxford + Merriam-Webster và chọn nét nghĩa CEFR cần học."}
             </p>
           </div>
 

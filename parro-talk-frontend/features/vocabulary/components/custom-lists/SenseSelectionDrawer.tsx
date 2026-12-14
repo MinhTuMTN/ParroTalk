@@ -16,6 +16,7 @@ import {
   resolveItemDisplayWord,
   resolvePronunciations,
 } from "./customListUtils";
+import { CUSTOM_LIST_AI_QUESTIONS_ENABLED } from "../../constants/featureFlags";
 
 function resolveSenseExamples(sense: SenseItemDto): { en: string; vn?: string }[] {
   const candidates: SenseExampleItemDto[] = [];
@@ -308,32 +309,36 @@ export function SenseSelectionDrawer({
                             {sense.partOfSpeech}
                           </span>
                         )}
-                        <span className="text-[11px] text-ink-400">
-                          • {sense.questionCount ?? 0} câu hỏi trong kho
-                        </span>
+                        {CUSTOM_LIST_AI_QUESTIONS_ENABLED && (
+                          <span className="text-[11px] text-ink-400">
+                            • {sense.questionCount ?? 0} câu hỏi trong kho
+                          </span>
+                        )}
                       </div>
 
-                      {isOwner && onGenerateMoreForSense && (
-                        <button
-                          type="button"
-                          disabled={generatingSenseId === sense.id}
-                          onClick={async (e) => {
-                            e.stopPropagation();
-                            setGeneratingSenseId(sense.id);
-                            try {
-                              await onGenerateMoreForSense(sense.id);
-                            } finally {
-                              setGeneratingSenseId(null);
-                            }
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
-                        >
-                          <Sparkles className="h-3 w-3" />
-                          {generatingSenseId === sense.id
-                            ? "Đang tạo..."
-                            : "+3 câu hỏi AI"}
-                        </button>
-                      )}
+                      {CUSTOM_LIST_AI_QUESTIONS_ENABLED &&
+                        isOwner &&
+                        onGenerateMoreForSense && (
+                          <button
+                            type="button"
+                            disabled={generatingSenseId === sense.id}
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              setGeneratingSenseId(sense.id);
+                              try {
+                                await onGenerateMoreForSense(sense.id);
+                              } finally {
+                                setGeneratingSenseId(null);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
+                          >
+                            <Sparkles className="h-3 w-3" />
+                            {generatingSenseId === sense.id
+                              ? "Đang tạo..."
+                              : "+3 câu hỏi AI"}
+                          </button>
+                        )}
                     </div>
 
                     <p className="mt-2 text-sm font-semibold text-ink-900">

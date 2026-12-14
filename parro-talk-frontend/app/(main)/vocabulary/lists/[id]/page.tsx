@@ -38,6 +38,7 @@ import {
   resolveItemDisplayWord,
   resolvePronunciations,
 } from "@/features/vocabulary/components/custom-lists/customListUtils";
+import { CUSTOM_LIST_AI_QUESTIONS_ENABLED } from "@/features/vocabulary/constants/featureFlags";
 
 export default function CustomVocabularyListDetailPage() {
   const params = useParams<{ id: string }>();
@@ -141,13 +142,15 @@ export default function CustomVocabularyListDetailPage() {
                   Mục tiêu {detail.targetCefr}
                 </span>
               )}
-              <span className="rounded-full bg-ink-100 px-2.5 py-0.5 text-xs font-semibold text-ink-700">
-                {detail.status === "ACTIVE"
-                  ? "Đã tạo câu hỏi AI"
-                  : detail.status === "GENERATING_QUESTIONS"
-                    ? "Đang tạo câu hỏi AI..."
-                    : "Bản nháp"}
-              </span>
+              {CUSTOM_LIST_AI_QUESTIONS_ENABLED && (
+                <span className="rounded-full bg-ink-100 px-2.5 py-0.5 text-xs font-semibold text-ink-700">
+                  {detail.status === "ACTIVE"
+                    ? "Đã tạo câu hỏi AI"
+                    : detail.status === "GENERATING_QUESTIONS"
+                      ? "Đang tạo câu hỏi AI..."
+                      : "Bản nháp"}
+                </span>
+              )}
             </div>
             {detail.description && (
               <p className="mt-1 text-xs text-ink-500">{detail.description}</p>
@@ -166,17 +169,19 @@ export default function CustomVocabularyListDetailPage() {
                 >
                   <Share2 className="h-4 w-4" /> Chia sẻ
                 </button>
-                <button
-                  type="button"
-                  disabled={finalizing || detail.items.length === 0}
-                  onClick={handleFinalize}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-ocean-600 px-4 py-2 text-xs font-bold text-white hover:bg-ocean-700 disabled:opacity-50"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  {finalizing
-                    ? "Đang gửi job AI..."
-                    : "Chốt từ vựng & Tạo câu hỏi AI (Batch)"}
-                </button>
+                {CUSTOM_LIST_AI_QUESTIONS_ENABLED && (
+                  <button
+                    type="button"
+                    disabled={finalizing || detail.items.length === 0}
+                    onClick={handleFinalize}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-ocean-600 px-4 py-2 text-xs font-bold text-white hover:bg-ocean-700 disabled:opacity-50"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    {finalizing
+                      ? "Đang gửi job AI..."
+                      : "Chốt từ vựng & Tạo câu hỏi AI (Batch)"}
+                  </button>
+                )}
               </>
             ) : (
               <button
@@ -192,14 +197,16 @@ export default function CustomVocabularyListDetailPage() {
               </button>
             )}
 
-            <Link
-              href={`/vocabulary/lists/${detail.id}/practice${
-                shareToken ? `?shareToken=${shareToken}` : ""
-              }`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700"
-            >
-              <Play className="h-4 w-4" /> Luyện tập Multiple Choice
-            </Link>
+            {CUSTOM_LIST_AI_QUESTIONS_ENABLED && (
+              <Link
+                href={`/vocabulary/lists/${detail.id}/practice${
+                  shareToken ? `?shareToken=${shareToken}` : ""
+                }`}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700"
+              >
+                <Play className="h-4 w-4" /> Luyện tập Multiple Choice
+              </Link>
+            )}
           </div>
         </div>
 
@@ -309,8 +316,10 @@ export default function CustomVocabularyListDetailPage() {
                           onClick={() => setActiveItemId(item.id)}
                           className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 px-3 py-1.5 text-xs font-semibold text-ink-700 hover:bg-ink-50"
                         >
-                          <Settings2 className="h-3.5 w-3.5" /> Chọn nghĩa CEFR
-                          / Idioms / Tạo thêm câu hỏi
+                          <Settings2 className="h-3.5 w-3.5" />{" "}
+                          {CUSTOM_LIST_AI_QUESTIONS_ENABLED
+                            ? "Chọn nghĩa CEFR / Idioms / Tạo thêm câu hỏi"
+                            : "Chọn nghĩa CEFR / Idioms"}
                         </button>
                       )}
                       {isOwner && (
@@ -345,9 +354,11 @@ export default function CustomVocabularyListDetailPage() {
                             <span className="font-semibold italic text-ink-600">
                               {s.partOfSpeech}
                             </span>
-                            <span className="ml-auto text-[10px] text-ink-400">
-                              {s.questionCount ?? 0} câu hỏi
-                            </span>
+                            {CUSTOM_LIST_AI_QUESTIONS_ENABLED && (
+                              <span className="ml-auto text-[10px] text-ink-400">
+                                {s.questionCount ?? 0} câu hỏi
+                              </span>
+                            )}
                           </div>
                           <p className="mt-1 font-medium text-ink-900">
                             {s.definitionEn}
@@ -376,10 +387,14 @@ export default function CustomVocabularyListDetailPage() {
           await updateCustomListItemSelection(listId, itemId, payload);
           await loadDetail();
         }}
-        onGenerateMoreForSense={async (senseId) => {
-          await generateMoreQuestionsForSense(listId, senseId, 3);
-          await loadDetail();
-        }}
+        onGenerateMoreForSense={
+          CUSTOM_LIST_AI_QUESTIONS_ENABLED
+            ? async (senseId) => {
+                await generateMoreQuestionsForSense(listId, senseId, 3);
+                await loadDetail();
+              }
+            : undefined
+        }
       />
 
       <ShareCustomListModal

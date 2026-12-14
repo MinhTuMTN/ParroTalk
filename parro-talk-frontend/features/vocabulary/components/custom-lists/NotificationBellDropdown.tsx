@@ -10,6 +10,8 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from "../../services/customVocabularyListService";
+import { CUSTOM_LIST_AI_QUESTIONS_ENABLED } from "../../constants/featureFlags";
+import { filterVisibleNotifications } from "./customListUtils";
 
 export function NotificationBellDropdown({
   onRealtimeEvent,
@@ -30,7 +32,12 @@ export function NotificationBellDropdown({
   const loadNotifications = useCallback(async (notifyOnNew: boolean = false) => {
     if (!isAuthenticated) return;
     try {
-      const data = await fetchUserNotifications();
+      const raw = await fetchUserNotifications();
+      const data = filterVisibleNotifications(
+        raw.notifications,
+        raw.unreadCount,
+        CUSTOM_LIST_AI_QUESTIONS_ENABLED
+      );
       const latestId = data.notifications[0]?.id ?? null;
       if (notifyOnNew && latestId && latestId !== lastLatestIdRef.current) {
         onRealtimeEventRef.current?.();
@@ -79,7 +86,11 @@ export function NotificationBellDropdown({
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-ink-200 bg-white text-ink-700 shadow-2xs hover:bg-ink-50"
-        title="Thông báo từ vựng & câu hỏi AI"
+        title={
+          CUSTOM_LIST_AI_QUESTIONS_ENABLED
+            ? "Thông báo từ vựng & câu hỏi AI"
+            : "Thông báo từ vựng"
+        }
       >
         <Bell className="h-4.5 w-4.5" />
         {unreadCount > 0 && (
