@@ -16,6 +16,26 @@ jobs:
       - {name: limit, flag: --limit, kind: int, label: Limit, help: Để trống = không giới hạn}
       - {name: dry_run, flag: --dry-run, kind: bool, default: true, label: Dry run}
 
+  - id: backfill_dictation_blanks
+    name: Backfill Dictation Blanks (LLM)
+    script: scripts/backfill_dictation_blanks.py
+    description: "Dùng LLM sinh lại lỗ đục dictation lồng nhau (EASY ⊆ MEDIUM ⊆ HARD, schema v=2) vào transcription_segments.blanks_json. Lưu ý: --dry-run VẪN gọi LLM để xem trước kết quả (chỉ bỏ qua ghi DB & xóa cache). Đặt REDIS_URL để tự xóa lessonDetailCache_v2 sau mỗi lesson."
+    tags: [python, db, llm]
+    requires_env: ["LLM_BASE_URL,LLM_API_KEY"]
+    args:
+      - {name: limit, flag: --limit, kind: int, default: 1, label: Limit (lessons), help: Số lesson tối đa (để trống = không giới hạn). Dry-run vẫn gọi LLM nên giữ limit nhỏ khi test.}
+      - {name: lesson_id, flag: --lesson-id, kind: text, label: Lesson ID}
+      - {name: batch_size, flag: --batch-size, kind: int, default: 6, label: Batch size}
+      - {name: delay_ms, flag: --delay-ms, kind: int, default: 200, label: Delay (ms)}
+      - {name: max_retries, flag: --max-retries, kind: int, default: 4, label: Max retries}
+      - {name: force, flag: --force, kind: bool, label: Force re-generate (v >= 2)}
+      - {name: include_all, flag: --include-all, kind: bool, label: Include non-done/non-published}
+      - {name: dry_run, flag: --dry-run, kind: bool, default: true, label: Dry run, help: Vẫn gọi LLM để preview mẫu nhưng KHÔNG ghi DB / xóa cache Redis.}
+      - {name: timeout, flag: --timeout, kind: int, default: 240, label: Timeout (s), advanced: true}
+      - {name: redis_url, flag: --redis-url, kind: text, label: Redis URL, advanced: true, help: "Để trống = dùng REDIS_URL trong .env (vd: redis://redis:6379/0)"}
+      - {name: llm_base_url, flag: --llm-base-url, kind: text, label: LLM Base URL, advanced: true}
+      - {name: llm_model, flag: --llm-model, kind: text, label: LLM Model, advanced: true}
+
   - id: backfill_lesson_embeddings
     name: Backfill Lesson Embeddings
     script: scripts/backfill_lesson_embeddings.py

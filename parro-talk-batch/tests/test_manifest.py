@@ -96,3 +96,17 @@ def test_missing_env(monkeypatch):
     assert missing_env(job)
     monkeypatch.setenv("PARROTALK_ADMIN_PASSWORD", "x")
     assert missing_env(job) == []
+
+
+def test_backfill_dictation_blanks_manifest():
+    job = JOBS["backfill_dictation_blanks"]
+    args = {a["name"]: a for a in job["args"]}
+    assert job["requires_env"] == ["LLM_BASE_URL,LLM_API_KEY"]
+    assert args["limit"]["default"] == 1
+    assert args["batch_size"]["default"] == 6
+    assert args["timeout"]["default"] == 240
+    assert args["dry_run"]["default"] is True
+    assert "redis_url" in args
+    assert "llm_api_key" not in args
+    argv, _ = tail("backfill_dictation_blanks", {"limit": 1, "batch_size": 6, "timeout": 240, "dry_run": True})
+    assert argv == ["--limit=1", "--batch-size=6", "--dry-run", "--timeout=240"]
