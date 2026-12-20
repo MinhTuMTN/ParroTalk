@@ -8,7 +8,6 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useUserSettings } from "@/features/settings/hooks/useUserSettings";
 import { getSettingsCopy } from "@/features/settings/types";
-import { Brain } from "lucide-react";
 
 interface SidebarProps {
   isCollapsed: boolean;
@@ -24,12 +23,11 @@ export default function Sidebar({ isCollapsed, onToggle, isMobileMenuOpen, onMob
   const navCopy = getSettingsCopy(settings.uiLanguage).nav;
 
   const menuItems = [
-    { icon: Play, label: navCopy.library, path: "/library", active: pathname === "/library", hidden: false },
+    { icon: Play, label: navCopy.library, path: "/library", active: pathname.startsWith("/library") || pathname.startsWith("/practice"), hidden: false },
     { icon: Book, label: navCopy.vocabulary, path: "/vocabulary", active: pathname.startsWith("/vocabulary"), hidden: false },
     { icon: Headphones, label: navCopy.listening, path: "/listening", active: pathname.startsWith("/listening"), hidden: false },
     { icon: BookOpen, label: navCopy.reading, path: "/reading", active: pathname.startsWith("/reading"), hidden: false },
     { icon: PenTool, label: navCopy.writing, path: "/writing", active: pathname.startsWith("/writing"), hidden: false },
-    { icon: Brain, label: navCopy.practice, path: "/practice", active: pathname.startsWith("/practice"), hidden: false },
     { icon: FileText, label: "Notes", path: "#", hidden: true },
     { icon: Mic, label: "Transcript", path: "#", hidden: true },
     ...(user?.role === "ADMIN" ? [

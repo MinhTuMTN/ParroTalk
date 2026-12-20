@@ -219,7 +219,7 @@ export const SETTINGS_I18N = {
       account: "Hồ sơ & Bảo mật",
     },
     nav: {
-      library: "Thư viện",
+      library: "Dictation",
       vocabulary: "Từ vựng",
       reading: "Luyện đọc",
       listening: "Luyện nghe",
@@ -335,7 +335,7 @@ export const SETTINGS_I18N = {
       account: "Profile & Security",
     },
     nav: {
-      library: "Library",
+      library: "Dictation",
       vocabulary: "Vocabulary",
       reading: "Reading",
       listening: "Listening",
