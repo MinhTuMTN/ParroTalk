@@ -25,4 +25,18 @@ public class AudioTaskProducer {
         log.info("Sending transcription task to RabbitMQ for lesson: {}", lessonId);
         rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.PROCESSING_QUEUE, message);
     }
+
+    public void sendListeningTranscriptionTask(UUID listeningTestId, Integer partNumber, String fileUrl) {
+        Map<String, Object> message = new HashMap<>();
+        message.put("lessonId", listeningTestId.toString());
+        message.put("targetType", "LISTENING");
+        message.put("listeningTestId", listeningTestId.toString());
+        if (partNumber != null) {
+            message.put("partNumber", partNumber);
+        }
+        message.put("fileUrl", fileUrl);
+
+        log.info("Sending Listening transcription task to RabbitMQ for test: {}, part: {}", listeningTestId, partNumber);
+        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.PROCESSING_QUEUE, message);
+    }
 }

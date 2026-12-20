@@ -43,7 +43,10 @@ public class CacheConfig implements CachingConfigurer {
             Map.entry(CacheNames.SEMANTIC_QUERY_EMBEDDING_CACHE, Duration.ofMinutes(5)),
             Map.entry(CacheNames.READING_PUBLIC_TESTS_CACHE, Duration.ofMinutes(15)),
             Map.entry(CacheNames.READING_MY_TESTS_CACHE, Duration.ofMinutes(15)),
-            Map.entry(CacheNames.READING_CATEGORIES_CACHE, Duration.ofMinutes(15)));
+            Map.entry(CacheNames.READING_CATEGORIES_CACHE, Duration.ofMinutes(15)),
+            Map.entry(CacheNames.LISTENING_PUBLIC_TESTS_CACHE, Duration.ofMinutes(15)),
+            Map.entry(CacheNames.LISTENING_MY_TESTS_CACHE, Duration.ofMinutes(15)),
+            Map.entry(CacheNames.LISTENING_CATEGORIES_CACHE, Duration.ofMinutes(15)));
 
     @Bean
     public ObjectMapper objectMapper() {

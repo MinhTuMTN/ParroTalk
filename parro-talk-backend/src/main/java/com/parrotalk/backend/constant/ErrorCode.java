@@ -62,6 +62,16 @@ public enum ErrorCode {
     READING_SESSION_ALREADY_SUBMITTED(2307, "This reading session has already been submitted.", HttpStatus.BAD_REQUEST),
     READING_UPLOAD_LIMIT_EXCEEDED(2308, "Daily reading test upload limit reached. Please try again later or upgrade to Pro.", HttpStatus.TOO_MANY_REQUESTS),
 
+    // Listening Practice & AI Test Parser
+    LISTENING_TEST_NOT_FOUND(2401, "Listening test not found.", HttpStatus.NOT_FOUND),
+    LISTENING_SESSION_NOT_FOUND(2402, "Listening practice session not found.", HttpStatus.NOT_FOUND),
+    LISTENING_AUDIO_UNSUPPORTED(2403, "Unsupported audio format. Please upload MP3, WAV, M4A, OGG, or WEBM.", HttpStatus.BAD_REQUEST),
+    LISTENING_EMPTY_CONTENT(2404, "Could not extract readable content from the uploaded file.", HttpStatus.BAD_REQUEST),
+    LISTENING_AI_PARSE_FAILED(2405, "Unable to parse the listening test structure right now. Please try again.", HttpStatus.BAD_GATEWAY),
+    LISTENING_FORBIDDEN(2406, "You do not have permission to access this listening resource.", HttpStatus.FORBIDDEN),
+    LISTENING_SESSION_ALREADY_SUBMITTED(2407, "This listening session has already been submitted.", HttpStatus.BAD_REQUEST),
+    LISTENING_UPLOAD_LIMIT_EXCEEDED(2408, "Daily listening test upload limit reached. Please try again later or upgrade to Pro.", HttpStatus.TOO_MANY_REQUESTS),
+
     INTERNAL_SERVER_ERROR(1500, "Internal server error.", HttpStatus.INTERNAL_SERVER_ERROR);
 
     /** Numeric application error code */

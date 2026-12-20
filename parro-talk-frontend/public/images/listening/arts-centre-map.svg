@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="800" height="500" fill="#f8fafc"/>
+  <!-- Outer building frame -->
+  <rect x="40" y="36" width="720" height="400" rx="12" fill="#ffffff" stroke="#334155" stroke-width="4"/>
+
+  <!-- Main Street / Entrance bottom -->
+  <rect x="40" y="452" width="720" height="36" fill="#cbd5e1"/>
+  <text x="400" y="476" text-anchor="middle" font-size="14" font-weight="700" fill="#334155">HARBOUR ROAD (MAIN STREET)</text>
+  <rect x="335" y="424" width="130" height="24" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+  <text x="400" y="440" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">MAIN ENTRANCE</text>
+
+  <!-- Central Courtyard / Atrium -->
+  <rect x="285" y="170" width="230" height="175" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="2.5" stroke-dasharray="8 5"/>
+  <text x="400" y="252" text-anchor="middle" font-size="15" font-weight="700" fill="#047857">Central</text>
+  <text x="400" y="272" text-anchor="middle" font-size="15" font-weight="700" fill="#047857">Courtyard</text>
+
+  <!-- Reception near entrance -->
+  <rect x="320" y="362" width="160" height="54" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+  <text x="400" y="394" text-anchor="middle" font-size="13" font-weight="700" fill="#334155">RECEPTION DESK</text>
+
+  <!-- Room Top-Left: Q16 hotspot (~19%, 22%) -->
+  <rect x="60" y="56" width="205" height="118" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+  <text x="162" y="78" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8">North-West Wing</text>
+
+  <!-- Room Top-Center: Q17 hotspot (~50%, 19%) -->
+  <rect x="295" y="56" width="210" height="94" rx="6" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+  <text x="400" y="78" text-anchor="middle" font-size="11" font-weight="700" fill="#a16207">North Hall</text>
+
+  <!-- Room Top-Right: Q18 hotspot (~81%, 22%) -->
+  <rect x="535" y="56" width="205" height="118" rx="6" fill="#fdf2f8" stroke="#db2777" stroke-width="2"/>
+  <text x="637" y="78" text-anchor="middle" font-size="11" font-weight="700" fill="#be185d">North-East Wing</text>
+
+  <!-- Room Mid-Left: Q19 hotspot (~19%, 62%) -->
+  <rect x="60" y="218" width="205" height="188" rx="6" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/>
+  <text x="162" y="242" text-anchor="middle" font-size="11" font-weight="700" fill="#6d28d9">West Gallery Side</text>
+
+  <!-- Room Mid-Right: Q20 hotspot (~81%, 62%) -->
+  <rect x="535" y="218" width="205" height="188" rx="6" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="637" y="242" text-anchor="middle" font-size="11" font-weight="700" fill="#c2410c">East Studio Side</text>
+
+  <!-- Compass Rose -->
+  <g transform="translate(720,400)">
+    <circle r="22" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+    <path d="M0,-16 L5,4 L0,0 L-5,4 Z" fill="#0f172a"/>
+    <text y="-2" text-anchor="middle" font-size="9" font-weight="800" fill="#0f172a" dy="-16">N</text>
+  </g>
+</svg>

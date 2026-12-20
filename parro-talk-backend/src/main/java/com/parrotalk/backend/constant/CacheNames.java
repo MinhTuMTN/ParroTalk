@@ -39,4 +39,13 @@ public final class CacheNames {
 
     /** Cache for public IELTS Reading category counts **/
     public static final String READING_CATEGORIES_CACHE = "readingCategoriesCache";
+
+    /** Cache for public IELTS Listening test listings **/
+    public static final String LISTENING_PUBLIC_TESTS_CACHE = "listeningPublicTestsCache";
+
+    /** Cache for user-owned IELTS Listening test listings **/
+    public static final String LISTENING_MY_TESTS_CACHE = "listeningMyTestsCache";
+
+    /** Cache for public IELTS Listening category counts **/
+    public static final String LISTENING_CATEGORIES_CACHE = "listeningCategoriesCache";
 }

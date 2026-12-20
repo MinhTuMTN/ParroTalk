@@ -1,0 +1,373 @@
+[
+  {
+    "seedSlug": "idp-ielts-listening-full-showcase-01",
+    "title": "IDP IELTS Listening Full Showcase Test 01",
+    "category": "IDP Showcase",
+    "cefrLevel": "B2",
+    "audioMode": "PER_PART",
+    "audioDurationSeconds": 240,
+    "recommendedTimeMinutes": 6,
+    "parts": [
+      {
+        "partNumber": 1,
+        "title": "Part 1: Harbourview Hostel Booking Enquiry",
+        "subtitle": "Listen and answer questions 1–10.",
+        "audioUrl": "/audio/idp-listening-showcase-p1.wav",
+        "durationSeconds": 60,
+        "transcriptSegments": [
+          { "id": "p1-s1", "speaker": "Receptionist", "startTime": 0, "endTime": 10, "text": "Good morning, Harbourview Hostel. How can I help you today? Sure, I can take your booking under your surname, Mr. Bennett — that's B-E-N-N-E-T-T." },
+          { "id": "p1-s2", "speaker": "Guest", "startTime": 10, "endTime": 20, "text": "Thank you. I'd like to arrive on the 14th of July and stay for three nights. What time is check-in?" },
+          { "id": "p1-s3", "speaker": "Receptionist", "startTime": 20, "endTime": 30, "text": "We have a twin room available from 14 July. Check-in starts at 2:30 p.m., and the nightly rate is £45 including breakfast." },
+          { "id": "p1-s4", "speaker": "Guest", "startTime": 30, "endTime": 40, "text": "Great, £45 a night works for me. Oh, and can I leave my suitcase early? Also, do you have bicycle storage?" },
+          { "id": "p1-s5", "speaker": "Receptionist", "startTime": 40, "endTime": 50, "text": "Yes, our self-service lockers are free in the hallway, and we offer a covered bicycle shed behind the courtyard. Remember to bring a padlock or rent one at reception." },
+          { "id": "p1-s6", "speaker": "Receptionist", "startTime": 50, "endTime": 60, "text": "If you arrive by train, take the number 18 bus from Central Station and get off outside the public library. The harbour shuttle leaves every twenty minutes on weekends." }
+        ],
+        "diagrams": []
+      },
+      {
+        "partNumber": 2,
+        "title": "Part 2: Community Arts Centre Orientation",
+        "subtitle": "Listen and answer questions 11–20.",
+        "audioUrl": "/audio/idp-listening-showcase-p2.wav",
+        "durationSeconds": 60,
+        "transcriptSegments": [
+          { "id": "p2-s1", "speaker": "Coordinator", "startTime": 0, "endTime": 12, "text": "Welcome volunteers! First, let me introduce who leads each area. Clara runs all our youth photography workshops on Saturdays. David looks after equipment maintenance and audio cables." },
+          { "id": "p2-s2", "speaker": "Coordinator", "startTime": 12, "endTime": 24, "text": "Nadia manages our online ticket bookings and membership renewals. Ben is in charge of setting up gallery lighting for exhibitions, while Hannah coordinates volunteer shift rosters." },
+          { "id": "p2-s3", "speaker": "Coordinator", "startTime": 24, "endTime": 36, "text": "Now let's look at the floor plan starting at the Main Entrance on Harbour Road. Walk past Reception into the Central Courtyard. In the North-West Wing on the top left is the Ceramics Studio." },
+          { "id": "p2-s4", "speaker": "Coordinator", "startTime": 36, "endTime": 48, "text": "Directly across the top in the North Hall, you'll find the Main Theatre. Over in the North-East Wing on the top right is our Digital Lab with editing computers." },
+          { "id": "p2-s5", "speaker": "Coordinator", "startTime": 48, "endTime": 60, "text": "Along the left side in the West Gallery Side is the Exhibition Hall for painting displays. Finally, on the right in the East Studio Side is the Community Café overlooking the courtyard." }
+        ],
+        "diagrams": [
+          {
+            "id": "arts-centre-map",
+            "caption": "Community Arts Centre — Ground Floor Plan",
+            "imageDataUrl": "/images/listening/arts-centre-map.svg",
+            "hotspots": [
+              { "questionNumber": 16, "xPercent": 20.3, "yPercent": 23.0, "widthPercent": 20.0, "label": "North-West Wing" },
+              { "questionNumber": 17, "xPercent": 50.0, "yPercent": 20.6, "widthPercent": 20.0, "label": "North Hall" },
+              { "questionNumber": 18, "xPercent": 79.7, "yPercent": 23.0, "widthPercent": 20.0, "label": "North-East Wing" },
+              { "questionNumber": 19, "xPercent": 20.3, "yPercent": 62.4, "widthPercent": 20.0, "label": "West Gallery Side" },
+              { "questionNumber": 20, "xPercent": 79.7, "yPercent": 62.4, "widthPercent": 20.0, "label": "East Studio Side" }
+            ]
+          }
+        ]
+      },
+      {
+        "partNumber": 3,
+        "title": "Part 3: Water Filtration Research Discussion",
+        "subtitle": "Listen and answer questions 21–30.",
+        "audioUrl": "/audio/idp-listening-showcase-p3.wav",
+        "durationSeconds": 60,
+        "transcriptSegments": [
+          { "id": "p3-s1", "speaker": "Maya", "startTime": 0, "endTime": 12, "text": "Dr. Patel, I chose the slow sand filtration topic mainly because it requires no electricity, which makes it practical for remote villages." },
+          { "id": "p3-s2", "speaker": "Liam", "startTime": 12, "endTime": 24, "text": "We initially wanted to test coastal samples, but collecting them took too long, so our biggest challenge turned out to be measuring turbidity consistently across different seasons. We agreed our next presentation should focus on comparing maintenance costs." },
+          { "id": "p3-s3", "speaker": "Dr. Patel", "startTime": 24, "endTime": 36, "text": "Good decision. Remember, when selecting two improvements for your lab report, make sure you include more frequent calibration checks and clearer labelled diagrams — those two areas lost marks in your draft." },
+          { "id": "p3-s4", "speaker": "Maya", "startTime": 36, "endTime": 48, "text": "For the procedure flow-chart: step one, collect untreated river water in a sealed container. Step two, pass the water through a fine mesh screen to remove large debris. Step three, pour it slowly into the upper gravel bed." },
+          { "id": "p3-s5", "speaker": "Liam", "startTime": 48, "endTime": 60, "text": "Then in step four, allow the liquid to trickle down through the active carbon layer to eliminate odours. Finally, step five, test the filtered output for mineral balance and bacteria levels." }
+        ],
+        "diagrams": []
+      },
+      {
+        "partNumber": 4,
+        "title": "Part 4: Urban Microclimates Lecture",
+        "subtitle": "Listen and answer questions 31–40.",
+        "audioUrl": "/audio/idp-listening-showcase-p4.wav",
+        "durationSeconds": 60,
+        "transcriptSegments": [
+          { "id": "p4-s1", "speaker": "Lecturer", "startTime": 0, "endTime": 15, "text": "Today's lecture examines urban microclimates. Dense concrete districts can be up to 4 degrees warmer than surrounding farmland. Rooftop gardens help lower cooling demand by providing insulation, while reflective pavements reduce heat absorption during summer peaks." },
+          { "id": "p4-s2", "speaker": "Lecturer", "startTime": 15, "endTime": 30, "text": "Narrow street corridors increase wind speed through a tunnelling effect, whereas wide tree-lined avenues offer essential shade and improve local humidity." },
+          { "id": "p4-s3", "speaker": "Lecturer", "startTime": 30, "endTime": 45, "text": "Modern city planners rely on satellite imagery to track heat hotspots before redesigning plazas. In coastal towns, ocean breezes regulate evening temperatures naturally. However, heavy evening traffic remains the primary trigger of trapped surface heat." },
+          { "id": "p4-s4", "speaker": "Lecturer", "startTime": 45, "endTime": 60, "text": "To conclude, researchers recommend THREE practical policy measures for councils: planting native canopy trees, expanding porous footpaths, and enforcing green roof codes on new commercial towers." }
+        ],
+        "diagrams": []
+      }
+    ],
+    "questionGroups": [
+      {
+        "groupId": "l-p1-form",
+        "partNumber": 1,
+        "questionType": "FORM_COMPLETION",
+        "startQuestion": 1,
+        "endQuestion": 5,
+        "instruction": "Complete the booking form below.",
+        "wordLimitInstruction": "Write ONE WORD AND/OR A NUMBER for each answer.",
+        "contentTemplate": "HARBOURVIEW HOSTEL — BOOKING FORM\nGuest Surname: {{1}}\nArrival Date: {{2}}\nEarliest Check-in Time: {{3}} p.m.\nRoom Rate (per night, with breakfast): {{4}}\nHallway Locker Type: {{5}} lockers",
+        "questions": [
+          { "questionNumber": 1, "prompt": "Guest Surname", "wordLimit": 1, "numberAllowed": true },
+          { "questionNumber": 2, "prompt": "Arrival Date", "wordLimit": 1, "numberAllowed": true },
+          { "questionNumber": 3, "prompt": "Earliest Check-in Time", "wordLimit": 1, "numberAllowed": true },
+          { "questionNumber": 4, "prompt": "Room Rate per night", "wordLimit": 1, "numberAllowed": true },
+          { "questionNumber": 5, "prompt": "Hallway Locker Type", "wordLimit": 1, "numberAllowed": false }
+        ]
+      },
+      {
+        "groupId": "l-p1-notes",
+        "partNumber": 1,
+        "questionType": "NOTE_COMPLETION",
+        "startQuestion": 6,
+        "endQuestion": 10,
+        "instruction": "Complete the notes below.",
+        "wordLimitInstruction": "Write ONE WORD AND/OR A NUMBER for each answer.",
+        "contentTemplate": "LOCAL FACILITIES & TRANSPORT\n• Covered storage is provided for any {{6}}.\n• Bring a {{7}} or rent one from reception.\n• From Central Station, take bus number {{8}}.\n• Get off the bus right outside the public {{9}}.\n• Weekend harbour shuttle frequency: every {{10}} minutes.",
+        "questions": [
+          { "questionNumber": 6, "prompt": "Covered storage item", "wordLimit": 1, "numberAllowed": false },
+          { "questionNumber": 7, "prompt": "Security item to bring", "wordLimit": 1, "numberAllowed": false },
+          { "questionNumber": 8, "prompt": "Bus number from Central Station", "wordLimit": 1, "numberAllowed": true },
+          { "questionNumber": 9, "prompt": "Bus stop landmark", "wordLimit": 1, "numberAllowed": false },
+          { "questionNumber": 10, "prompt": "Shuttle frequency (minutes)", "wordLimit": 1, "numberAllowed": true }
+        ]
+      },
+      {
+        "groupId": "l-p2-match",
+        "partNumber": 2,
+        "questionType": "MATCHING",
+        "startQuestion": 11,
+        "endQuestion": 15,
+        "instruction": "Who is responsible for each area? Drag the correct responsibility into each gap or select from the menu.",
+        "allowOptionReuse": false,
+        "sharedOptions": [
+          { "key": "A", "text": "Youth photography workshops" },
+          { "key": "B", "text": "Equipment maintenance" },
+          { "key": "C", "text": "Online ticket bookings" },
+          { "key": "D", "text": "Gallery lighting setup" },
+          { "key": "E", "text": "Volunteer shift rosters" },
+          { "key": "F", "text": "Community garden upkeep" },
+          { "key": "G", "text": "Press releases and media" }
+        ],
+        "questions": [
+          { "questionNumber": 11, "prompt": "Clara" },
+          { "questionNumber": 12, "prompt": "David" },
+          { "questionNumber": 13, "prompt": "Nadia" },
+          { "questionNumber": 14, "prompt": "Ben" },
+          { "questionNumber": 15, "prompt": "Hannah" }
+        ]
+      },
+      {
+        "groupId": "l-p2-map",
+        "partNumber": 2,
+        "questionType": "MAP_PLAN_DIAGRAM_LABELLING",
+        "startQuestion": 16,
+        "endQuestion": 20,
+        "instruction": "Label the ground floor plan below. Drag the correct room name onto each box on the map (or choose below).",
+        "diagramAssetId": "arts-centre-map",
+        "allowOptionReuse": false,
+        "sharedOptions": [
+          { "key": "A", "text": "Ceramics Studio" },
+          { "key": "B", "text": "Main Theatre" },
+          { "key": "C", "text": "Digital Lab" },
+          { "key": "D", "text": "Exhibition Hall" },
+          { "key": "E", "text": "Community Café" },
+          { "key": "F", "text": "Rehearsal Room" }
+        ],
+        "questions": [
+          { "questionNumber": 16, "prompt": "North-West Wing" },
+          { "questionNumber": 17, "prompt": "North Hall" },
+          { "questionNumber": 18, "prompt": "North-East Wing" },
+          { "questionNumber": 19, "prompt": "West Gallery Side" },
+          { "questionNumber": 20, "prompt": "East Studio Side" }
+        ]
+      },
+      {
+        "groupId": "l-p3-mcq-single",
+        "partNumber": 3,
+        "questionType": "MULTIPLE_CHOICE_SINGLE",
+        "startQuestion": 21,
+        "endQuestion": 23,
+        "instruction": "Choose the correct letter, A, B or C.",
+        "questions": [
+          {
+            "questionNumber": 21,
+            "prompt": "Why did Maya choose slow sand filtration for her research?",
+            "options": [
+              { "key": "A", "text": "It operates without requiring electricity." },
+              { "key": "B", "text": "It produces water faster than membrane systems." },
+              { "key": "C", "text": "It is the cheapest method for coastal cities." }
+            ]
+          },
+          {
+            "questionNumber": 22,
+            "prompt": "What did the students find most difficult during the project?",
+            "options": [
+              { "key": "A", "text": "Finding academic articles online" },
+              { "key": "B", "text": "Measuring turbidity consistently across seasons" },
+              { "key": "C", "text": "Booking sufficient time in the lab" }
+            ]
+          },
+          {
+            "questionNumber": 23,
+            "prompt": "What will their next presentation focus on?",
+            "options": [
+              { "key": "A", "text": "Industrial chemical treatments" },
+              { "key": "B", "text": "Public opinion surveys" },
+              { "key": "C", "text": "Comparing maintenance costs" }
+            ]
+          }
+        ]
+      },
+      {
+        "groupId": "l-p3-mcq-multi",
+        "partNumber": 3,
+        "questionType": "MULTIPLE_CHOICE_MULTIPLE",
+        "startQuestion": 24,
+        "endQuestion": 25,
+        "instruction": "Choose TWO letters, A–E.",
+        "questions": [
+          {
+            "questionNumber": 24,
+            "prompt": "Which TWO improvements does Dr. Patel advise for the final lab report?",
+            "maxSelections": 2,
+            "linkedQuestionNumbers": [24, 25],
+            "options": [
+              { "key": "A", "text": "Shorter bibliography section" },
+              { "key": "B", "text": "More frequent calibration checks" },
+              { "key": "C", "text": "Additional coastal water samples" },
+              { "key": "D", "text": "Clearer labelled diagrams" },
+              { "key": "E", "text": "Removing the raw data appendix" }
+            ]
+          },
+          {
+            "questionNumber": 25,
+            "prompt": "Which TWO improvements does Dr. Patel advise for the final lab report?",
+            "maxSelections": 2,
+            "linkedQuestionNumbers": [24, 25],
+            "options": []
+          }
+        ]
+      },
+      {
+        "groupId": "l-p3-flowchart",
+        "partNumber": 3,
+        "questionType": "FLOW_CHART_COMPLETION",
+        "startQuestion": 26,
+        "endQuestion": 30,
+        "instruction": "Complete the flow-chart showing the water filtration experiment. Drag a word from the list or select from the dropdown.",
+        "allowOptionReuse": false,
+        "sharedOptions": [
+          { "key": "A", "text": "container" },
+          { "key": "B", "text": "mesh" },
+          { "key": "C", "text": "gravel" },
+          { "key": "D", "text": "carbon" },
+          { "key": "E", "text": "bacteria" },
+          { "key": "F", "text": "pump" },
+          { "key": "G", "text": "boiler" }
+        ],
+        "flowChartSteps": [
+          { "id": "fc-1", "title": "Step 1: Collection", "content": "Collect untreated river water in a sealed {{26}}." },
+          { "id": "fc-2", "title": "Step 2: Screening", "content": "Pass water through a fine {{27}} screen to remove large debris." },
+          { "id": "fc-3", "title": "Step 3: Coarse Filtering", "content": "Pour slowly into the upper {{28}} bed." },
+          { "id": "fc-4", "title": "Step 4: Odour Removal", "content": "Let liquid trickle through the active {{29}} layer." },
+          { "id": "fc-5", "title": "Step 5: Quality Testing", "content": "Test filtered output for mineral balance and {{30}} levels." }
+        ],
+        "questions": [
+          { "questionNumber": 26, "prompt": "Step 1 gap" },
+          { "questionNumber": 27, "prompt": "Step 2 gap" },
+          { "questionNumber": 28, "prompt": "Step 3 gap" },
+          { "questionNumber": 29, "prompt": "Step 4 gap" },
+          { "questionNumber": 30, "prompt": "Step 5 gap" }
+        ]
+      },
+      {
+        "groupId": "l-p4-table",
+        "partNumber": 4,
+        "questionType": "TABLE_COMPLETION",
+        "startQuestion": 31,
+        "endQuestion": 34,
+        "instruction": "Complete the table below.",
+        "wordLimitInstruction": "Write ONE WORD ONLY for each answer.",
+        "tableData": {
+          "headers": ["Urban Feature", "Observed Microclimate Effect"],
+          "rows": [
+            ["Rooftop gardens", "Lowers cooling demand by providing {{31}}"],
+            ["Reflective pavements", "Reduces heat {{32}} during summer peaks"],
+            ["Narrow street corridors", "Increases {{33}} speed through tunnelling"],
+            ["Wide tree-lined avenues", "Provides shade and improves local {{34}}"]
+          ]
+        },
+        "questions": [
+          { "questionNumber": 31, "prompt": "Rooftop gardens effect", "wordLimit": 1, "numberAllowed": false },
+          { "questionNumber": 32, "prompt": "Reflective pavements effect", "wordLimit": 1, "numberAllowed": false },
+          { "questionNumber": 33, "prompt": "Narrow corridors effect", "wordLimit": 1, "numberAllowed": false },
+          { "questionNumber": 34, "prompt": "Wide avenues effect", "wordLimit": 1, "numberAllowed": false }
+        ]
+      },
+      {
+        "groupId": "l-p4-sentence",
+        "partNumber": 4,
+        "questionType": "SENTENCE_COMPLETION",
+        "startQuestion": 35,
+        "endQuestion": 37,
+        "instruction": "Complete the sentences below.",
+        "wordLimitInstruction": "Write ONE WORD ONLY for each answer.",
+        "contentTemplate": "35. City planners use {{35}} imagery to identify heat hotspots.\n36. In coastal towns, ocean {{36}} naturally regulate evening temperatures.\n37. Heavy evening {{37}} is the main cause of trapped surface heat.",
+        "questions": [
+          { "questionNumber": 35, "prompt": "Imagery type used by planners", "wordLimit": 1, "numberAllowed": false },
+          { "questionNumber": 36, "prompt": "Natural regulator in coastal towns", "wordLimit": 1, "numberAllowed": false },
+          { "questionNumber": 37, "prompt": "Main cause of trapped heat", "wordLimit": 1, "numberAllowed": false }
+        ]
+      },
+      {
+        "groupId": "l-p4-short",
+        "partNumber": 4,
+        "questionType": "SHORT_ANSWER",
+        "startQuestion": 38,
+        "endQuestion": 40,
+        "instruction": "Answer the question below. List THREE practical policy measures recommended for local councils.",
+        "wordLimitInstruction": "Write NO MORE THAN THREE WORDS for each answer.",
+        "questions": [
+          { "questionNumber": 38, "prompt": "Policy measure 1", "wordLimit": 3, "numberAllowed": false },
+          { "questionNumber": 39, "prompt": "Policy measure 2", "wordLimit": 3, "numberAllowed": false },
+          { "questionNumber": 40, "prompt": "Policy measure 3", "wordLimit": 3, "numberAllowed": false }
+        ]
+      }
+    ],
+    "answerKey": [
+      { "questionNumber": 1, "correctAnswer": "Bennett", "acceptableAnswers": ["bennett"], "evidenceSegmentId": "p1-s1", "evidenceTimestampSec": 0, "evidenceQuote": "Mr. Bennett — that's B-E-N-N-E-T-T.", "explanationVn": "Nhân viên lễ tân đánh vần rõ họ của khách là B-E-N-N-E-T-T." },
+      { "questionNumber": 2, "correctAnswer": "14 July", "acceptableAnswers": ["July 14", "14th July", "14/07"], "evidenceSegmentId": "p1-s3", "evidenceTimestampSec": 20, "evidenceQuote": "available from 14 July", "explanationVn": "Khách đến ngày 14 tháng 7 (14 July / July 14 đều được chấp nhận)." },
+      { "questionNumber": 3, "correctAnswer": "2:30", "acceptableAnswers": ["2.30", "half past two"], "evidenceSegmentId": "p1-s3", "evidenceTimestampSec": 20, "evidenceQuote": "Check-in starts at 2:30 p.m.", "explanationVn": "Giờ nhận phòng sớm nhất là 2:30 chiều." },
+      { "questionNumber": 4, "correctAnswer": "£45", "acceptableAnswers": ["45 pounds"], "evidenceSegmentId": "p1-s3", "evidenceTimestampSec": 20, "evidenceQuote": "the nightly rate is £45 including breakfast.", "explanationVn": "Giá phòng một đêm đã gồm bữa sáng là £45 (45 pounds)." },
+      { "questionNumber": 5, "correctAnswer": "self-service", "acceptableAnswers": [], "evidenceSegmentId": "p1-s5", "evidenceTimestampSec": 40, "evidenceQuote": "our self-service lockers are free in the hallway", "explanationVn": "Từ gạch nối 'self-service' được tính là 1 từ trong chuẩn IELTS." },
+      { "questionNumber": 6, "correctAnswer": "bicycle", "acceptableAnswers": ["bicycles"], "evidenceSegmentId": "p1-s5", "evidenceTimestampSec": 40, "evidenceQuote": "a covered bicycle shed behind the courtyard", "explanationVn": "Nhà xe đạp có mái che nằm phía sau sân trong." },
+      { "questionNumber": 7, "correctAnswer": "padlock", "acceptableAnswers": [], "evidenceSegmentId": "p1-s5", "evidenceTimestampSec": 40, "evidenceQuote": "Remember to bring a padlock or rent one at reception.", "explanationVn": "Khách cần mang theo ổ khóa (padlock) hoặc thuê tại quầy lễ tân." },
+      { "questionNumber": 8, "correctAnswer": "18", "acceptableAnswers": ["eighteen"], "evidenceSegmentId": "p1-s6", "evidenceTimestampSec": 50, "evidenceQuote": "take the number 18 bus from Central Station", "explanationVn": "Tuyến xe buýt số 18 từ Ga Trung tâm." },
+      { "questionNumber": 9, "correctAnswer": "library", "acceptableAnswers": [], "evidenceSegmentId": "p1-s6", "evidenceTimestampSec": 50, "evidenceQuote": "get off outside the public library", "explanationVn": "Xuống xe ngay trước thư viện công cộng (public library)." },
+      { "questionNumber": 10, "correctAnswer": "20", "acceptableAnswers": ["twenty"], "evidenceSegmentId": "p1-s6", "evidenceTimestampSec": 50, "evidenceQuote": "leaves every twenty minutes on weekends", "explanationVn": "Xe trung chuyển ra bến cảng chạy mỗi 20 phút cuối tuần." },
+
+      { "questionNumber": 11, "correctAnswer": "A", "acceptableAnswers": ["Youth photography workshops"], "evidenceSegmentId": "p2-s1", "evidenceTimestampSec": 0, "evidenceQuote": "Clara runs all our youth photography workshops", "explanationVn": "Clara phụ trách các buổi workshop nhiếp ảnh thanh thiếu niên." },
+      { "questionNumber": 12, "correctAnswer": "B", "acceptableAnswers": ["Equipment maintenance"], "evidenceSegmentId": "p2-s1", "evidenceTimestampSec": 0, "evidenceQuote": "David looks after equipment maintenance", "explanationVn": "David phụ trách bảo trì thiết bị và dây âm thanh." },
+      { "questionNumber": 13, "correctAnswer": "C", "acceptableAnswers": ["Online ticket bookings"], "evidenceSegmentId": "p2-s2", "evidenceTimestampSec": 12, "evidenceQuote": "Nadia manages our online ticket bookings", "explanationVn": "Nadia quản lý đặt vé trực tuyến." },
+      { "questionNumber": 14, "correctAnswer": "D", "acceptableAnswers": ["Gallery lighting setup"], "evidenceSegmentId": "p2-s2", "evidenceTimestampSec": 12, "evidenceQuote": "Ben is in charge of setting up gallery lighting", "explanationVn": "Ben phụ trách lắp đặt đèn phòng trưng bày." },
+      { "questionNumber": 15, "correctAnswer": "E", "acceptableAnswers": ["Volunteer shift rosters"], "evidenceSegmentId": "p2-s2", "evidenceTimestampSec": 12, "evidenceQuote": "Hannah coordinates volunteer shift rosters", "explanationVn": "Hannah điều phối lịch trực tình nguyện viên." },
+
+      { "questionNumber": 16, "correctAnswer": "A", "acceptableAnswers": ["Ceramics Studio"], "evidenceSegmentId": "p2-s3", "evidenceTimestampSec": 24, "evidenceQuote": "In the North-West Wing on the top left is the Ceramics Studio.", "explanationVn": "Góc trên bên trái (North-West Wing) là Ceramics Studio." },
+      { "questionNumber": 17, "correctAnswer": "B", "acceptableAnswers": ["Main Theatre"], "evidenceSegmentId": "p2-s4", "evidenceTimestampSec": 36, "evidenceQuote": "in the North Hall, you'll find the Main Theatre.", "explanationVn": "Sảnh phía Bắc (North Hall) là Main Theatre." },
+      { "questionNumber": 18, "correctAnswer": "C", "acceptableAnswers": ["Digital Lab"], "evidenceSegmentId": "p2-s4", "evidenceTimestampSec": 36, "evidenceQuote": "North-East Wing on the top right is our Digital Lab", "explanationVn": "Góc trên bên phải (North-East Wing) là Digital Lab." },
+      { "questionNumber": 19, "correctAnswer": "D", "acceptableAnswers": ["Exhibition Hall"], "evidenceSegmentId": "p2-s5", "evidenceTimestampSec": 48, "evidenceQuote": "West Gallery Side is the Exhibition Hall", "explanationVn": "Phía Tây (West Gallery Side) là Exhibition Hall." },
+      { "questionNumber": 20, "correctAnswer": "E", "acceptableAnswers": ["Community Café"], "evidenceSegmentId": "p2-s5", "evidenceTimestampSec": 48, "evidenceQuote": "East Studio Side is the Community Café", "explanationVn": "Phía Đông (East Studio Side) là Community Café." },
+
+      { "questionNumber": 21, "correctAnswer": "A", "acceptableAnswers": [], "evidenceSegmentId": "p3-s1", "evidenceTimestampSec": 0, "evidenceQuote": "mainly because it requires no electricity", "explanationVn": "Maya chọn phương pháp này vì không cần điện, phù hợp vùng xa." },
+      { "questionNumber": 22, "correctAnswer": "B", "acceptableAnswers": [], "evidenceSegmentId": "p3-s2", "evidenceTimestampSec": 12, "evidenceQuote": "measuring turbidity consistently across different seasons", "explanationVn": "Khó khăn lớn nhất là đo độ đục ổn định qua các mùa khác nhau." },
+      { "questionNumber": 23, "correctAnswer": "C", "acceptableAnswers": [], "evidenceSegmentId": "p3-s2", "evidenceTimestampSec": 12, "evidenceQuote": "our next presentation should focus on comparing maintenance costs", "explanationVn": "Bài thuyết trình tiếp theo tập trung so sánh chi phí bảo trì." },
+      { "questionNumber": 24, "correctAnswer": "B", "acceptableAnswers": ["B, D"], "evidenceSegmentId": "p3-s3", "evidenceTimestampSec": 24, "evidenceQuote": "more frequent calibration checks and clearer labelled diagrams", "explanationVn": "Thầy Patel khuyên kiểm tra hiệu chuẩn thường xuyên hơn (B)." },
+      { "questionNumber": 25, "correctAnswer": "D", "acceptableAnswers": ["B, D"], "evidenceSegmentId": "p3-s3", "evidenceTimestampSec": 24, "evidenceQuote": "more frequent calibration checks and clearer labelled diagrams", "explanationVn": "Thầy Patel khuyên thêm sơ đồ chú thích rõ ràng hơn (D)." },
+
+      { "questionNumber": 26, "correctAnswer": "A", "acceptableAnswers": ["container"], "evidenceSegmentId": "p3-s4", "evidenceTimestampSec": 36, "evidenceQuote": "collect untreated river water in a sealed container", "explanationVn": "Bước 1 thu mẫu nước sông vào bình kín (container)." },
+      { "questionNumber": 27, "correctAnswer": "B", "acceptableAnswers": ["mesh"], "evidenceSegmentId": "p3-s4", "evidenceTimestampSec": 36, "evidenceQuote": "through a fine mesh screen", "explanationVn": "Bước 2 lọc qua lưới mịn (mesh)." },
+      { "questionNumber": 28, "correctAnswer": "C", "acceptableAnswers": ["gravel"], "evidenceSegmentId": "p3-s4", "evidenceTimestampSec": 36, "evidenceQuote": "into the upper gravel bed", "explanationVn": "Bước 3 đổ vào lớp sỏi phía trên (gravel)." },
+      { "questionNumber": 29, "correctAnswer": "D", "acceptableAnswers": ["carbon"], "evidenceSegmentId": "p3-s5", "evidenceTimestampSec": 48, "evidenceQuote": "through the active carbon layer", "explanationVn": "Bước 4 đi qua lớp than hoạt tính (carbon)." },
+      { "questionNumber": 30, "correctAnswer": "E", "acceptableAnswers": ["bacteria"], "evidenceSegmentId": "p3-s5", "evidenceTimestampSec": 48, "evidenceQuote": "for mineral balance and bacteria levels", "explanationVn": "Bước 5 kiểm tra cân bằng khoáng chất và vi khuẩn (bacteria)." },
+
+      { "questionNumber": 31, "correctAnswer": "insulation", "acceptableAnswers": [], "evidenceSegmentId": "p4-s1", "evidenceTimestampSec": 0, "evidenceQuote": "Rooftop gardens help lower cooling demand by providing insulation", "explanationVn": "Vườn trên mái tạo lớp cách nhiệt (insulation)." },
+      { "questionNumber": 32, "correctAnswer": "absorption", "acceptableAnswers": [], "evidenceSegmentId": "p4-s1", "evidenceTimestampSec": 0, "evidenceQuote": "reflective pavements reduce heat absorption", "explanationVn": "Mặt đường phản quang giảm hấp thụ nhiệt (absorption)." },
+      { "questionNumber": 33, "correctAnswer": "wind", "acceptableAnswers": [], "evidenceSegmentId": "p4-s2", "evidenceTimestampSec": 15, "evidenceQuote": "Narrow street corridors increase wind speed", "explanationVn": "Hành lang phố hẹp làm tăng tốc độ gió (wind)." },
+      { "questionNumber": 34, "correctAnswer": "humidity", "acceptableAnswers": [], "evidenceSegmentId": "p4-s2", "evidenceTimestampSec": 15, "evidenceQuote": "improve local humidity", "explanationVn": "Đại lộ trồng cây cải thiện độ ẩm cục bộ (humidity)." },
+
+      { "questionNumber": 35, "correctAnswer": "satellite", "acceptableAnswers": [], "evidenceSegmentId": "p4-s3", "evidenceTimestampSec": 30, "evidenceQuote": "rely on satellite imagery to track heat hotspots", "explanationVn": "Nhà quy hoạch dùng ảnh vệ tinh (satellite) để theo dõi điểm nóng." },
+      { "questionNumber": 36, "correctAnswer": "breezes", "acceptableAnswers": ["breeze"], "evidenceSegmentId": "p4-s3", "evidenceTimestampSec": 30, "evidenceQuote": "ocean breezes regulate evening temperatures", "explanationVn": "Gió biển (breezes) điều hòa nhiệt độ buổi tối." },
+      { "questionNumber": 37, "correctAnswer": "traffic", "acceptableAnswers": [], "evidenceSegmentId": "p4-s3", "evidenceTimestampSec": 30, "evidenceQuote": "heavy evening traffic remains the primary trigger", "explanationVn": "Giao thông đông đúc buổi tối (traffic) là nguyên nhân chính." },
+
+      { "questionNumber": 38, "correctAnswer": "native canopy trees", "acceptableAnswers": ["planting native canopy trees"], "evidenceSegmentId": "p4-s4", "evidenceTimestampSec": 45, "evidenceQuote": "planting native canopy trees", "explanationVn": "Biện pháp 1: trồng cây tán rộng bản địa." },
+      { "questionNumber": 39, "correctAnswer": "porous footpaths", "acceptableAnswers": ["expanding porous footpaths"], "evidenceSegmentId": "p4-s4", "evidenceTimestampSec": 45, "evidenceQuote": "expanding porous footpaths", "explanationVn": "Biện pháp 2: mở rộng vỉa hè thấm nước." },
+      { "questionNumber": 40, "correctAnswer": "green roof codes", "acceptableAnswers": ["enforcing green roof codes"], "evidenceSegmentId": "p4-s4", "evidenceTimestampSec": 45, "evidenceQuote": "enforcing green roof codes", "explanationVn": "Biện pháp 3: áp dụng quy chuẩn mái xanh." }
+    ]
+  }
+]

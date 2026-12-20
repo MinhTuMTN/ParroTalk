@@ -17,6 +17,10 @@ public final class AiFeature {
     public static final String READING_ANSWER_SOLVE = "READING_ANSWER_SOLVE";
     public static final String READING_EXPLANATION = "READING_EXPLANATION";
     public static final String READING_CONTEXTUAL_LOOKUP = "READING_CONTEXTUAL_LOOKUP";
+    public static final String LISTENING_TEST_PARSE = "LISTENING_TEST_PARSE";
+    public static final String LISTENING_ANSWER_SOLVE = "LISTENING_ANSWER_SOLVE";
+    public static final String LISTENING_EXPLANATION = "LISTENING_EXPLANATION";
+    public static final String LISTENING_CONTEXTUAL_LOOKUP = "LISTENING_CONTEXTUAL_LOOKUP";
 
     private AiFeature() {
     }

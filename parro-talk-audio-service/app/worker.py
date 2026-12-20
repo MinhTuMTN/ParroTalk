@@ -21,6 +21,9 @@ def callback(ch, method, properties, body):
         logger.info("Received task for lessonId: %s", lesson_id)
         result_payload = process_audio(ch, lesson_id, file_url)
         result_payload["lessonId"] = lesson_id
+        for meta_key in ("targetType", "listeningTestId", "partNumber"):
+            if meta_key in msg:
+                result_payload[meta_key] = msg[meta_key]
 
         ch.basic_publish(
             exchange="",
