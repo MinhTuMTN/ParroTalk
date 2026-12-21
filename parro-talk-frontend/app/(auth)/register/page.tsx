@@ -2,9 +2,9 @@
 
 import { Button } from "@/components/ui/Button";
 import { FormFieldError, FormValidation } from "@/components/ui/FormValidation";
-import axiosInstance from "@/lib/axios";
+import axiosInstance, { BACKEND_URL } from "@/lib/axios";
 import axios from "axios";
-import { ArrowRight, Lock, Mail, User } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -62,6 +62,8 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [formErrors, setFormErrors] = useState<RegisterFormErrors>({});
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -82,7 +84,11 @@ export default function RegisterPage() {
 
     try {
       const normalizedEmail = email.trim();
-      await axiosInstance.post("/auth/register", { fullName: fullName.trim(), email: normalizedEmail, password });
+      await axiosInstance.post("/auth/register", {
+        fullName: fullName.trim(),
+        email: normalizedEmail,
+        password,
+      });
       router.push(`/check-email?email=${encodeURIComponent(normalizedEmail)}`);
     } catch (err: unknown) {
       const message = axios.isAxiosError<{ message?: string }>(err)
@@ -94,197 +100,218 @@ export default function RegisterPage() {
     }
   };
 
+  const handleGoogleLogin = () => {
+    window.location.href = `${BACKEND_URL}/oauth2/authorization/google`;
+  };
+
   return (
-    <div className="min-h-screen bg-[#FDFDFD] flex items-center justify-center p-6 relative overflow-hidden font-sans">
-      {/* Abstract Background Orbs */}
-      <div className="absolute top-[-10%] right-[-10%] w-[40%] h-[40%] bg-green-50 rounded-full blur-[120px] opacity-60 animate-pulse" />
-      <div className="absolute bottom-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-50 rounded-full blur-[120px] opacity-60 animate-pulse delay-700" />
-
-      <div className="w-full max-w-xl relative z-10">
-        <div className="bg-white p-8 rounded-[3rem] shadow-2xl border border-gray-100 flex flex-col gap-8">
-          <div className="text-center space-y-2">
-            <div className="flex justify-center">
-              <div className="relative w-80 h-28">
-                <Image
-                  src="/logo_long.png"
-                  alt="ParroTalk"
-                  fill
-                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                  className="object-contain"
-                  priority
-                />
-              </div>
-            </div>
-            <h1 className="text-4xl font-black text-gray-900">Start Speaking.</h1>
-            <p className="text-gray-500 font-medium italic">Create your account to begin your dictation journey.</p>
-          </div>
-
-          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
-            <FormValidation message={error} />
-
-            <div className="space-y-4">
-              <div className="space-y-1.5 px-2">
-                <label htmlFor="register-full-name" className="text-[11px] font-black text-gray-400 uppercase tracking-widest ml-1">Full Name</label>
-                <div className="relative group">
-                  <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-green-500 transition-colors" />
-                  <input
-                    id="register-full-name"
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => {
-                      setFullName(e.target.value);
-                      setFormErrors((current) => ({ ...current, fullName: undefined }));
-                    }}
-                    placeholder="Enter your name"
-                    aria-invalid={Boolean(formErrors.fullName)}
-                    aria-describedby={formErrors.fullName ? "register-full-name-error" : undefined}
-                    className={`w-full bg-gray-50 border-2 rounded-2xl pl-12 pr-4 py-4 text-[15px] font-bold text-gray-800 focus:outline-none focus:bg-white transition-all shadow-sm ${
-                      formErrors.fullName
-                        ? "border-red-300 focus:border-red-500"
-                        : "border-transparent focus:border-green-500"
-                    }`}
-                  />
-                </div>
-                <FormFieldError id="register-full-name-error" message={formErrors.fullName} />
-              </div>
-
-              <div className="space-y-1.5 px-2">
-                <label htmlFor="register-email" className="text-[11px] font-black text-gray-400 uppercase tracking-widest ml-1">Email Address</label>
-                <div className="relative group">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-green-500 transition-colors" />
-                  <input
-                    id="register-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      setFormErrors((current) => ({ ...current, email: undefined }));
-                    }}
-                    placeholder="name@example.com"
-                    aria-invalid={Boolean(formErrors.email)}
-                    aria-describedby={formErrors.email ? "register-email-error" : undefined}
-                    className={`w-full bg-gray-50 border-2 rounded-2xl pl-12 pr-4 py-4 text-[15px] font-bold text-gray-800 focus:outline-none focus:bg-white transition-all shadow-sm ${
-                      formErrors.email
-                        ? "border-red-300 focus:border-red-500"
-                        : "border-transparent focus:border-green-500"
-                    }`}
-                  />
-                </div>
-                <FormFieldError id="register-email-error" message={formErrors.email} />
-              </div>
-
-              <div className="space-y-1.5 px-2">
-                <label htmlFor="register-password" className="text-[11px] font-black text-gray-400 uppercase tracking-widest ml-1">Password</label>
-                <div className="relative group">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-green-500 transition-colors" />
-                  <input
-                    id="register-password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      setFormErrors((current) => ({ ...current, password: undefined, confirmPassword: undefined }));
-                    }}
-                    placeholder="••••••••"
-                    aria-invalid={Boolean(formErrors.password)}
-                    aria-describedby={formErrors.password ? "register-password-error" : undefined}
-                    className={`w-full bg-gray-50 border-2 rounded-2xl pl-12 pr-4 py-4 text-[15px] font-bold text-gray-800 focus:outline-none focus:bg-white transition-all shadow-sm ${
-                      formErrors.password
-                        ? "border-red-300 focus:border-red-500"
-                        : "border-transparent focus:border-green-500"
-                    }`}
-                  />
-                </div>
-                <FormFieldError id="register-password-error" message={formErrors.password} />
-              </div>
-
-              <div className="space-y-1.5 px-2">
-                <label htmlFor="register-confirm-password" className="text-[11px] font-black text-gray-400 uppercase tracking-widest ml-1">Confirm Password</label>
-                <div className="relative group">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-green-500 transition-colors" />
-                  <input
-                    id="register-confirm-password"
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => {
-                      setConfirmPassword(e.target.value);
-                      setFormErrors((current) => ({ ...current, confirmPassword: undefined }));
-                    }}
-                    placeholder="••••••••"
-                    aria-invalid={Boolean(formErrors.confirmPassword)}
-                    aria-describedby={formErrors.confirmPassword ? "register-confirm-password-error" : undefined}
-                    className={`w-full bg-gray-50 border-2 rounded-2xl pl-12 pr-4 py-4 text-[15px] font-bold text-gray-800 focus:outline-none focus:bg-white transition-all shadow-sm ${
-                      formErrors.confirmPassword
-                        ? "border-red-300 focus:border-red-500"
-                        : "border-transparent focus:border-green-500"
-                    }`}
-                  />
-                </div>
-                <FormFieldError id="register-confirm-password-error" message={formErrors.confirmPassword} />
-              </div>
-            </div>
-
-            <Button
-              type="submit"
-              variant="primary"
-              size="xl"
-              fullWidth
-              isLoading={isLoading}
-              rightIcon={<ArrowRight size={20} />}
-              className="mt-4"
-            >
-              Create Account
-            </Button>
-
-            <p className="text-center text-sm font-bold text-gray-500">
-              Already have an account?{" "}
-              <Link href="/login" className="text-green-500 hover:text-green-600 underline underline-offset-4 decoration-2">
-                Login
-              </Link>
-            </p>
-          </form>
-
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-gray-100"></div>
-            </div>
-            <div className="relative flex justify-center text-[10px] font-black uppercase tracking-widest">
-              <span className="bg-white px-4 text-gray-400">Or continue with</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <Button
-              type="button"
-              variant="social"
-              size="lg"
-              fullWidth
-              leftIcon={<Image src="https://www.svgrepo.com/show/475656/google-color.svg" alt="Google" width={20} height={20} />}
-            >
-              Google
-            </Button>
-            <Button
-              type="button"
-              variant="social"
-              size="lg"
-              fullWidth
-              leftIcon={<Image src="https://www.svgrepo.com/show/452196/facebook-1.svg" alt="Facebook" width={20} height={20} />}
-            >
-              Facebook
-            </Button>
-          </div>
-        </div>
-
-        <div className="flex justify-center gap-6 mt-10 text-[10px] font-black uppercase tracking-widest text-gray-400">
-          <Link href="#" className="hover:text-gray-600 transition-colors">Privacy Policy</Link>
-          <Link href="#" className="hover:text-gray-600 transition-colors">Terms of Service</Link>
-          <Link href="#" className="hover:text-gray-600 transition-colors">Help Center</Link>
-        </div>
-        <p className="text-center text-[10px] font-black text-gray-300 uppercase tracking-widest mt-8">
-          © 2026 ParroTalk. The Digital Aurora.
+    <>
+      <div className="mb-4 lg:mb-5 text-center lg:text-left space-y-1">
+        <h1 className="text-[26px] lg:text-[28px] font-bold tracking-tight text-[#111827]">
+          Create your account
+        </h1>
+        <p className="text-[14px] lg:text-[15px] text-[#4B5563]">
+          Start your English dictation journey with ParroTalk.
         </p>
       </div>
-    </div>
+
+      <div className="space-y-3.5">
+        <form onSubmit={handleSubmit} noValidate className="space-y-3">
+          <FormValidation message={error} />
+
+          <div className="space-y-1">
+            <label
+              htmlFor="register-full-name"
+              className="block text-[13px] font-medium text-[#374151]"
+            >
+              Full name
+            </label>
+            <input
+              id="register-full-name"
+              type="text"
+              autoComplete="name"
+              value={fullName}
+              onChange={(e) => {
+                setFullName(e.target.value);
+                setFormErrors((current) => ({ ...current, fullName: undefined }));
+              }}
+              placeholder="Enter your name"
+              aria-invalid={Boolean(formErrors.fullName)}
+              aria-describedby={formErrors.fullName ? "register-full-name-error" : undefined}
+              className={`h-11 w-full rounded-xl bg-[#F9FAFB] border px-3.5 text-[16px] lg:text-[15px] text-[#111827] placeholder:text-[#6B7280] transition-colors focus:outline-none focus:bg-white focus:ring-2 ${
+                formErrors.fullName
+                  ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
+                  : "border-[#E5E7EB] focus:border-[#036A3D] focus:ring-[#036A3D]/20"
+              }`}
+            />
+            <FormFieldError id="register-full-name-error" message={formErrors.fullName} />
+          </div>
+
+          <div className="space-y-1">
+            <label
+              htmlFor="register-email"
+              className="block text-[13px] font-medium text-[#374151]"
+            >
+              Email
+            </label>
+            <input
+              id="register-email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setFormErrors((current) => ({ ...current, email: undefined }));
+              }}
+              placeholder="name@example.com"
+              aria-invalid={Boolean(formErrors.email)}
+              aria-describedby={formErrors.email ? "register-email-error" : undefined}
+              className={`h-11 w-full rounded-xl bg-[#F9FAFB] border px-3.5 text-[16px] lg:text-[15px] text-[#111827] placeholder:text-[#6B7280] transition-colors focus:outline-none focus:bg-white focus:ring-2 ${
+                formErrors.email
+                  ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
+                  : "border-[#E5E7EB] focus:border-[#036A3D] focus:ring-[#036A3D]/20"
+              }`}
+            />
+            <FormFieldError id="register-email-error" message={formErrors.email} />
+          </div>
+
+          <div className="space-y-1">
+            <label
+              htmlFor="register-password"
+              className="block text-[13px] font-medium text-[#374151]"
+            >
+              Password
+            </label>
+            <div className="relative">
+              <input
+                id="register-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setFormErrors((current) => ({ ...current, password: undefined }));
+                }}
+                placeholder="At least 6 characters"
+                aria-invalid={Boolean(formErrors.password)}
+                aria-describedby={formErrors.password ? "register-password-error" : undefined}
+                className={`h-11 w-full rounded-xl bg-[#F9FAFB] border pl-3.5 pr-12 text-[16px] lg:text-[15px] text-[#111827] placeholder:text-[#6B7280] transition-colors focus:outline-none focus:bg-white focus:ring-2 ${
+                  formErrors.password
+                    ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
+                    : "border-[#E5E7EB] focus:border-[#036A3D] focus:ring-[#036A3D]/20"
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#595959] hover:text-[#111827] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#036A3D]"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-[18px] w-[18px]" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+            <FormFieldError id="register-password-error" message={formErrors.password} />
+          </div>
+
+          <div className="space-y-1">
+            <label
+              htmlFor="register-confirm-password"
+              className="block text-[13px] font-medium text-[#374151]"
+            >
+              Confirm password
+            </label>
+            <div className="relative">
+              <input
+                id="register-confirm-password"
+                type={showConfirmPassword ? "text" : "password"}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => {
+                  setConfirmPassword(e.target.value);
+                  setFormErrors((current) => ({ ...current, confirmPassword: undefined }));
+                }}
+                placeholder="••••••••"
+                aria-invalid={Boolean(formErrors.confirmPassword)}
+                aria-describedby={
+                  formErrors.confirmPassword ? "register-confirm-password-error" : undefined
+                }
+                className={`h-11 w-full rounded-xl bg-[#F9FAFB] border pl-3.5 pr-12 text-[16px] lg:text-[15px] text-[#111827] placeholder:text-[#6B7280] transition-colors focus:outline-none focus:bg-white focus:ring-2 ${
+                  formErrors.confirmPassword
+                    ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
+                    : "border-[#E5E7EB] focus:border-[#036A3D] focus:ring-[#036A3D]/20"
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#595959] hover:text-[#111827] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#036A3D]"
+              >
+                {showConfirmPassword ? (
+                  <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-[18px] w-[18px]" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+            <FormFieldError
+              id="register-confirm-password-error"
+              message={formErrors.confirmPassword}
+            />
+          </div>
+
+          <Button
+            type="submit"
+            variant="primary"
+            fullWidth
+            isLoading={isLoading}
+            className="mt-1 h-11 rounded-xl bg-[#036A3D] hover:bg-[#025531] text-white text-[15px] lg:text-[16px] font-semibold shadow-xs focus-visible:ring-[#036A3D]"
+          >
+            Create Account
+          </Button>
+        </form>
+
+        <div className="relative py-0.5">
+          <div className="absolute inset-0 flex items-center" aria-hidden="true">
+            <div className="w-full border-t border-[#E5E7EB]" />
+          </div>
+          <div className="relative flex justify-center text-[13px]">
+            <span className="bg-white px-3 text-[#595959]">or</span>
+          </div>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          fullWidth
+          onClick={handleGoogleLogin}
+          className="h-11 rounded-xl bg-white border border-[#E5E7EB] hover:bg-[#F9FAFB] hover:border-[#D1D5DB] text-[#111827] text-[15px] font-medium shadow-none"
+          leftIcon={
+            <Image
+              src="https://www.svgrepo.com/show/475656/google-color.svg"
+              alt=""
+              width={18}
+              height={18}
+            />
+          }
+        >
+          Continue with Google
+        </Button>
+
+        <p className="pt-1 text-center text-[14px] text-[#4B5563]">
+          Already have an account?{" "}
+          <Link
+            href="/login"
+            className="font-semibold text-[#036A3D] hover:text-[#02522F] underline-offset-4 hover:underline"
+          >
+            Sign in
+          </Link>
+        </p>
+      </div>
+    </>
   );
 }
-

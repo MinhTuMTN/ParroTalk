@@ -14,6 +14,8 @@ export interface AuthActionProps {
   user?: AuthUser | null;
   isAuthenticated: boolean;
   logout: () => void;
+  /** Optional UI language for guest links */
+  lang?: "vi" | "en";
   /** When true, renders stacked full-width buttons suitable for mobile menus */
   compact?: boolean;
   /** Optional callback triggered when an item is clicked (e.g. closing mobile drawer) */
@@ -24,6 +26,7 @@ export function AuthAction({
   user,
   isAuthenticated,
   logout,
+  lang = "vi",
   compact = false,
   onItemClick,
 }: AuthActionProps) {
@@ -57,40 +60,43 @@ export function AuthAction({
 
   // --- 1. GUEST STATE (NOT AUTHENTICATED) ---
   if (!isAuthenticated) {
+    const signInLabel = lang === "en" ? "Sign in" : "Đăng nhập";
+    const signUpLabel = lang === "en" ? "Get Started" : "Bắt đầu học";
+
     if (compact) {
       return (
         <div className="grid gap-2">
           <Link
             href="/login"
             onClick={onItemClick}
-            className="flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-bold text-slate-700 shadow-sm"
+            className="flex h-11 w-full items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-sm font-medium text-[#111827]"
           >
-            Đăng nhập
+            {signInLabel}
           </Link>
           <Link
-            href="/login?mode=signup"
+            href="/register"
             onClick={onItemClick}
-            className="flex w-full items-center justify-center rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-white shadow-sm hover:brightness-105"
+            className="flex h-11 w-full items-center justify-center rounded-xl bg-[#036A3D] hover:bg-[#025531] text-sm font-semibold text-white transition-colors"
           >
-            Đăng ký
+            {signUpLabel}
           </Link>
         </div>
       );
     }
 
     return (
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
         <Link
           href="/login"
-          className="px-3 py-2 text-sm font-bold text-slate-600 transition hover:text-emerald-700"
+          className="px-3 py-2 text-[14px] font-medium text-[#374151] transition-colors hover:text-[#036A3D]"
         >
-          Đăng nhập
+          {signInLabel}
         </Link>
         <Link
-          href="/login?mode=signup"
-          className="btn-press inline-flex items-center justify-center rounded-xl border-b-2 border-amber-600 bg-amber-500 px-5 py-2 text-sm font-bold text-white shadow-sm transition hover:brightness-105"
+          href="/register"
+          className="inline-flex h-10 items-center justify-center rounded-xl bg-[#036A3D] hover:bg-[#025531] px-4 text-[14px] font-semibold text-white transition-colors shadow-xs"
         >
-          Đăng ký
+          {signUpLabel}
         </Link>
       </div>
     );
